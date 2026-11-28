@@ -820,3 +820,102 @@ exports.assignMarketplaceDeliveryPartner = onCall(async request => {
         throw new HttpsError("internal", "Unable to assign this delivery partner.");
     }
 });
+
+
+exports.getMarketplaceDeliveryOtp = onCall(async request => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "Please sign in first.");
+    }
+    const orderId = cleanText(request.data?.orderId, "Order ID", 150);
+    const [orderSnapshot, jobSnapshot, secretSnapshot] = await Promise.all([
+        db.collection("marketplaceOrders").doc(orderId).get(),
+        db.collection("marketplaceDeliveryJobs").doc(orderId).get(),
+        db.collection("marketplaceDeliveryJobSecrets").doc(orderId).get()
+    ]);
+    if (!orderSnapshot.exists || !jobSnapshot.exists || !secretSnapshot.exists) {
+        throw new HttpsError("not-found", "Marketplace delivery details are not available yet.");
+    }
+    const order = orderSnapshot.data() || {};
+    const job = jobSnapshot.data() || {};
+    const secret = secretSnapshot.data() || {};
+    if (order.customerId !== request.auth.uid) {
+        throw new HttpsError("permission-denied", "You can view the delivery code only for your own order.");
+    }
+    if (order.paymentStatus !== "PAID" || !["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"].includes(String(job.status || "").toUpperCase())) {
+        throw new HttpsError("failed-precondition", "The delivery code becomes available after a partner has been assigned.");
+    }
+    if (!/^\\d{6}$/.test(String(secret.deliveryOtp || ""))) {
+        throw new HttpsError("failed-precondition", "The delivery verification code is unavailable. Contact Dreypella.");
+    }
+    return { success: true, deliveryOtp: String(secret.deliveryOtp) };
+});
+
+
+exports.completeMarketplaceDeliveryJob = onCall(async request => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "Please sign in first.");
+    }
+    const uid = request.auth.uid;
+    const jobId = cleanText(request.data?.jobId, "Delivery job ID", 150);
+    const otp = cleanText(request.data?.deliveryOtp, "Delivery verification code", 6);
+    if (!/^\\d{6}$/.test(otp)) {
+        throw new HttpsError("invalid-argument", "Enter the six-digit delivery verification code.");
+    }
+    const jobRef = db.collection("marketplaceDeliveryJobs").doc(jobId);
+    const orderRef = db.collection("marketplaceOrders").doc(jobId);
+    const secretRef = db.collection("marketplaceDeliveryJobSecrets").doc(jobId);
+
+    try {
+        return await db.runTransaction(async transaction => {
+            const [jobSnapshot, orderSnapshot, secretSnapshot, partnerSnapshot] = await Promise.all([
+                transaction.get(jobRef),
+                transaction.get(orderRef),
+                transaction.get(secretRef),
+                transaction.get(db.collection("users").doc(uid))
+            ]);
+            if (!jobSnapshot.exists || !orderSnapshot.exists || !secretSnapshot.exists) {
+                throw new HttpsError("not-found", "Marketplace delivery job not found.");
+            }
+            const job = jobSnapshot.data() || {};
+            const order = orderSnapshot.data() || {};
+            const secret = secretSnapshot.data() || {};
+            const partner = partnerSnapshot.data() || {};
+            if (!["WALKER", "RIDER", "DRIVER"].includes(String(partner.role || "").toUpperCase())) {
+                throw new HttpsError("permission-denied", "A delivery partner account is required.");
+            }
+            if (job.assignedPartnerId !== uid) {
+                throw new HttpsError("permission-denied", "Only the assigned delivery partner can complete this job.");
+            }
+            if (!["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"].includes(String(job.status || "").toUpperCase())) {
+                throw new HttpsError("failed-precondition", "This delivery job is not awaiting completion.");
+            }
+            const suppliedHash = crypto.createHash("sha256").update(otp).digest("hex");
+            if (!secret.deliveryOtpHash || suppliedHash !== secret.deliveryOtpHash) {
+                throw new HttpsError("permission-denied", "The delivery verification code is incorrect.");
+            }
+            if (order.paymentStatus !== "PAID") {
+                throw new HttpsError("failed-precondition", "This Marketplace order has not been paid.");
+            }
+            const fulfilmentsSnapshot = await transaction.get(orderRef.collection("vendorFulfilments"));
+            const now = admin.firestore.FieldValue.serverTimestamp();
+            transaction.update(jobRef, { status: "DELIVERED", deliveredAt: now, completedBy: uid, updatedAt: now });
+            transaction.update(orderRef, {
+                status: "DELIVERED",
+                orderStatus: "COMPLETED",
+                deliveryStatus: "DELIVERED",
+                fulfilmentStatus: "DELIVERED",
+                deliveredAt: now,
+                updatedAt: now
+            });
+            for (const fulfilmentDoc of fulfilmentsSnapshot.docs) {
+                transaction.update(fulfilmentDoc.ref, { status: "DELIVERED", deliveredAt: now, updatedAt: now });
+            }
+            transaction.update(secretRef, { deliveryOtp: null, deliveryOtpHash: null, consumedAt: now });
+            return { success: true, jobId, status: "DELIVERED" };
+        });
+    } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        console.error("Marketplace delivery completion failed:", error);
+        throw new HttpsError("internal", "Unable to complete this Marketplace delivery.");
+    }
+});
