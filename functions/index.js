@@ -9,7 +9,6 @@ const adminWithdrawals = require("./adminWithdrawals");
 const adminRides = require("./adminRides");
 const rideExpiryCleanup = require("./rideExpiryCleanup");
 const marketplaceOrders = require("./marketplaceOrders");
-const walletCallables = require("./walletCallables");
 
 module.exports = {
     ...walletFunctions,
@@ -18,6 +17,5 @@ module.exports = {
     ...adminWithdrawals,
     ...adminRides,
     ...rideExpiryCleanup,
-    ...marketplaceOrders,
-    ...walletCallables
+    ...marketplaceOrders
 };
