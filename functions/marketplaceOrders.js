@@ -925,7 +925,59 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
                 throw new HttpsError("failed-precondition", "This Marketplace order has not been paid.");
             }
             const fulfilmentsSnapshot = await transaction.get(orderRef.collection("vendorFulfilments"));
+            const fulfilmentEntries = fulfilmentsSnapshot.docs.map(doc => ({ ref: doc.ref, id: doc.id, data: doc.data() || {} }));
+            const walletRefs = fulfilmentEntries.map(entry => db.collection("wallets").doc(entry.id));
+            const walletTransactionRefs = fulfilmentEntries.map(entry => db.collection("walletTransactions").doc("MP-SELLER-" + jobId + "-" + entry.id));
+            const walletSnapshots = await Promise.all(walletRefs.map(ref => transaction.get(ref)));
+            const walletTransactionSnapshots = await Promise.all(walletTransactionRefs.map(ref => transaction.get(ref)));
             const now = admin.firestore.FieldValue.serverTimestamp();
+
+            for (let index = 0; index < fulfilmentEntries.length; index += 1) {
+                const entry = fulfilmentEntries[index];
+                const amount = money(Number(entry.data.subtotal || 0));
+                if (amount <= 0) {
+                    throw new HttpsError("failed-precondition", "A vendor fulfilment has an invalid payable amount.");
+                }
+                if (walletTransactionSnapshots[index].exists) {
+                    throw new HttpsError("failed-precondition", "Vendor earnings for this order were already credited. Contact Dreypella support.");
+                }
+                const wallet = walletSnapshots[index].exists ? walletSnapshots[index].data() || {} : {};
+                const balanceBefore = money(wallet.availableBalance || 0);
+                const balanceAfter = money(balanceBefore + amount);
+                const lifetimeEarned = money(Number(wallet.lifetimeEarned ?? wallet.totalEarnings ?? 0) + amount);
+                const totalEarnings = money(Number(wallet.totalEarnings || 0) + amount);
+                const withdrawableBalance = money(Number(wallet.withdrawableBalance ?? wallet.availableBalance ?? 0) + amount);
+                transaction.set(walletRefs[index], {
+                    userId: entry.id,
+                    walletType: "VENDOR",
+                    currency: "NGN",
+                    status: wallet.status || "ACTIVE",
+                    availableBalance: balanceAfter,
+                    lifetimeEarned,
+                    totalEarnings,
+                    withdrawableBalance,
+                    pendingWithdrawal: Number(wallet.pendingWithdrawal || 0),
+                    updatedAt: now,
+                    ...(!walletSnapshots[index].exists ? { createdAt: now } : {})
+                }, { merge: true });
+                transaction.create(walletTransactionRefs[index], {
+                    transactionId: walletTransactionRefs[index].id,
+                    userId: entry.id,
+                    walletId: entry.id,
+                    type: "CREDIT",
+                    direction: "CREDIT",
+                    category: "MARKETPLACE_SALE",
+                    amount,
+                    balanceBefore,
+                    balanceAfter,
+                    reference: order.orderReference || jobId,
+                    description: "Marketplace sale earnings for order " + String(order.orderReference || jobId),
+                    status: "COMPLETED",
+                    metadata: { orderId: jobId, vendorId: entry.id, platformFee: money(Number(entry.data.platformFee || 0)) },
+                    createdAt: now
+                });
+            }
+
             transaction.update(jobRef, { status: "DELIVERED", deliveredAt: now, completedBy: uid, updatedAt: now });
             transaction.update(orderRef, {
                 status: "DELIVERED",
@@ -935,8 +987,14 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
                 deliveredAt: now,
                 updatedAt: now
             });
-            for (const fulfilmentDoc of fulfilmentsSnapshot.docs) {
-                transaction.update(fulfilmentDoc.ref, { status: "DELIVERED", deliveredAt: now, updatedAt: now });
+            for (const entry of fulfilmentEntries) {
+                transaction.update(entry.ref, {
+                    status: "DELIVERED",
+                    deliveredAt: now,
+                    vendorEarningsCredited: true,
+                    vendorEarningsCreditedAt: now,
+                    updatedAt: now
+                });
             }
             transaction.update(secretRef, { deliveryOtp: null, deliveryOtpHash: null, consumedAt: now });
             return { success: true, jobId, status: "DELIVERED" };
