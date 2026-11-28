@@ -1518,15 +1518,37 @@ exports.updateMarketplaceVendorStatus = onCall(async request => {
         throw new HttpsError("invalid-argument", "Choose APPROVED, SUSPENDED, or REJECTED.");
     }
     const vendorRef = db.collection("vendors").doc(vendorId);
-    const vendorSnapshot = await vendorRef.get();
-    if (!vendorSnapshot.exists) throw new HttpsError("not-found", "Vendor account not found.");
-    await vendorRef.update({
-        status,
-        statusUpdatedBy: request.auth.uid,
-        statusUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp()
-    });
-    return { success: true, vendorId, status };
+    try {
+        await db.runTransaction(async transaction => {
+            const vendorSnapshot = await transaction.get(vendorRef);
+            if (!vendorSnapshot.exists) throw new HttpsError("not-found", "Vendor account not found.");
+            const productsSnapshot = status === "APPROVED"
+                ? null
+                : await transaction.get(db.collection("products").where("vendorId", "==", vendorId).where("status", "==", "APPROVED"));
+            const now = admin.firestore.FieldValue.serverTimestamp();
+            transaction.update(vendorRef, {
+                status,
+                statusUpdatedBy: request.auth.uid,
+                statusUpdatedAt: now,
+                updatedAt: now
+            });
+            if (productsSnapshot) {
+                for (const productDoc of productsSnapshot.docs) {
+                    transaction.update(productDoc.ref, {
+                        status: "INACTIVE",
+                        vendorStatusChangeReason: "Vendor account " + status.toLowerCase(),
+                        vendorStatusChangedAt: now,
+                        updatedAt: now
+                    });
+                }
+            }
+        });
+        return { success: true, vendorId, status };
+    } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        console.error("Marketplace vendor moderation failed:", error);
+        throw new HttpsError("internal", "Unable to update the vendor account.");
+    }
 });
 
 exports.rejectMarketplaceProduct = onCall(async request => {
