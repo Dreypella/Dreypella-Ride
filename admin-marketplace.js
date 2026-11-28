@@ -651,7 +651,7 @@ function renderProducts() {
                 ) {
 
                     return Number(
-                        product.stock || 0
+                        product.stockQuantity ?? product.stock ?? 0
                     ) <= 0;
 
                 }
@@ -719,7 +719,7 @@ function renderProducts() {
 
             const stock =
                 Number(
-                    product.stock || 0
+                    product.stockQuantity ?? product.stock ?? 0
                 );
 
 
