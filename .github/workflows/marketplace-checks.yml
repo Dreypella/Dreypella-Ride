@@ -23,6 +23,7 @@ jobs:
       - name: Regenerate and commit Cloud Functions lockfile
         if: github.event_name == 'push'
         run: |
+          npm audit fix --prefix functions --package-lock-only || true
           npm install --prefix functions --package-lock-only --ignore-scripts
           if ! git diff --quiet -- functions/package-lock.json; then
             git config user.name "github-actions[bot]"
