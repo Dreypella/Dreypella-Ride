@@ -181,8 +181,8 @@ exports.createMarketplaceOrderRequest = onCall(async request => {
             const fulfilments = new Map();
             const orderItems = productData.map(product => {
                 const lineSubtotal = money(product.vendorPrice * product.quantity);
-                const linePlatformFee = money(lineSubtotal * PLATFORM_FEE_RATE);
                 const unitPlatformFee = money(product.vendorPrice * PLATFORM_FEE_RATE);
+                const linePlatformFee = money(unitPlatformFee * product.quantity);
                 const unitCustomerPrice = money(product.vendorPrice + unitPlatformFee);
                 const lineTotalBeforeDelivery = money(lineSubtotal + linePlatformFee);
 
