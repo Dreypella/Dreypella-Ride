@@ -804,6 +804,11 @@ async function payWithWallet(data, context) {
             paymentUpdate.orderStatus = "CONFIRMED";
             paymentUpdate.status = "CONFIRMED";
             paymentUpdate.fulfilmentStatus = "AWAITING_DISPATCH";
+            paymentUpdate.deliveryStatus = marketplaceDeliveryJob?.data?.status || "AWAITING_PARTNER_ASSIGNMENT";
+            if (marketplaceDeliveryJob?.data?.assignedPartnerId) {
+                paymentUpdate.deliveryPartnerId = marketplaceDeliveryJob.data.assignedPartnerId;
+                paymentUpdate.deliveryPartnerName = marketplaceDeliveryJob.data.assignedPartnerName;
+            }
         }
 
         transaction.update(recordRef, paymentUpdate);
