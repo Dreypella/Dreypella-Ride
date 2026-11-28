@@ -737,6 +737,12 @@ exports.assignMarketplaceDeliveryPartner = onCall(async request => {
             if (!["WALKER", "RIDER", "DRIVER"].includes(role)) {
                 throw new HttpsError("failed-precondition", "The selected account is not an approved delivery partner role.");
             }
+            if ((partner.accountStatus && String(partner.accountStatus).toUpperCase() !== "ACTIVE") || partner.suspended === true || partner.disabled === true) {
+                throw new HttpsError("failed-precondition", "The selected delivery partner account is not operational.");
+            }
+            if (location.role && String(location.role).toUpperCase() !== role) {
+                throw new HttpsError("failed-precondition", "The partner location record does not match the selected account role.");
+            }
             if (order.paymentStatus !== "PAID" || order.deliveryQuoteStatus !== "ACCEPTED") {
                 throw new HttpsError("failed-precondition", "Only paid orders with an accepted delivery quote can be assigned.");
             }
