@@ -703,8 +703,14 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
                     throw new HttpsError("failed-precondition", "The selected hub is no longer approved. Refresh the quote.");
                 }
                 const hub = hubSnapshot.data() || {};
-                if (Number(hub.maxWeightKg) < Number(quoteData.hub.maxWeightKg) || Number(hub.maxVolumeCm3) < Number(quoteData.hub.maxVolumeCm3)) {
-                    throw new HttpsError("aborted", "Hub capacity changed while the quote was being prepared. Try again.");
+                const hubLocationChanged = String(hub.name || "") !== quoteData.hub.name ||
+                    String(hub.addressLine || "") !== quoteData.hub.addressLine ||
+                    String(hub.city || "") !== quoteData.hub.city ||
+                    String(hub.state || "") !== quoteData.hub.state ||
+                    Number(hub.latitude) !== quoteData.hub.latitude ||
+                    Number(hub.longitude) !== quoteData.hub.longitude;
+                if (hubLocationChanged || Number(hub.maxWeightKg) < Number(quoteData.hub.maxWeightKg) || Number(hub.maxVolumeCm3) < Number(quoteData.hub.maxVolumeCm3)) {
+                    throw new HttpsError("aborted", "Hub details or capacity changed while the quote was being prepared. Try again.");
                 }
             }
 
