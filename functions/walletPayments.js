@@ -1,5 +1,6 @@
 const admin = require("firebase-admin");
 const crypto = require("crypto");
+const { distanceKm } = require("./marketplaceRouting");
 
 const {
 
@@ -210,7 +211,11 @@ async function payWithWallet(data, context) {
                 if (!partnerSnapshot.exists || !locationSnapshot.exists || !["WALKER", "RIDER", "DRIVER"].includes(role) || role !== String(quote.partnerRole || "").toUpperCase() || partner.suspended === true || partner.disabled === true || (partner.accountStatus && String(partner.accountStatus).toUpperCase() !== "ACTIVE")) {
                     throw new Error("The selected direct delivery partner is no longer eligible. Request a new quote.");
                 }
-                if (location.online !== true || location.available !== true || !originTime || typeof originTime.toMillis !== "function" || !locationTime || typeof locationTime.toMillis !== "function" || locationTime.toMillis() !== originTime.toMillis() || Date.now() - locationTime.toMillis() < -10000 || Date.now() - locationTime.toMillis() > 60000 || Number(location.lat ?? location.latitude) !== Number(routePlan.origin.latitude) || Number(location.lon ?? location.longitude) !== Number(routePlan.origin.longitude)) {
+                const locationAge = locationTime && typeof locationTime.toMillis === "function" ? Date.now() - locationTime.toMillis() : Infinity;
+                const movementKm = Number.isFinite(Number(location.lat ?? location.latitude)) && Number.isFinite(Number(location.lon ?? location.longitude))
+                    ? distanceKm({ latitude: Number(location.lat ?? location.latitude), longitude: Number(location.lon ?? location.longitude) }, routePlan.origin)
+                    : Infinity;
+                if (location.online !== true || location.available !== true || !originTime || typeof originTime.toMillis !== "function" || !locationTime || typeof locationTime.toMillis !== "function" || locationAge < -10000 || locationAge > 60000 || movementKm > 0.25) {
                     throw new Error("The selected partner moved or is no longer available. Contact Dreypella for a refreshed delivery quote.");
                 }
                 const vendorById = new Map(vendorIds.map((id, index) => [id, vendorSnapshots[index].data() || {}]));
