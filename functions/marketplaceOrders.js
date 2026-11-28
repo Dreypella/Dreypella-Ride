@@ -1036,6 +1036,10 @@ exports.assignMarketplaceDeliveryPartner = onCall(async request => {
                     throw new HttpsError("failed-precondition", "The assigned Marketplace hub is no longer approved.");
                 }
                 const hub = hubSnapshot.data() || {};
+                const quotedHub = job.hub || {};
+                if (String(hub.name || "") !== String(quotedHub.name || "") || String(hub.addressLine || "") !== String(quotedHub.addressLine || "") || Number(hub.latitude) !== Number(quotedHub.latitude) || Number(hub.longitude) !== Number(quotedHub.longitude)) {
+                    throw new HttpsError("failed-precondition", "The approved hub location changed after intake. Contact an administrator before assigning a partner.");
+                }
                 pickups = [{
                     vendorId: null,
                     vendorName: String(hub.name || "Marketplace Hub"),
