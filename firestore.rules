@@ -243,15 +243,33 @@ service cloud.firestore {
       match /products/{productId} {
         // Approved listings are public to signed-in marketplace users.
         // Vendors can inspect their own listings; admins can inspect all.
-        allow read: if request.auth != null
-          && (
-            resource.data.status == "APPROVED"
-            || resource.data.vendorId == request.auth.uid
-            || isAdmin()
+        allow read: if resource.data.status == "APPROVED"
+          || (request.auth != null
+            && (
+              resource.data.vendorId == request.auth.uid
+              || isAdmin()
+            ));
+
+        // Vendors may create only pending listings and may edit their
+        // own listing details without changing the approval state.
+        allow create: if request.auth != null
+          && request.resource.data.vendorId == request.auth.uid
+          && request.resource.data.status == "PENDING";
+
+        allow update: if isAdmin()
+          || (
+            request.auth != null
+            && resource.data.vendorId == request.auth.uid
+            && request.resource.data.vendorId == resource.data.vendorId
+            && request.resource.data.status == resource.data.status
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "name", "category", "description", "vendorPrice",
+              "platformFeeRate", "platformFee", "customerPrice",
+              "stockQuantity", "variants", "imageUrl", "updatedAt"
+            ])
           );
-        // Product creation/changes are routed through trusted functions
-        // or administrator review, never direct browser writes.
-        allow create, update, delete: if isAdmin();
+
+        allow delete: if isAdmin();
       }
 
       // =====================================================
