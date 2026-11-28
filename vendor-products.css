@@ -1132,3 +1132,8 @@ body {
     }
 
 }
+
+.status.pending {
+    background: #FFF7D6;
+    color: #8A6A00;
+}
