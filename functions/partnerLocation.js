@@ -66,6 +66,7 @@ async function updatePartnerLocation(data, context) {
     if (!online) {
         await locationRef.set({
             partnerId: uid,
+            partnerName: String(partner.name || partner.fullName || "Delivery Partner"),
             role: partner.role,
             online: false,
             available: false,
@@ -106,6 +107,7 @@ async function updatePartnerLocation(data, context) {
 
     await locationRef.set({
         partnerId: uid,
+        partnerName: String(partner.name || partner.fullName || "Delivery Partner"),
         role: partner.role,
         online: true,
         available: effectiveAvailable,
