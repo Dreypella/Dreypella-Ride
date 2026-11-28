@@ -550,6 +550,12 @@ function createOrderCard(
                 </button>
             ` : ""}
 
+            ${["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"].includes(String(order.deliveryStatus || "").toUpperCase()) ? `
+                <button class="view-order show-delivery-code" type="button">
+                    SHOW DELIVERY CODE
+                </button>
+            ` : ""}
+
             <button
                 class="view-order"
                 type="button"
@@ -562,7 +568,7 @@ function createOrderCard(
     `;
 
 
-    card.querySelector(".view-order:not(.accept-quote):not(.pay-marketplace)")
+    card.querySelector(".view-order:not(.accept-quote):not(.pay-marketplace):not(.show-delivery-code)")
         .addEventListener("click", function() {
             openOrderDetails(order);
         });
@@ -581,10 +587,35 @@ function createOrderCard(
         });
     }
 
+    const deliveryCodeButton = card.querySelector(".show-delivery-code");
+    if (deliveryCodeButton) {
+        deliveryCodeButton.addEventListener("click", function() {
+            showMarketplaceDeliveryCode(order, deliveryCodeButton);
+        });
+    }
+
     return card;
 
 }
 
+
+async function showMarketplaceDeliveryCode(order, button) {
+    button.disabled = true;
+    button.textContent = "LOADING CODE...";
+    try {
+        const getCode = firebase.functions().httpsCallable("getMarketplaceDeliveryOtp");
+        const result = await getCode({ orderId: order.id });
+        const code = String(result.data?.deliveryOtp || "");
+        if (!/^\d{6}$/.test(code)) throw new Error("The delivery code is not available yet.");
+        alert("Your delivery verification code is " + code + ". Share it with your assigned delivery partner only when the order has arrived.");
+    } catch (error) {
+        console.error("Marketplace delivery code retrieval failed:", error);
+        alert(error.message || "Unable to retrieve your delivery code.");
+    } finally {
+        button.disabled = false;
+        button.textContent = "SHOW DELIVERY CODE";
+    }
+}
 
 async function acceptMarketplaceQuote(order, button) {
     button.disabled = true;
