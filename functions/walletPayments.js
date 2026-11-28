@@ -126,6 +126,14 @@ async function payWithWallet(data, context) {
             priceLabel = "delivery price";
         }
         else if (paymentType === "MARKETPLACE") {
+            if (
+                record.deliveryQuoteStatus !== "ACCEPTED" ||
+                record.orderStatus !== "AWAITING_PAYMENT"
+            ) {
+                throw new Error(
+                    "This Marketplace order is not ready for payment. Review and accept the final delivery quote first."
+                );
+            }
             expectedAmount = money(record.total || 0);
             priceLabel = "marketplace order total";
         }
