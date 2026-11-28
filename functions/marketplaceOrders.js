@@ -1,6 +1,7 @@
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { buildDirectRoute, calculateDirectDeliveryPrice } = require("./marketplaceRouting");
 
 const db = admin.firestore();
 const PLATFORM_FEE_RATE = 0.05;
@@ -470,69 +471,170 @@ exports.updateMarketplaceVendorReadiness = onCall(async request => {
 });
 
 exports.createMarketplaceDeliveryQuote = onCall(async request => {
-    if (!request.auth) {
-        throw new HttpsError("unauthenticated", "Please sign in first.");
-    }
+    if (!request.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
     await requireMarketplaceAdmin(request.auth.uid);
 
     const orderId = cleanText(request.data?.orderId, "Order ID", 150);
-    const deliveryFee = Number(request.data?.deliveryFee);
     const fulfilmentMethod = String(request.data?.fulfilmentMethod || "").toUpperCase();
     const notes = cleanText(request.data?.notes || "", "Quote notes", 1000, false);
-
-    if (!Number.isFinite(deliveryFee) || deliveryFee <= 0 || deliveryFee > 10000000) {
-        throw new HttpsError("invalid-argument", "Enter a valid delivery fee greater than zero.");
-    }
-    if (fulfilmentMethod !== "MANUAL") {
-        throw new HttpsError("failed-precondition", "Automated DIRECT and HUB quotes are not enabled yet. Use MANUAL only after confirming the actual delivery cost and method.");
-    }
-    if (!notes) {
-        throw new HttpsError("invalid-argument", "Add the basis of the manual quote, including the confirmed delivery arrangement.");
+    const manualFee = request.data?.deliveryFee == null ? null : Number(request.data.deliveryFee);
+    if (!["DIRECT", "MANUAL"].includes(fulfilmentMethod)) {
+        throw new HttpsError("failed-precondition", "HUB fulfilment requires a configured, approved hub and first-mile cost plan. Use MANUAL until that is configured.");
     }
 
     const orderRef = db.collection("marketplaceOrders").doc(orderId);
+    let quoteData = { fulfilmentMethod, notes, partnerId: null, routePlan: null, fee: null };
+    let preflight = null;
+
+    if (fulfilmentMethod === "DIRECT") {
+        const partnerId = cleanText(request.data?.partnerId, "Delivery partner", 150);
+        const [orderSnapshot, fulfilmentsSnapshot, partnerSnapshot, locationSnapshot, pricingSnapshot] = await Promise.all([
+            orderRef.get(),
+            orderRef.collection("vendorFulfilments").get(),
+            db.collection("users").doc(partnerId).get(),
+            db.collection("partnerLocations").doc(partnerId).get(),
+            db.collection("settings").doc("pricing").get()
+        ]);
+        if (!orderSnapshot.exists) throw new HttpsError("not-found", "Marketplace order not found.");
+        const order = orderSnapshot.data() || {};
+        if (fulfilmentsSnapshot.empty || fulfilmentsSnapshot.docs.some(doc => doc.data()?.status !== "READY")) {
+            throw new HttpsError("failed-precondition", "Every vendor must confirm readiness before quoting delivery.");
+        }
+        if (!order.deliveryAddress || !Number.isFinite(Number(order.deliveryAddress.latitude)) || !Number.isFinite(Number(order.deliveryAddress.longitude))) {
+            throw new HttpsError("failed-precondition", "This order has no validated delivery destination coordinates. Request a manual quote instead.");
+        }
+        if (!partnerSnapshot.exists || !locationSnapshot.exists || !pricingSnapshot.exists) {
+            throw new HttpsError("failed-precondition", "Partner location or delivery pricing is not configured. Use a manual quote.");
+        }
+        const partner = partnerSnapshot.data() || {};
+        const location = locationSnapshot.data() || {};
+        const role = String(partner.role || "").toUpperCase();
+        if (!["WALKER", "RIDER", "DRIVER"].includes(role) || (partner.accountStatus && String(partner.accountStatus).toUpperCase() !== "ACTIVE") || partner.suspended === true || partner.disabled === true) {
+            throw new HttpsError("failed-precondition", "Select an active Walker, Rider or Driver account.");
+        }
+        if (location.online !== true || location.available !== true || (location.role && String(location.role).toUpperCase() !== role)) {
+            throw new HttpsError("failed-precondition", "The selected partner must be online and available.");
+        }
+        const origin = { latitude: Number(location.lat ?? location.latitude), longitude: Number(location.lon ?? location.longitude) };
+        const lastUpdated = location.lastUpdated;
+        if (!Number.isFinite(origin.latitude) || origin.latitude < -90 || origin.latitude > 90 || !Number.isFinite(origin.longitude) || origin.longitude < -180 || origin.longitude > 180 || !lastUpdated || typeof lastUpdated.toMillis !== "function" || Date.now() - lastUpdated.toMillis() < -10000 || Date.now() - lastUpdated.toMillis() > 60000) {
+            throw new HttpsError("failed-precondition", "The selected partner GPS position is invalid or stale. Refresh partner location and try again.");
+        }
+
+        const vendorIds = Array.isArray(order.vendorIds) ? order.vendorIds : [];
+        if (!vendorIds.length || vendorIds.length > 10) throw new HttpsError("failed-precondition", "Order vendor references are invalid.");
+        const vendorSnapshots = await Promise.all(vendorIds.map(id => db.collection("vendors").doc(String(id)).get()));
+        const pickups = vendorSnapshots.map((snapshot, index) => {
+            if (!snapshot.exists) throw new HttpsError("failed-precondition", "A vendor pickup profile is missing.");
+            const vendor = snapshot.data() || {};
+            const pickup = vendor.pickupLocation || {};
+            if (vendor.status !== "APPROVED" || vendor.pickupLocationStatus !== "VERIFIED" || !pickup.addressLine || !Number.isFinite(Number(pickup.latitude)) || !Number.isFinite(Number(pickup.longitude))) {
+                throw new HttpsError("failed-precondition", "A vendor pickup profile is incomplete.");
+            }
+            return { vendorId: String(vendorIds[index]), vendorName: getVendorName(vendor), latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) };
+        });
+        let routePlan;
+        let price;
+        try {
+            routePlan = await buildDirectRoute({
+                origin,
+                pickups,
+                destination: { latitude: Number(order.deliveryAddress.latitude), longitude: Number(order.deliveryAddress.longitude) }
+            });
+            price = calculateDirectDeliveryPrice({
+                distanceKm: routePlan.distanceKm,
+                items: order.items || [],
+                role,
+                pricing: pricingSnapshot.data() || {}
+            });
+        } catch (error) {
+            throw new HttpsError("failed-precondition", error.message || "Automatic delivery pricing is unavailable. Use a manual quote.");
+        }
+        if (!notes) {
+            throw new HttpsError("invalid-argument", "Add delivery instructions or operational notes for the direct route.");
+        }
+        quoteData = {
+            fulfilmentMethod,
+            notes,
+            partnerId,
+            partnerRole: role,
+            fee: price.fee,
+            routePlan: {
+                ...routePlan,
+                origin,
+                originCapturedAt: lastUpdated,
+                pickups: pickups.map(pickup => ({ vendorId: pickup.vendorId, vendorName: pickup.vendorName })),
+                packageWeightKg: price.totalWeightKg,
+                packageVolumeCm3: price.totalVolumeCm3,
+                packageSizeFee: price.sizeFee,
+                extraWeightFee: price.extraWeightFee,
+                partnerPercentage: price.partnerPercentage,
+                platformPercentage: price.platformPercentage
+            }
+        };
+        preflight = { partnerId, origin, lastUpdated, role, pricingUpdatedAt: pricingSnapshot.data()?.updatedAt || null, vendorIds };
+    } else {
+        if (!Number.isFinite(manualFee) || manualFee <= 0 || manualFee > 10000000) {
+            throw new HttpsError("invalid-argument", "Enter a confirmed delivery fee greater than zero.");
+        }
+        if (!notes) throw new HttpsError("invalid-argument", "Record the confirmed delivery arrangement and how the fee was established.");
+        quoteData.fee = money(manualFee);
+    }
+
     try {
         return await db.runTransaction(async transaction => {
-            const orderSnapshot = await transaction.get(orderRef);
-            if (!orderSnapshot.exists) {
-                throw new HttpsError("not-found", "Marketplace order not found.");
-            }
+            const [orderSnapshot, fulfilmentsSnapshot] = await Promise.all([
+                transaction.get(orderRef),
+                transaction.get(orderRef.collection("vendorFulfilments"))
+            ]);
+            if (!orderSnapshot.exists) throw new HttpsError("not-found", "Marketplace order not found.");
             const order = orderSnapshot.data() || {};
             const previousExpiry = order.deliveryQuote?.expiresAt;
-            const expiredPendingQuote =
-                order.deliveryQuoteStatus === "PENDING_CUSTOMER_ACCEPTANCE" &&
-                previousExpiry &&
-                typeof previousExpiry.toMillis === "function" &&
-                previousExpiry.toMillis() <= Date.now();
-            const readyForFirstQuote =
-                order.deliveryQuoteStatus === "READY_FOR_QUOTE" &&
-                order.orderStatus === "AWAITING_DELIVERY_QUOTE";
-            if (!readyForFirstQuote && !expiredPendingQuote) {
-                throw new HttpsError("failed-precondition", "All vendors must be ready, and only an expired unaccepted quote can be reissued.");
+            const expiredPendingQuote = order.deliveryQuoteStatus === "PENDING_CUSTOMER_ACCEPTANCE" && previousExpiry && typeof previousExpiry.toMillis === "function" && previousExpiry.toMillis() <= Date.now();
+            const readyForFirstQuote = order.deliveryQuoteStatus === "READY_FOR_QUOTE" && order.orderStatus === "AWAITING_DELIVERY_QUOTE";
+            if (!readyForFirstQuote && !expiredPendingQuote) throw new HttpsError("failed-precondition", "All vendors must be ready, and only an expired unaccepted quote can be reissued.");
+            if (fulfilmentsSnapshot.empty || fulfilmentsSnapshot.docs.some(doc => doc.data()?.status !== "READY")) throw new HttpsError("failed-precondition", "Every vendor fulfilment must be READY before quoting delivery.");
+
+            if (preflight) {
+                const [partnerSnapshot, locationSnapshot, pricingSnapshot, ...vendorSnapshots] = await Promise.all([
+                    transaction.get(db.collection("users").doc(preflight.partnerId)),
+                    transaction.get(db.collection("partnerLocations").doc(preflight.partnerId)),
+                    transaction.get(db.collection("settings").doc("pricing")),
+                    ...preflight.vendorIds.map(id => transaction.get(db.collection("vendors").doc(String(id))))
+                ]);
+                const partner = partnerSnapshot.data() || {};
+                const location = locationSnapshot.data() || {};
+                const lastUpdated = location.lastUpdated;
+                const currentLat = Number(location.lat ?? location.latitude);
+                const currentLon = Number(location.lon ?? location.longitude);
+                if (!partnerSnapshot.exists || !locationSnapshot.exists || String(partner.role || "").toUpperCase() !== preflight.role || location.online !== true || location.available !== true || !lastUpdated || typeof lastUpdated.toMillis !== "function" || lastUpdated.toMillis() !== preflight.lastUpdated.toMillis() || currentLat !== preflight.origin.latitude || currentLon !== preflight.origin.longitude) {
+                    throw new HttpsError("aborted", "The selected partner moved or became unavailable while the route was being priced. Refresh and quote again.");
+                }
+                if (preflight.pricingUpdatedAt && pricingSnapshot.data()?.updatedAt && typeof preflight.pricingUpdatedAt.toMillis === "function" && typeof pricingSnapshot.data().updatedAt.toMillis === "function" && preflight.pricingUpdatedAt.toMillis() !== pricingSnapshot.data().updatedAt.toMillis()) {
+                    throw new HttpsError("aborted", "Delivery pricing changed while this quote was being prepared. Please try again.");
+                }
+                vendorSnapshots.forEach((snapshot, index) => {
+                    if (!snapshot.exists || snapshot.data()?.pickupLocationStatus !== "VERIFIED") throw new HttpsError("failed-precondition", "A vendor pickup profile is no longer valid.");
+                });
             }
 
-            const fulfilmentsSnapshot = await transaction.get(orderRef.collection("vendorFulfilments"));
-            if (fulfilmentsSnapshot.empty || fulfilmentsSnapshot.docs.some(doc => doc.data()?.status !== "READY")) {
-                throw new HttpsError("failed-precondition", "Every vendor fulfilment must be READY before quoting delivery.");
-            }
-
-            const total = money(Number(order.productTotalBeforeDelivery) + deliveryFee);
-            if (!Number.isFinite(total) || total <= deliveryFee) {
-                throw new HttpsError("failed-precondition", "The order total could not be calculated safely.");
-            }
-
+            const total = money(Number(order.productTotalBeforeDelivery) + quoteData.fee);
+            if (!Number.isFinite(total) || total <= quoteData.fee) throw new HttpsError("failed-precondition", "The order total could not be calculated safely.");
             const expiresAt = admin.firestore.Timestamp.fromMillis(Date.now() + 24 * 60 * 60 * 1000);
             const now = admin.firestore.FieldValue.serverTimestamp();
             transaction.update(orderRef, {
-                deliveryFee: money(deliveryFee),
+                deliveryFee: quoteData.fee,
                 total,
                 deliveryQuote: {
-                    fee: money(deliveryFee),
-                    fulfilmentMethod,
-                    notes,
+                    fee: quoteData.fee,
+                    fulfilmentMethod: quoteData.fulfilmentMethod,
+                    notes: quoteData.notes,
                     issuedBy: request.auth.uid,
                     issuedAt: now,
-                    expiresAt
+                    expiresAt,
+                    partnerId: quoteData.partnerId,
+                    partnerRole: quoteData.partnerRole,
+                    routePlan: quoteData.routePlan
                 },
                 deliveryQuoteStatus: "PENDING_CUSTOMER_ACCEPTANCE",
                 status: "AWAITING_CUSTOMER_QUOTE_ACCEPTANCE",
@@ -540,15 +642,7 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
                 paymentStatus: "NOT_DUE",
                 updatedAt: now
             });
-
-            return {
-                success: true,
-                orderId,
-                deliveryFee: money(deliveryFee),
-                total,
-                fulfilmentMethod,
-                expiresAt: expiresAt.toDate().toISOString()
-            };
+            return { success: true, orderId, deliveryFee: quoteData.fee, total, fulfilmentMethod: quoteData.fulfilmentMethod, routePlan: quoteData.routePlan ? { distanceKm: quoteData.routePlan.distanceKm, durationMinutes: quoteData.routePlan.durationMinutes, orderedVendorNames: quoteData.routePlan.orderedVendorNames } : null, expiresAt: expiresAt.toDate().toISOString() };
         });
     } catch (error) {
         if (error instanceof HttpsError) throw error;
