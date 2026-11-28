@@ -90,6 +90,17 @@ service cloud.firestore {
         );
     }
 
+    function isMarketplaceAdmin() {
+      return isAdmin()
+        || (
+          request.auth != null
+          && exists(
+            /databases/$(database)/documents/admins/$(request.auth.uid)
+          )
+        );
+    }
+
+
 
     // =====================================================
     // TEMPORARY FALLBACK
@@ -316,6 +327,37 @@ service cloud.firestore {
           );
 
         allow update, delete: if isAdmin();
+      }
+
+
+      // =====================================================
+      // MARKETPLACE ORDERS
+      // =====================================================
+
+      match /marketplaceOrders/{orderId} {
+        // Customers can read only their own orders. Marketplace admins
+        // can review all orders. All writes are server-controlled.
+        allow read: if request.auth != null
+          && (
+            resource.data.customerId == request.auth.uid
+            || isMarketplaceAdmin()
+          );
+        allow create, update, delete: if false;
+
+        match /vendorFulfilments/{vendorId} {
+          allow read: if request.auth != null
+            && (
+              isMarketplaceAdmin()
+              || vendorId == request.auth.uid
+              || get(/databases/$(database)/documents/marketplaceOrders/$(orderId)).data.customerId == request.auth.uid
+            );
+          allow create, update, delete: if false;
+        }
+      }
+
+      // Checkout idempotency records are private server data.
+      match /marketplaceOrderRequestKeys/{requestKey} {
+        allow read, write: if false;
       }
 
   }
