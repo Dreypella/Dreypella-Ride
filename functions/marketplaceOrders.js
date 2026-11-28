@@ -703,3 +703,120 @@ exports.saveVendorPickupLocation = onCall(async request => {
 
     return { success: true, pickupLocationStatus: "VERIFIED" };
 });
+
+
+exports.assignMarketplaceDeliveryPartner = onCall(async request => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "Please sign in first.");
+    }
+    await requireMarketplaceAdmin(request.auth.uid);
+
+    const jobId = cleanText(request.data?.jobId, "Delivery job ID", 150);
+    const partnerId = cleanText(request.data?.partnerId, "Delivery partner ID", 150);
+    const jobRef = db.collection("marketplaceDeliveryJobs").doc(jobId);
+    const orderRef = db.collection("marketplaceOrders").doc(jobId);
+    const partnerRef = db.collection("users").doc(partnerId);
+    const locationRef = db.collection("partnerLocations").doc(partnerId);
+
+    try {
+        return await db.runTransaction(async transaction => {
+            const [jobSnapshot, orderSnapshot, partnerSnapshot, locationSnapshot] = await Promise.all([
+                transaction.get(jobRef),
+                transaction.get(orderRef),
+                transaction.get(partnerRef),
+                transaction.get(locationRef)
+            ]);
+            if (!jobSnapshot.exists || !orderSnapshot.exists) {
+                throw new HttpsError("not-found", "Paid Marketplace delivery job not found.");
+            }
+            const job = jobSnapshot.data() || {};
+            const order = orderSnapshot.data() || {};
+            const partner = partnerSnapshot.exists ? partnerSnapshot.data() || {} : {};
+            const location = locationSnapshot.exists ? locationSnapshot.data() || {} : {};
+            const role = String(partner.role || "").toUpperCase();
+            if (!["WALKER", "RIDER", "DRIVER"].includes(role)) {
+                throw new HttpsError("failed-precondition", "The selected account is not an approved delivery partner role.");
+            }
+            if (order.paymentStatus !== "PAID" || order.deliveryQuoteStatus !== "ACCEPTED") {
+                throw new HttpsError("failed-precondition", "Only paid orders with an accepted delivery quote can be assigned.");
+            }
+            if (job.status !== "AWAITING_PARTNER_ASSIGNMENT" || job.assignedPartnerId) {
+                throw new HttpsError("failed-precondition", "This delivery job is already assigned or no longer awaiting assignment.");
+            }
+            if (!locationSnapshot.exists || location.online !== true || location.available !== true) {
+                throw new HttpsError("failed-precondition", "The selected partner is not currently online and available.");
+            }
+            const latitude = Number(location.lat ?? location.latitude);
+            const longitude = Number(location.lon ?? location.longitude);
+            const lastUpdated = location.lastUpdated;
+            if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180 || !lastUpdated || typeof lastUpdated.toMillis !== "function") {
+                throw new HttpsError("failed-precondition", "The selected partner location is invalid or has no timestamp.");
+            }
+            const locationAge = Date.now() - lastUpdated.toMillis();
+            if (locationAge < -10000 || locationAge > 60000) {
+                throw new HttpsError("failed-precondition", "The selected partner GPS location is stale. Wait for a fresh location update.");
+            }
+
+            const vendorIds = Array.isArray(job.vendorIds) ? job.vendorIds : [];
+            if (!vendorIds.length || vendorIds.length > 10) {
+                throw new HttpsError("failed-precondition", "The delivery job has invalid vendor pickup references.");
+            }
+            const vendorRefs = vendorIds.map(id => db.collection("vendors").doc(String(id)));
+            const vendorSnapshots = await Promise.all(vendorRefs.map(ref => transaction.get(ref)));
+            const pickups = vendorSnapshots.map((snapshot, index) => {
+                if (!snapshot.exists) {
+                    throw new HttpsError("failed-precondition", "A vendor pickup profile is missing.");
+                }
+                const vendor = snapshot.data() || {};
+                const pickup = vendor.pickupLocation || {};
+                if (vendor.pickupLocationStatus !== "VERIFIED" || !pickup.addressLine) {
+                    throw new HttpsError("failed-precondition", "A vendor pickup location has not been validated.");
+                }
+                return {
+                    vendorId: vendorIds[index],
+                    vendorName: String(vendor.businessName || vendor.storeName || vendor.name || "Marketplace Vendor"),
+                    addressLine: pickup.addressLine,
+                    landmark: pickup.landmark || "",
+                    city: pickup.city || "",
+                    state: pickup.state || "",
+                    country: pickup.country || "Nigeria",
+                    latitude: Number(pickup.latitude),
+                    longitude: Number(pickup.longitude),
+                    contactName: pickup.contactName || "",
+                    contactPhone: pickup.contactPhone || "",
+                    instructions: pickup.instructions || ""
+                };
+            });
+
+            const now = admin.firestore.FieldValue.serverTimestamp();
+            transaction.update(jobRef, {
+                status: "PARTNER_ASSIGNED",
+                assignedPartnerId: partnerId,
+                assignedPartnerName: String(partner.name || partner.displayName || "Delivery Partner"),
+                assignedPartnerRole: role,
+                assignedPartnerLocation: { latitude, longitude, capturedAt: lastUpdated },
+                pickups,
+                assignedBy: request.auth.uid,
+                assignedAt: now,
+                updatedAt: now
+            });
+            transaction.update(orderRef, {
+                deliveryStatus: "PARTNER_ASSIGNED",
+                deliveryPartnerId: partnerId,
+                deliveryPartnerName: String(partner.name || partner.displayName || "Delivery Partner"),
+                updatedAt: now
+            });
+            transaction.update(locationRef, {
+                available: false,
+                assignedJobId: jobId,
+                updatedAt: now
+            });
+
+            return { success: true, jobId, partnerId, partnerRole: role };
+        });
+    } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        console.error("Marketplace delivery partner assignment failed:", error);
+        throw new HttpsError("internal", "Unable to assign this delivery partner.");
+    }
+});
