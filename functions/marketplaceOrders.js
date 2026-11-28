@@ -2022,6 +2022,7 @@ exports.confirmMarketplaceHubIntake = onCall(async request => {
             });
             transaction.update(orderRef, {
                 deliveryStatus: "AWAITING_PARTNER_ASSIGNMENT",
+                fulfilmentStatus: "AWAITING_PARTNER_ASSIGNMENT",
                 hubIntakeStatus: "CONFIRMED",
                 updatedAt: now
             });
