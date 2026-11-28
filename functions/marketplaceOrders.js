@@ -1071,11 +1071,14 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
 
     try {
         const completionResult = await db.runTransaction(async transaction => {
-            const [jobSnapshot, orderSnapshot, secretSnapshot, partnerSnapshot] = await Promise.all([
+            const partnerLocationRef = db.collection("partnerLocations").doc(uid);
+            const [jobSnapshot, orderSnapshot, secretSnapshot, partnerSnapshot, partnerLocationSnapshot, pricingSnapshot] = await Promise.all([
                 transaction.get(jobRef),
                 transaction.get(orderRef),
                 transaction.get(secretRef),
-                transaction.get(db.collection("users").doc(uid))
+                transaction.get(db.collection("users").doc(uid)),
+                transaction.get(partnerLocationRef),
+                transaction.get(db.collection("settings").doc("pricing"))
             ]);
             if (!jobSnapshot.exists || !orderSnapshot.exists || !secretSnapshot.exists) {
                 throw new HttpsError("not-found", "Marketplace delivery job not found.");
@@ -1106,30 +1109,68 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
             }
             const fulfilmentsSnapshot = await transaction.get(orderRef.collection("vendorFulfilments"));
             const fulfilmentEntries = fulfilmentsSnapshot.docs.map(doc => ({ ref: doc.ref, id: doc.id, data: doc.data() || {} }));
-            const walletRefs = fulfilmentEntries.map(entry => db.collection("wallets").doc(entry.id));
-            const walletTransactionRefs = fulfilmentEntries.map(entry => db.collection("walletTransactions").doc("MP-SELLER-" + jobId + "-" + entry.id));
-            const walletSnapshots = await Promise.all(walletRefs.map(ref => transaction.get(ref)));
-            const walletTransactionSnapshots = await Promise.all(walletTransactionRefs.map(ref => transaction.get(ref)));
+            if (!fulfilmentEntries.length || fulfilmentEntries.some(entry => entry.data.status !== "READY" && entry.data.status !== "IN_TRANSIT")) {
+                throw new HttpsError("failed-precondition", "Vendor fulfilment records are incomplete or not ready for settlement.");
+            }
+            const deliveryFee = money(Number(order.deliveryFee || 0));
+            if (deliveryFee <= 0) throw new HttpsError("failed-precondition", "The paid delivery fee is invalid.");
+            const pricing = pricingSnapshot.exists ? pricingSnapshot.data() || {} : {};
+            const partnerPercentage = Number(order.deliveryQuote?.routePlan?.partnerPercentage ?? pricing.partnerPercentage ?? 65);
+            const platformPercentage = Number(order.deliveryQuote?.routePlan?.platformPercentage ?? pricing.platformPercentage ?? 35);
+            if (!Number.isFinite(partnerPercentage) || !Number.isFinite(platformPercentage) || partnerPercentage < 0 || platformPercentage < 0 || Math.abs(partnerPercentage + platformPercentage - 100) > 0.0001) {
+                throw new HttpsError("failed-precondition", "Marketplace delivery settlement percentages are not configured correctly.");
+            }
+            const partnerEarnings = money(deliveryFee * partnerPercentage / 100);
+            const platformEarnings = money(deliveryFee - partnerEarnings);
+            if (partnerEarnings <= 0) throw new HttpsError("failed-precondition", "The delivery partner share is invalid.");
+
+            const credits = new Map();
+            for (const entry of fulfilmentEntries) {
+                const amount = money(Number(entry.data.subtotal || 0));
+                if (amount <= 0) throw new HttpsError("failed-precondition", "A vendor fulfilment has an invalid payable amount.");
+                credits.set(entry.id, {
+                    userId: entry.id,
+                    amount: money((credits.get(entry.id)?.amount || 0) + amount),
+                    categories: [...(credits.get(entry.id)?.categories || []), { category: "MARKETPLACE_SALE", amount, vendorId: entry.id, platformFee: money(Number(entry.data.platformFee || 0)) }]
+                });
+            }
+            const partnerCredit = credits.get(uid) || { userId: uid, amount: 0, categories: [] };
+            partnerCredit.amount = money(partnerCredit.amount + partnerEarnings);
+            partnerCredit.categories.push({ category: "MARKETPLACE_DELIVERY_EARNINGS", amount: partnerEarnings, partnerPercentage, platformPercentage });
+            credits.set(uid, partnerCredit);
+
+            const creditEntries = Array.from(credits.values());
+            const walletRefs = creditEntries.map(entry => db.collection("wallets").doc(entry.userId));
+            const walletTransactionRefs = [
+                ...fulfilmentEntries.map(entry => db.collection("walletTransactions").doc("MP-SELLER-" + jobId + "-" + entry.id)),
+                db.collection("walletTransactions").doc("MP-PARTNER-" + jobId + "-" + uid)
+            ];
+            const platformSettlementRef = db.collection("marketplaceDeliverySettlements").doc(jobId);
+            const [walletSnapshots, walletTransactionSnapshots, platformSettlementSnapshot] = await Promise.all([
+                Promise.all(walletRefs.map(ref => transaction.get(ref))),
+                Promise.all(walletTransactionRefs.map(ref => transaction.get(ref))),
+                transaction.get(platformSettlementRef)
+            ]);
+            if (walletTransactionSnapshots.some(snapshot => snapshot.exists) || platformSettlementSnapshot.exists) {
+                throw new HttpsError("failed-precondition", "Marketplace earnings for this delivery were already settled. Contact Dreypella support.");
+            }
             const now = admin.firestore.FieldValue.serverTimestamp();
 
-            for (let index = 0; index < fulfilmentEntries.length; index += 1) {
-                const entry = fulfilmentEntries[index];
-                const amount = money(Number(entry.data.subtotal || 0));
-                if (amount <= 0) {
-                    throw new HttpsError("failed-precondition", "A vendor fulfilment has an invalid payable amount.");
-                }
-                if (walletTransactionSnapshots[index].exists) {
-                    throw new HttpsError("failed-precondition", "Vendor earnings for this order were already credited. Contact Dreypella support.");
-                }
+            for (let index = 0; index < creditEntries.length; index += 1) {
+                const entry = creditEntries[index];
                 const wallet = walletSnapshots[index].exists ? walletSnapshots[index].data() || {} : {};
                 const balanceBefore = money(wallet.availableBalance || 0);
-                const balanceAfter = money(balanceBefore + amount);
-                const lifetimeEarned = money(Number(wallet.lifetimeEarned ?? wallet.totalEarnings ?? 0) + amount);
-                const totalEarnings = money(Number(wallet.totalEarnings || 0) + amount);
-                const withdrawableBalance = money(Number(wallet.withdrawableBalance ?? wallet.availableBalance ?? 0) + amount);
+                const balanceAfter = money(balanceBefore + entry.amount);
+                const lifetimeEarned = money(Number(wallet.lifetimeEarned ?? wallet.totalEarnings ?? 0) + entry.amount);
+                const totalEarnings = money(Number(wallet.totalEarnings || 0) + entry.amount);
+                const withdrawableBalance = money(Number(wallet.withdrawableBalance ?? wallet.availableBalance ?? 0) + entry.amount);
+                const roles = entry.categories.map(item => item.category);
+                const walletType = roles.includes("MARKETPLACE_SALE") && roles.includes("MARKETPLACE_DELIVERY_EARNINGS")
+                    ? "MULTI_ROLE"
+                    : roles.includes("MARKETPLACE_DELIVERY_EARNINGS") ? "PARTNER" : "VENDOR";
                 transaction.set(walletRefs[index], {
-                    userId: entry.id,
-                    walletType: "VENDOR",
+                    userId: entry.userId,
+                    walletType: wallet.walletType || walletType,
                     currency: "NGN",
                     status: wallet.status || "ACTIVE",
                     availableBalance: balanceAfter,
@@ -1140,8 +1181,20 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
                     updatedAt: now,
                     ...(!walletSnapshots[index].exists ? { createdAt: now } : {})
                 }, { merge: true });
-                transaction.create(walletTransactionRefs[index], {
-                    transactionId: walletTransactionRefs[index].id,
+            }
+
+            for (const entry of fulfilmentEntries) {
+                const amount = money(Number(entry.data.subtotal || 0));
+                const walletIndex = creditEntries.findIndex(item => item.userId === entry.id);
+                const previousCategories = creditEntries[walletIndex].categories;
+                const vendorCategory = previousCategories.find(item => item.category === "MARKETPLACE_SALE" && item.vendorId === entry.id);
+                const priorWalletBalance = money(walletSnapshots[walletIndex].data()?.availableBalance || 0);
+                const otherEarlierCredits = money(previousCategories.filter(item => item !== vendorCategory).reduce((sum, item) => sum + item.amount, 0));
+                const balanceBefore = money(priorWalletBalance + otherEarlierCredits);
+                const balanceAfter = money(balanceBefore + amount);
+                const transactionRef = db.collection("walletTransactions").doc("MP-SELLER-" + jobId + "-" + entry.id);
+                transaction.create(transactionRef, {
+                    transactionId: transactionRef.id,
                     userId: entry.id,
                     walletId: entry.id,
                     type: "CREDIT",
@@ -1157,6 +1210,44 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
                     createdAt: now
                 });
             }
+            const partnerTransactionRef = db.collection("walletTransactions").doc("MP-PARTNER-" + jobId + "-" + uid);
+            const partnerWalletIndex = creditEntries.findIndex(item => item.userId === uid);
+            const partnerPriorBalance = money(walletSnapshots[partnerWalletIndex].data()?.availableBalance || 0);
+            const vendorCreditsToPartner = money(fulfilmentEntries.filter(entry => entry.id === uid).reduce((sum, entry) => sum + Number(entry.data.subtotal || 0), 0));
+            transaction.create(partnerTransactionRef, {
+                transactionId: partnerTransactionRef.id,
+                userId: uid,
+                walletId: uid,
+                type: "CREDIT",
+                direction: "CREDIT",
+                category: "MARKETPLACE_DELIVERY_EARNINGS",
+                amount: partnerEarnings,
+                balanceBefore: money(partnerPriorBalance + vendorCreditsToPartner),
+                balanceAfter: money(partnerPriorBalance + vendorCreditsToPartner + partnerEarnings),
+                reference: order.orderReference || jobId,
+                description: "Marketplace delivery partner earnings for order " + String(order.orderReference || jobId),
+                status: "COMPLETED",
+                metadata: { orderId: jobId, partnerId: uid, deliveryFee, partnerPercentage, platformPercentage },
+                createdAt: now
+            });
+            transaction.create(platformSettlementRef, {
+                orderId: jobId,
+                orderReference: order.orderReference || jobId,
+                deliveryFee,
+                partnerId: uid,
+                partnerPercentage,
+                partnerEarnings,
+                platformPercentage,
+                platformEarnings,
+                status: "SETTLED",
+                createdAt: now,
+                updatedAt: now
+            });
+            transaction.update(partnerLocationRef, {
+                available: true,
+                assignedJobId: null,
+                updatedAt: now
+            });
 
             transaction.update(jobRef, { status: "DELIVERED", deliveredAt: now, completedBy: uid, updatedAt: now });
             transaction.update(orderRef, {
