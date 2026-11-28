@@ -1072,13 +1072,15 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
     try {
         const completionResult = await db.runTransaction(async transaction => {
             const partnerLocationRef = db.collection("partnerLocations").doc(uid);
-            const [jobSnapshot, orderSnapshot, secretSnapshot, partnerSnapshot, partnerLocationSnapshot, pricingSnapshot] = await Promise.all([
+            const [jobSnapshot, orderSnapshot, secretSnapshot, partnerSnapshot, partnerLocationSnapshot, pricingSnapshot, activeDeliverySnapshot, activeMarketplaceSnapshot] = await Promise.all([
                 transaction.get(jobRef),
                 transaction.get(orderRef),
                 transaction.get(secretRef),
                 transaction.get(db.collection("users").doc(uid)),
                 transaction.get(partnerLocationRef),
-                transaction.get(db.collection("settings").doc("pricing"))
+                transaction.get(db.collection("settings").doc("pricing")),
+                transaction.get(db.collection("deliveries").where("partnerId", "==", uid).where("status", "in", ["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"]).limit(2)),
+                transaction.get(db.collection("marketplaceDeliveryJobs").where("assignedPartnerId", "==", uid))
             ]);
             if (!jobSnapshot.exists || !orderSnapshot.exists || !secretSnapshot.exists) {
                 throw new HttpsError("not-found", "Marketplace delivery job not found.");
@@ -1240,8 +1242,11 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
                 createdAt: now,
                 updatedAt: now
             });
+            const hasOtherActiveDelivery = !activeDeliverySnapshot.empty || activeMarketplaceSnapshot.docs.some(doc =>
+                doc.id !== jobId && ["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"].includes(String(doc.data()?.status || "").toUpperCase())
+            );
             transaction.update(partnerLocationRef, {
-                available: true,
+                available: partnerLocationSnapshot.exists && partnerLocationSnapshot.data()?.online === true && !hasOtherActiveDelivery,
                 assignedJobId: null,
                 updatedAt: now
             });
