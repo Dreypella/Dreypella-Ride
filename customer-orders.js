@@ -534,7 +534,9 @@ function createOrderCard(
                 </span>
 
                 <strong>
-                    ₦${formatMoney(total)}
+                    ₦${order.total === null || order.total === undefined
+                        ? formatMoney(order.merchandiseTotal || total) + " + delivery quote pending"
+                        : formatMoney(total)}
                 </strong>
 
             </div>
@@ -718,7 +720,9 @@ function openOrderDetails(
             </span>
 
             <strong>
-                ${formatStatus(status)}
+                ${order.deliveryQuoteStatus === "QUOTE_REQUIRED"
+                    ? "AWAITING DELIVERY QUOTE"
+                    : formatStatus(status)}
             </strong>
 
         </div>
@@ -1087,6 +1091,9 @@ function normalizeStatus(
     const aliases = {
 
         PENDING_PAYMENT:
+            "PENDING",
+
+        AWAITING_DELIVERY_QUOTE:
             "PENDING",
 
         ORDERED:
