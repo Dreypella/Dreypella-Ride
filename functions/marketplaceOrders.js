@@ -598,8 +598,10 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
             throw new HttpsError("failed-precondition", "Select an approved Marketplace hub.");
         }
         const hub = hubSnapshot.data() || {};
-        const totalWeightKg = (orderForHub => (orderForHub.items || []).reduce((sum, item) => sum + Number(item.packageWeightKg || 0) * Number(item.quantity || 0), 0))(await orderRef.get().then(snapshot => snapshot.data() || {}));
-        const totalVolumeCm3 = (orderForHub => (orderForHub.items || []).reduce((sum, item) => sum + Number(item.packageLengthCm || 0) * Number(item.packageWidthCm || 0) * Number(item.packageHeightCm || 0) * Number(item.quantity || 0), 0))(await orderRef.get().then(snapshot => snapshot.data() || {}));
+        const hubOrderSnapshot = await orderRef.get();
+        const hubOrder = hubOrderSnapshot.data() || {};
+        const totalWeightKg = (hubOrder.items || []).reduce((sum, item) => sum + Number(item.packageWeightKg || 0) * Number(item.quantity || 0), 0);
+        const totalVolumeCm3 = (hubOrder.items || []).reduce((sum, item) => sum + Number(item.packageLengthCm || 0) * Number(item.packageWidthCm || 0) * Number(item.packageHeightCm || 0) * Number(item.quantity || 0), 0);
         if (!Number.isFinite(totalWeightKg) || totalWeightKg <= 0 || !Number.isFinite(totalVolumeCm3) || totalVolumeCm3 <= 0 || totalWeightKg > Number(hub.maxWeightKg) || totalVolumeCm3 > Number(hub.maxVolumeCm3)) {
             throw new HttpsError("failed-precondition", "The order package measurements are missing or exceed the approved hub capacity. Use a manual delivery arrangement.");
         }
