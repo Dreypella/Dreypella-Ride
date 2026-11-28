@@ -6,7 +6,7 @@
     "node": "20"
   },
   "scripts": {
-    "lint": "echo 'lint skipped'",
+    "lint": "find . -maxdepth 1 -type f -name '*.js' -print0 | xargs -0 -n1 node --check",
     "serve": "firebase emulators:start --only functions",
     "deploy": "firebase deploy --only functions"
   },
