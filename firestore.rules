@@ -443,5 +443,10 @@ service cloud.firestore {
         allow create, update, delete: if false;
       }
 
+      match /marketplaceRefunds/{orderId} {
+        allow read: if isMarketplaceAdmin();
+        allow create, update, delete: if false;
+      }
+
   }
 }
