@@ -283,3 +283,237 @@ exports.createMarketplaceOrderRequest = onCall(async request => {
         throw new HttpsError("internal", "Unable to submit your order request. Please try again.");
     }
 });
+
+
+async function requireMarketplaceAdmin(uid) {
+    const userRef = db.collection("users").doc(uid);
+    const adminRef = db.collection("admins").doc(uid);
+    const [userSnapshot, adminSnapshot] = await Promise.all([
+        userRef.get(),
+        adminRef.get()
+    ]);
+    const role = String(userSnapshot.data()?.role || "").toUpperCase();
+    if (!adminSnapshot.exists && role !== "ADMIN" && role !== "SUPER_ADMIN") {
+        throw new HttpsError("permission-denied", "Marketplace administrator access is required.");
+    }
+}
+
+exports.updateMarketplaceVendorReadiness = onCall(async request => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "Please sign in first.");
+    }
+
+    const uid = request.auth.uid;
+    const orderId = cleanText(request.data?.orderId, "Order ID", 150);
+    const readiness = String(request.data?.readiness || "").toUpperCase();
+    if (!["READY", "UNAVAILABLE"].includes(readiness)) {
+        throw new HttpsError("invalid-argument", "Choose READY or UNAVAILABLE.");
+    }
+
+    const vendorRef = db.collection("vendors").doc(uid);
+    const orderRef = db.collection("marketplaceOrders").doc(orderId);
+    const fulfilmentRef = orderRef.collection("vendorFulfilments").doc(uid);
+
+    try {
+        return await db.runTransaction(async transaction => {
+            const [vendorSnapshot, orderSnapshot, fulfilmentSnapshot] = await Promise.all([
+                transaction.get(vendorRef),
+                transaction.get(orderRef),
+                transaction.get(fulfilmentRef)
+            ]);
+
+            if (!vendorSnapshot.exists || String(vendorSnapshot.data()?.status || "").toUpperCase() !== "APPROVED") {
+                throw new HttpsError("permission-denied", "An approved vendor account is required.");
+            }
+            if (!orderSnapshot.exists || !fulfilmentSnapshot.exists) {
+                throw new HttpsError("not-found", "This vendor fulfilment was not found.");
+            }
+
+            const order = orderSnapshot.data() || {};
+            const fulfilment = fulfilmentSnapshot.data() || {};
+            if (fulfilment.vendorId !== uid) {
+                throw new HttpsError("permission-denied", "You cannot update another vendor's fulfilment.");
+            }
+            if (fulfilment.status === readiness) {
+                return { success: true, readiness, alreadyUpdated: true };
+            }
+            if (fulfilment.status !== "PENDING_CONFIRMATION") {
+                throw new HttpsError("failed-precondition", "This fulfilment can no longer be changed.");
+            }
+            if (order.paymentStatus === "PAID" || order.orderStatus === "CONFIRMED") {
+                throw new HttpsError("failed-precondition", "This order has already moved beyond vendor confirmation.");
+            }
+
+            const allFulfilmentsQuery = orderRef.collection("vendorFulfilments");
+            const allFulfilmentsSnapshot = await transaction.get(allFulfilmentsQuery);
+            const allReady = readiness === "READY" && allFulfilmentsSnapshot.docs.every(doc => {
+                if (doc.id === uid) return true;
+                return String(doc.data()?.status || "").toUpperCase() === "READY";
+            });
+
+            const now = admin.firestore.FieldValue.serverTimestamp();
+            transaction.update(fulfilmentRef, {
+                status: readiness,
+                readiness,
+                readinessUpdatedAt: now,
+                updatedAt: now
+            });
+
+            if (readiness === "UNAVAILABLE") {
+                transaction.update(orderRef, {
+                    status: "VENDOR_UNAVAILABLE",
+                    orderStatus: "VENDOR_UNAVAILABLE",
+                    fulfilmentStatus: "VENDOR_UNAVAILABLE",
+                    deliveryQuoteStatus: "BLOCKED_VENDOR_UNAVAILABLE",
+                    updatedAt: now
+                });
+            } else if (allReady) {
+                transaction.update(orderRef, {
+                    status: "AWAITING_DELIVERY_QUOTE",
+                    orderStatus: "AWAITING_DELIVERY_QUOTE",
+                    fulfilmentStatus: "ALL_VENDORS_READY",
+                    deliveryQuoteStatus: "READY_FOR_QUOTE",
+                    allVendorsReadyAt: now,
+                    updatedAt: now
+                });
+            }
+
+            return {
+                success: true,
+                readiness,
+                allVendorsReady: allReady
+            };
+        });
+    } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        console.error("Marketplace vendor readiness update failed:", error);
+        throw new HttpsError("internal", "Unable to update fulfilment readiness.");
+    }
+});
+
+exports.createMarketplaceDeliveryQuote = onCall(async request => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "Please sign in first.");
+    }
+    await requireMarketplaceAdmin(request.auth.uid);
+
+    const orderId = cleanText(request.data?.orderId, "Order ID", 150);
+    const deliveryFee = Number(request.data?.deliveryFee);
+    const fulfilmentMethod = String(request.data?.fulfilmentMethod || "").toUpperCase();
+    const notes = cleanText(request.data?.notes || "", "Quote notes", 1000, false);
+
+    if (!Number.isFinite(deliveryFee) || deliveryFee <= 0 || deliveryFee > 10000000) {
+        throw new HttpsError("invalid-argument", "Enter a valid delivery fee greater than zero.");
+    }
+    if (!["DIRECT", "HUB", "MANUAL"].includes(fulfilmentMethod)) {
+        throw new HttpsError("invalid-argument", "Choose DIRECT, HUB, or MANUAL fulfilment.");
+    }
+
+    const orderRef = db.collection("marketplaceOrders").doc(orderId);
+    try {
+        return await db.runTransaction(async transaction => {
+            const orderSnapshot = await transaction.get(orderRef);
+            if (!orderSnapshot.exists) {
+                throw new HttpsError("not-found", "Marketplace order not found.");
+            }
+            const order = orderSnapshot.data() || {};
+            if (order.deliveryQuoteStatus !== "READY_FOR_QUOTE" || order.orderStatus !== "AWAITING_DELIVERY_QUOTE") {
+                throw new HttpsError("failed-precondition", "All vendors must confirm readiness before a delivery quote can be issued.");
+            }
+
+            const fulfilmentsSnapshot = await transaction.get(orderRef.collection("vendorFulfilments"));
+            if (fulfilmentsSnapshot.empty || fulfilmentsSnapshot.docs.some(doc => doc.data()?.status !== "READY")) {
+                throw new HttpsError("failed-precondition", "Every vendor fulfilment must be READY before quoting delivery.");
+            }
+
+            const total = money(Number(order.productTotalBeforeDelivery) + deliveryFee);
+            if (!Number.isFinite(total) || total <= deliveryFee) {
+                throw new HttpsError("failed-precondition", "The order total could not be calculated safely.");
+            }
+
+            const expiresAt = admin.firestore.Timestamp.fromMillis(Date.now() + 24 * 60 * 60 * 1000);
+            const now = admin.firestore.FieldValue.serverTimestamp();
+            transaction.update(orderRef, {
+                deliveryFee: money(deliveryFee),
+                total,
+                deliveryQuote: {
+                    fee: money(deliveryFee),
+                    fulfilmentMethod,
+                    notes,
+                    issuedBy: request.auth.uid,
+                    issuedAt: now,
+                    expiresAt
+                },
+                deliveryQuoteStatus: "PENDING_CUSTOMER_ACCEPTANCE",
+                status: "AWAITING_CUSTOMER_QUOTE_ACCEPTANCE",
+                orderStatus: "AWAITING_CUSTOMER_QUOTE_ACCEPTANCE",
+                paymentStatus: "NOT_DUE",
+                updatedAt: now
+            });
+
+            return {
+                success: true,
+                orderId,
+                deliveryFee: money(deliveryFee),
+                total,
+                fulfilmentMethod,
+                expiresAt: expiresAt.toDate().toISOString()
+            };
+        });
+    } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        console.error("Marketplace delivery quote failed:", error);
+        throw new HttpsError("internal", "Unable to issue the delivery quote.");
+    }
+});
+
+exports.acceptMarketplaceDeliveryQuote = onCall(async request => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "Please sign in first.");
+    }
+
+    const uid = request.auth.uid;
+    const orderId = cleanText(request.data?.orderId, "Order ID", 150);
+    const orderRef = db.collection("marketplaceOrders").doc(orderId);
+
+    try {
+        return await db.runTransaction(async transaction => {
+            const orderSnapshot = await transaction.get(orderRef);
+            if (!orderSnapshot.exists) {
+                throw new HttpsError("not-found", "Marketplace order not found.");
+            }
+            const order = orderSnapshot.data() || {};
+            if (order.customerId !== uid) {
+                throw new HttpsError("permission-denied", "You can accept only your own delivery quote.");
+            }
+            if (order.deliveryQuoteStatus !== "PENDING_CUSTOMER_ACCEPTANCE" || order.orderStatus !== "AWAITING_CUSTOMER_QUOTE_ACCEPTANCE") {
+                throw new HttpsError("failed-precondition", "There is no pending delivery quote to accept.");
+            }
+
+            const expiresAt = order.deliveryQuote?.expiresAt;
+            if (!expiresAt || typeof expiresAt.toMillis !== "function" || expiresAt.toMillis() <= Date.now()) {
+                throw new HttpsError("failed-precondition", "This delivery quote has expired. Please request a new quote.");
+            }
+            const total = Number(order.total);
+            if (!Number.isFinite(total) || total <= 0 || Number(order.deliveryFee) <= 0) {
+                throw new HttpsError("failed-precondition", "The delivery quote total is invalid.");
+            }
+
+            const now = admin.firestore.FieldValue.serverTimestamp();
+            transaction.update(orderRef, {
+                deliveryQuoteStatus: "ACCEPTED",
+                orderStatus: "AWAITING_PAYMENT",
+                status: "AWAITING_PAYMENT",
+                paymentStatus: "UNPAID",
+                deliveryQuoteAcceptedAt: now,
+                updatedAt: now
+            });
+
+            return { success: true, orderId, total };
+        });
+    } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        console.error("Marketplace quote acceptance failed:", error);
+        throw new HttpsError("internal", "Unable to accept the delivery quote.");
+    }
+});
