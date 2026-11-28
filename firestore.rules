@@ -273,7 +273,6 @@ service cloud.firestore {
               || request.resource.data.status in ["PENDING", "INACTIVE"])
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               "name", "category", "description", "vendorPrice",
-              "platformFeeRate", "platformFee", "customerPrice",
               "stockQuantity", "variants", "imageUrl", "status", "updatedAt"
             ]));
 
