@@ -498,6 +498,8 @@ function createOrderCard(
 
         </div>
 
+        ${order.deliveryStatus ? `<div class="order-vendor">Delivery: <strong>${escapeHTML(String(order.deliveryStatus).replace(/_/g, " "))}</strong></div>` : ""}
+
 
         <div class="order-items">
 
@@ -830,6 +832,8 @@ function openOrderDetails(
                 </div>
             ` : ""}
         ` : ""}
+
+        ${order.deliveryStatus ? `<div class="detail-row"><span>Delivery status</span><strong>${escapeHTML(String(order.deliveryStatus).replace(/_/g, " "))}</strong></div>` : ""}
 
         <div class="detail-row">
 
