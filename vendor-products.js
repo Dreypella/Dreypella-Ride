@@ -289,9 +289,8 @@ function updateSummary() {
         allProducts.filter(
             function(product) {
 
-                return (
-                    product.status ===
-                    "ACTIVE"
+                return ["ACTIVE", "APPROVED"].includes(
+                    String(product.status || "").toUpperCase()
                 );
 
             }
@@ -395,8 +394,7 @@ function renderProducts() {
                 ) {
 
                     matchesStatus =
-                        product.status ===
-                        "ACTIVE" &&
+                        ["ACTIVE", "APPROVED"].includes(String(product.status || "").toUpperCase()) &&
                         Number(
                             product.stockQuantity ||
                             0
@@ -1017,12 +1015,12 @@ async function saveProduct(
 
 
     if (
-        price < 0 ||
+        price <= 0 ||
         !Number.isFinite(price)
     ) {
 
         showFormMessage(
-            "Please enter a valid product price.",
+            "Please enter a product price greater than zero.",
             "error"
         );
 
