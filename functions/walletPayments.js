@@ -663,6 +663,8 @@ async function payWithWallet(data, context) {
         }
         else {
             paymentUpdate.orderStatus = "CONFIRMED";
+            paymentUpdate.status = "CONFIRMED";
+            paymentUpdate.fulfilmentStatus = "AWAITING_DISPATCH";
         }
 
         transaction.update(recordRef, paymentUpdate);
