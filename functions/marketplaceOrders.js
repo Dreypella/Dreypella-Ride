@@ -1097,3 +1097,55 @@ exports.deactivateMarketplaceProduct = onCall(async request => {
         throw new HttpsError("internal", "Unable to deactivate this product.");
     }
 });
+
+
+exports.approveMarketplaceProduct = onCall(async request => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "Please sign in first.");
+    }
+    await requireMarketplaceAdmin(request.auth.uid);
+    const productId = cleanText(request.data?.productId, "Product ID", 150);
+    const productRef = db.collection("products").doc(productId);
+    try {
+        return await db.runTransaction(async transaction => {
+            const productSnapshot = await transaction.get(productRef);
+            if (!productSnapshot.exists) {
+                throw new HttpsError("not-found", "Marketplace product not found.");
+            }
+            const product = productSnapshot.data() || {};
+            const vendorId = cleanText(product.vendorId, "Product vendor", 150);
+            const vendorRef = db.collection("vendors").doc(vendorId);
+            const vendorSnapshot = await transaction.get(vendorRef);
+            const vendor = vendorSnapshot.exists ? vendorSnapshot.data() || {} : {};
+            const pickup = vendor.pickupLocation || {};
+            if (!vendorSnapshot.exists || String(vendor.status || "").toUpperCase() !== "APPROVED") {
+                throw new HttpsError("failed-precondition", "The vendor account must be approved before its products can be published.");
+            }
+            if (vendor.pickupLocationStatus !== "VERIFIED" || !pickup.addressLine || !Number.isFinite(Number(pickup.latitude)) || !Number.isFinite(Number(pickup.longitude))) {
+                throw new HttpsError("failed-precondition", "The vendor must save a valid private pickup location before products can be published.");
+            }
+            const vendorPrice = Number(product.vendorPrice ?? product.price);
+            if (!Number.isFinite(vendorPrice) || vendorPrice <= 0) {
+                throw new HttpsError("failed-precondition", "This product has an invalid vendor price.");
+            }
+            const platformFee = money(vendorPrice * PLATFORM_FEE_RATE);
+            const customerPrice = money(vendorPrice + platformFee);
+            const now = admin.firestore.FieldValue.serverTimestamp();
+            transaction.update(productRef, {
+                status: "APPROVED",
+                platformFeeRate: 5,
+                platformFeePercent: 5,
+                platformFee,
+                customerPrice,
+                approvedBy: request.auth.uid,
+                approvedAt: now,
+                updatedAt: now
+            });
+            return { success: true, productId, status: "APPROVED", vendorPrice, platformFee, customerPrice };
+        });
+    } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        console.error("Marketplace product approval failed:", error);
+        throw new HttpsError("internal", "Unable to approve this product.");
+    }
+});
