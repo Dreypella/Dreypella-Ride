@@ -1814,3 +1814,91 @@ exports.refundMarketplaceOrderToWallet = onCall(async request => {
         throw new HttpsError("internal", "Unable to refund the Marketplace order.");
     }
 });
+
+
+exports.saveMarketplaceHub = onCall(async request => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
+    await requireMarketplaceAdmin(request.auth.uid);
+    const data = request.data || {};
+    const hubId = data.hubId ? cleanText(data.hubId, "Hub ID", 150) : db.collection("marketplaceHubs").doc().id;
+    const name = cleanText(data.name, "Hub name", 150);
+    const addressLine = cleanText(data.addressLine, "Hub address", 250);
+    const city = cleanText(data.city, "Hub city", 100);
+    const state = cleanText(data.state, "Hub state", 100);
+    const country = cleanText(data.country || "Nigeria", "Hub country", 100);
+    const latitude = Number(data.latitude);
+    const longitude = Number(data.longitude);
+    const maxWeightKg = Number(data.maxWeightKg);
+    const maxVolumeCm3 = Number(data.maxVolumeCm3);
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+        throw new HttpsError("invalid-argument", "Enter valid hub coordinates.");
+    }
+    if (!Number.isFinite(maxWeightKg) || maxWeightKg <= 0 || !Number.isFinite(maxVolumeCm3) || maxVolumeCm3 <= 0) {
+        throw new HttpsError("invalid-argument", "Hub weight and volume capacity must be greater than zero.");
+    }
+    const hubRef = db.collection("marketplaceHubs").doc(hubId);
+    const now = admin.firestore.FieldValue.serverTimestamp();
+    await hubRef.set({
+        hubId,
+        name,
+        addressLine,
+        city,
+        state,
+        country,
+        latitude,
+        longitude,
+        maxWeightKg,
+        maxVolumeCm3,
+        contactName: cleanText(data.contactName || "", "Hub contact name", 120, false),
+        contactPhone: cleanText(data.contactPhone || "", "Hub contact phone", 30, false),
+        status: String(data.status || "APPROVED").toUpperCase() === "INACTIVE" ? "INACTIVE" : "APPROVED",
+        updatedBy: request.auth.uid,
+        updatedAt: now,
+        ...(!data.hubId ? { createdAt: now, createdBy: request.auth.uid } : {})
+    }, { merge: true });
+    return { success: true, hubId, status: String(data.status || "APPROVED").toUpperCase() };
+});
+
+exports.confirmMarketplaceHubIntake = onCall(async request => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
+    await requireMarketplaceAdmin(request.auth.uid);
+    const orderId = cleanText(request.data?.orderId, "Marketplace order ID", 150);
+    const intakeNotes = cleanText(request.data?.intakeNotes || "", "Hub intake notes", 1000, false);
+    const jobRef = db.collection("marketplaceDeliveryJobs").doc(orderId);
+    const orderRef = db.collection("marketplaceOrders").doc(orderId);
+    try {
+        return await db.runTransaction(async transaction => {
+            const [jobSnapshot, orderSnapshot] = await Promise.all([transaction.get(jobRef), transaction.get(orderRef)]);
+            if (!jobSnapshot.exists || !orderSnapshot.exists) throw new HttpsError("not-found", "Marketplace hub delivery job not found.");
+            const job = jobSnapshot.data() || {};
+            const order = orderSnapshot.data() || {};
+            if (String(job.fulfilmentMethod || "").toUpperCase() !== "HUB" || job.status !== "AWAITING_HUB_INTAKE" || order.paymentStatus !== "PAID") {
+                throw new HttpsError("failed-precondition", "This paid order is not awaiting hub intake confirmation.");
+            }
+            const hubRef = db.collection("marketplaceHubs").doc(String(job.hub?.hubId || ""));
+            const hubSnapshot = await transaction.get(hubRef);
+            if (!hubSnapshot.exists || String(hubSnapshot.data()?.status || "").toUpperCase() !== "APPROVED") {
+                throw new HttpsError("failed-precondition", "The assigned hub is no longer approved.");
+            }
+            const now = admin.firestore.FieldValue.serverTimestamp();
+            transaction.update(jobRef, {
+                status: "AWAITING_PARTNER_ASSIGNMENT",
+                hubIntakeStatus: "CONFIRMED",
+                hubIntakeNotes: intakeNotes,
+                hubIntakeConfirmedBy: request.auth.uid,
+                hubIntakeConfirmedAt: now,
+                updatedAt: now
+            });
+            transaction.update(orderRef, {
+                deliveryStatus: "AWAITING_PARTNER_ASSIGNMENT",
+                hubIntakeStatus: "CONFIRMED",
+                updatedAt: now
+            });
+            return { success: true, orderId, status: "AWAITING_PARTNER_ASSIGNMENT" };
+        });
+    } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        console.error("Marketplace hub intake confirmation failed:", error);
+        throw new HttpsError("internal", "Unable to confirm hub intake.");
+    }
+});
