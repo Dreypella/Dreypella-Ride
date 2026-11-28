@@ -991,6 +991,9 @@ exports.saveMarketplaceProduct = onCall(async request => {
     }
 
     const productId = cleanText(data.productId || "", "Product ID", 150, false);
+    if (productId && !/^[A-Za-z0-9_-]{1,150}$/.test(productId)) {
+        throw new HttpsError("invalid-argument", "The product ID is invalid.");
+    }
     const productRef = productId ? db.collection("products").doc(productId) : db.collection("products").doc();
     const requestedStatus = String(data.status || "PENDING").toUpperCase();
     if (!["PENDING", "INACTIVE"].includes(requestedStatus)) {
