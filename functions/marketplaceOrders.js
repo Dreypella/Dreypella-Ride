@@ -1186,11 +1186,8 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
             for (const entry of fulfilmentEntries) {
                 const amount = money(Number(entry.data.subtotal || 0));
                 const walletIndex = creditEntries.findIndex(item => item.userId === entry.id);
-                const previousCategories = creditEntries[walletIndex].categories;
-                const vendorCategory = previousCategories.find(item => item.category === "MARKETPLACE_SALE" && item.vendorId === entry.id);
                 const priorWalletBalance = money(walletSnapshots[walletIndex].data()?.availableBalance || 0);
-                const otherEarlierCredits = money(previousCategories.filter(item => item !== vendorCategory).reduce((sum, item) => sum + item.amount, 0));
-                const balanceBefore = money(priorWalletBalance + otherEarlierCredits);
+                const balanceBefore = priorWalletBalance;
                 const balanceAfter = money(balanceBefore + amount);
                 const transactionRef = db.collection("walletTransactions").doc("MP-SELLER-" + jobId + "-" + entry.id);
                 transaction.create(transactionRef, {
