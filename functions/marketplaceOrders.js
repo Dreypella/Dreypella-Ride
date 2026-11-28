@@ -1333,3 +1333,24 @@ exports.rejectMarketplaceProduct = onCall(async request => {
     });
     return { success: true, productId, status: "REJECTED" };
 });
+
+
+exports.deactivateMarketplaceProductAdmin = onCall(async request => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
+    await requireMarketplaceAdmin(request.auth.uid);
+    const productId = cleanText(request.data?.productId, "Product ID", 150);
+    const reason = cleanText(request.data?.reason || "", "Deactivation reason", 500, false);
+    const productRef = db.collection("products").doc(productId);
+    await db.runTransaction(async transaction => {
+        const snapshot = await transaction.get(productRef);
+        if (!snapshot.exists) throw new HttpsError("not-found", "Marketplace product not found.");
+        transaction.update(productRef, {
+            status: "INACTIVE",
+            adminDeactivationReason: reason,
+            deactivatedBy: request.auth.uid,
+            deactivatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+    });
+    return { success: true, productId, status: "INACTIVE" };
+});
