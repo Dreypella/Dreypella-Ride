@@ -1080,7 +1080,7 @@ function renderOrders() {
 
                 return (
                     normalizeStatus(
-                        order.status ||
+                        order.orderStatus || order.status ||
                         "PENDING"
                     ) ===
                     filter
@@ -1112,8 +1112,10 @@ function renderOrders() {
 
             const customerTotal =
                 Number(
+                    order.total ??
                     order.totalAmount ??
                     order.customerTotal ??
+                    order.merchandiseTotal ??
                     order.amount ??
                     0
                 );
@@ -1142,6 +1144,7 @@ function renderOrders() {
 
             const vendorAmount =
                 Number(
+                    order.vendorGross ??
                     order.vendorAmount ??
                     (
                         customerTotal -
@@ -1152,7 +1155,7 @@ function renderOrders() {
 
             const status =
                 normalizeStatus(
-                    order.status ||
+                    order.orderStatus || order.status ||
                     "PENDING"
                 );
 
@@ -1212,7 +1215,7 @@ function renderOrders() {
 
                     <p>
 
-                        Customer Paid:
+                        Order Amount (delivery may be pending):
 
                         <strong>
                             ₦${formatMoney(
@@ -1570,12 +1573,18 @@ function updateOrderStats() {
 
             const customerTotal =
                 Number(
+                    order.total ??
                     order.totalAmount ??
                     order.customerTotal ??
+                    order.merchandiseTotal ??
                     order.amount ??
                     0
                 );
 
+
+            if (order.paymentStatus !== "PAID") {
+                return;
+            }
 
             const fee =
                 Number(
@@ -1587,9 +1596,7 @@ function updateOrderStats() {
                     )
                 );
 
-
-            revenue +=
-                fee;
+            revenue += fee;
 
         }
     );
@@ -2066,8 +2073,10 @@ function showOrderModal(
 
     const total =
         Number(
+            order.total ??
             order.totalAmount ??
             order.customerTotal ??
+            order.merchandiseTotal ??
             order.amount ??
             0
         );
@@ -2082,6 +2091,7 @@ function showOrderModal(
 
     const vendorAmount =
         Number(
+            order.vendorGross ??
             order.vendorAmount ??
             total - fee
         );
@@ -2123,7 +2133,7 @@ function showOrderModal(
 
 
         <p>
-            Customer Paid:
+            Order Amount (delivery may be pending):
             ₦${formatMoney(
                 total
             )}
@@ -2149,7 +2159,7 @@ function showOrderModal(
         <p>
             Status:
             ${escapeHTML(
-                order.status ||
+                order.orderStatus || order.orderStatus || order.status ||
                 "PENDING"
             )}
         </p>
