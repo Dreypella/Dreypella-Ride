@@ -664,7 +664,8 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
             const previousExpiry = order.deliveryQuote?.expiresAt;
             const expiredPendingQuote = order.deliveryQuoteStatus === "PENDING_CUSTOMER_ACCEPTANCE" && previousExpiry && typeof previousExpiry.toMillis === "function" && previousExpiry.toMillis() <= Date.now();
             const readyForFirstQuote = order.deliveryQuoteStatus === "READY_FOR_QUOTE" && order.orderStatus === "AWAITING_DELIVERY_QUOTE";
-            if (!readyForFirstQuote && !expiredPendingQuote) throw new HttpsError("failed-precondition", "All vendors must be ready, and only an expired unaccepted quote can be reissued.");
+            const acceptedButUnpaidQuote = order.deliveryQuoteStatus === "ACCEPTED" && order.orderStatus === "AWAITING_PAYMENT" && order.paymentStatus !== "PAID";
+            if (!readyForFirstQuote && !expiredPendingQuote && !acceptedButUnpaidQuote) throw new HttpsError("failed-precondition", "All vendors must be ready, and only an unpaid or expired quote can be reissued.");
             if (fulfilmentsSnapshot.empty || fulfilmentsSnapshot.docs.some(doc => doc.data()?.status !== "READY")) throw new HttpsError("failed-precondition", "Every vendor fulfilment must be READY before quoting delivery.");
 
             if (preflight) {
