@@ -237,6 +237,18 @@ exports.createMarketplaceOrderRequest = onCall(async request => {
                 updatedAt: now
             };
 
+            // Reserve inventory atomically so simultaneous checkouts cannot oversell.
+            for (let index = 0; index < productSnapshots.length; index += 1) {
+                const product = productSnapshots[index].data() || {};
+                const currentStock = Number(product.stockQuantity ?? product.stock);
+                transaction.update(productRefs[index], {
+                    stockQuantity: currentStock - cartItems[index].quantity,
+                    updatedAt: now
+                });
+            }
+
+            order.stockReserved = true;
+            order.stockRestoredAt = null;
             transaction.create(orderRef, order);
 
             for (const [vendorId, fulfilment] of fulfilments.entries()) {
@@ -351,6 +363,18 @@ exports.updateMarketplaceVendorReadiness = onCall(async request => {
                 return String(doc.data()?.status || "").toUpperCase() === "READY";
             });
 
+            let stockRestore = [];
+            if (readiness === "UNAVAILABLE" && order.stockReserved === true && !order.stockRestoredAt) {
+                const items = Array.isArray(order.items) ? order.items : [];
+                const refs = items.map(item => db.collection("products").doc(String(item.productId || "")));
+                const snapshots = await Promise.all(refs.map(ref => transaction.get(ref)));
+                stockRestore = snapshots.map((snapshot, index) => ({
+                    ref: refs[index],
+                    snapshot,
+                    quantity: Number(items[index]?.quantity || 0)
+                })).filter(entry => entry.snapshot.exists && Number.isInteger(entry.quantity) && entry.quantity > 0);
+            }
+
             const now = admin.firestore.FieldValue.serverTimestamp();
             transaction.update(fulfilmentRef, {
                 status: readiness,
@@ -360,11 +384,21 @@ exports.updateMarketplaceVendorReadiness = onCall(async request => {
             });
 
             if (readiness === "UNAVAILABLE") {
+                for (const entry of stockRestore) {
+                    const product = entry.snapshot.data() || {};
+                    const currentStock = Number(product.stockQuantity ?? product.stock ?? 0);
+                    transaction.update(entry.ref, {
+                        stockQuantity: currentStock + entry.quantity,
+                        updatedAt: now
+                    });
+                }
                 transaction.update(orderRef, {
                     status: "VENDOR_UNAVAILABLE",
                     orderStatus: "VENDOR_UNAVAILABLE",
                     fulfilmentStatus: "VENDOR_UNAVAILABLE",
                     deliveryQuoteStatus: "BLOCKED_VENDOR_UNAVAILABLE",
+                    stockReserved: false,
+                    stockRestoredAt: now,
                     updatedAt: now
                 });
             } else if (allReady) {
