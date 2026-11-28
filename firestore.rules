@@ -399,7 +399,8 @@ service cloud.firestore {
       // A single server-created delivery job belongs to each paid Marketplace order.
       // Pickup coordinates stay in private vendor records, not in this job document.
       match /marketplaceDeliveryJobs/{jobId} {
-        allow read: if request.auth != null && isMarketplaceAdmin();
+        allow read: if request.auth != null
+          && (isMarketplaceAdmin() || resource.data.assignedPartnerId == request.auth.uid);
         allow create, update, delete: if false;
       }
 
