@@ -1601,3 +1601,55 @@ exports.deactivateMarketplaceProductAdmin = onCall(async request => {
     });
     return { success: true, productId, status: "INACTIVE" };
 });
+
+
+exports.submitMarketplaceVendorApplication = onCall(async request => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Please sign in before applying.");
+    const uid = request.auth.uid;
+    const userRef = db.collection("users").doc(uid);
+    const vendorRef = db.collection("vendors").doc(uid);
+    const [userSnapshot, vendorSnapshot] = await Promise.all([userRef.get(), vendorRef.get()]);
+    const user = userSnapshot.data() || {};
+    if (String(user.role || "").toUpperCase() !== "VENDOR" || user.partnerAgreementAccepted !== true || String(user.agreementRole || "").toUpperCase() !== "VENDOR") {
+        throw new HttpsError("permission-denied", "A registered Vendor account with an accepted Vendor agreement is required.");
+    }
+    const existing = vendorSnapshot.exists ? vendorSnapshot.data() || {} : {};
+    if (["APPROVED", "SUSPENDED"].includes(String(existing.status || "").toUpperCase())) {
+        throw new HttpsError("failed-precondition", "Your vendor account already has an active or suspended application. Contact Dreypella support.");
+    }
+
+    const data = request.data || {};
+    const businessName = cleanText(data.businessName, "Business/store name", 150);
+    const category = cleanText(data.category, "Business category", 80);
+    const description = cleanText(data.description, "Business description", 1500);
+    const phone = cleanText(data.phone || user.phone || "", "Business phone number", 30);
+    const email = cleanText(data.email || user.email || request.auth.token?.email || "", "Business email", 254).toLowerCase();
+    const addressLine = cleanText(data.addressLine, "Business address", 250);
+    const city = cleanText(data.city, "City", 100);
+    const state = cleanText(data.state, "State", 100);
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new HttpsError("invalid-argument", "Enter a valid business email address.");
+
+    const now = admin.firestore.FieldValue.serverTimestamp();
+    const application = {
+        userId: uid,
+        businessName,
+        storeName: businessName,
+        ownerName: cleanText(user.name || user.fullName || "", "Account holder name", 120),
+        category,
+        businessType: category,
+        description,
+        phone,
+        email,
+        businessAddress: { addressLine, city, state, country: cleanText(data.country || "Nigeria", "Country", 100) },
+        status: "PENDING",
+        applicationStatus: "PENDING",
+        applicationSubmittedAt: now,
+        updatedAt: now
+    };
+    if (vendorSnapshot.exists) {
+        await vendorRef.update(application);
+    } else {
+        await vendorRef.create({ ...application, createdAt: now });
+    }
+    return { success: true, status: "PENDING", message: "Your vendor application has been submitted for administrator review." };
+});
