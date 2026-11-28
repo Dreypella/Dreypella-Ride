@@ -822,6 +822,9 @@ async function payWithWallet(data, context) {
                 paymentUpdate.deliveryPartnerId = marketplaceDeliveryJob.data.assignedPartnerId;
                 paymentUpdate.deliveryPartnerName = marketplaceDeliveryJob.data.assignedPartnerName;
             }
+            if (marketplaceDeliveryJob?.data?.fulfilmentMethod === "HUB") {
+                paymentUpdate.hubIntakeStatus = "PENDING";
+            }
         }
 
         transaction.update(recordRef, paymentUpdate);
