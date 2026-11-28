@@ -113,7 +113,7 @@ function calculateDirectDeliveryPrice({ distanceKm: km, items, role, pricing }) 
     const weightRate = number(pricing.extraWeightPerKg, "Extra weight rate");
     const partnerPercentage = number(pricing.partnerPercentage, "Partner revenue percentage");
     const platformPercentage = number(pricing.platformPercentage, "Platform revenue percentage");
-    if (discount > 100 || partnerPercentage > 100 || platformPercentage > 100 || Math.abs(partnerPercentage + platformPercentage - 100) > 0.0001) {
+    if (discount > 100 || partnerPercentage <= 0 || partnerPercentage > 100 || platformPercentage > 100 || Math.abs(partnerPercentage + platformPercentage - 100) > 0.0001) {
         throw new Error("Delivery pricing percentages are not configured correctly.");
     }
     if (!Number.isFinite(km) || km <= 0) throw new Error("The calculated road distance is invalid.");
@@ -155,7 +155,7 @@ function calculateDeliverySettlement({ deliveryFee, partnerPercentage, platformP
     const fee = number(deliveryFee, "Delivery fee", 0.000001);
     const partnerShare = number(partnerPercentage, "Partner revenue percentage");
     const platformShare = number(platformPercentage, "Platform revenue percentage");
-    if (partnerShare > 100 || platformShare > 100 || Math.abs(partnerShare + platformShare - 100) > 0.0001) {
+    if (partnerShare <= 0 || partnerShare > 100 || platformShare > 100 || Math.abs(partnerShare + platformShare - 100) > 0.0001) {
         throw new Error("Delivery revenue percentages must total exactly 100 percent.");
     }
     const firstMileCost = firstMilePlan ? number(firstMilePlan.cost, "First-mile cost", 0.000001) : 0;
