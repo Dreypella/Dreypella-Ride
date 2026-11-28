@@ -1325,7 +1325,7 @@ async function issueMarketplaceDeliveryQuote(order, button) {
     const feeInput = window.prompt("Enter the confirmed delivery fee in NGN. Do not estimate or enter zero.");
     if (feeInput === null) return;
 
-    const deliveryFee = Number(String(feeInput).replace(/[₦,\\s]/g, ""));
+    const deliveryFee = Number(String(feeInput).replace(/[₦,\s]/g, ""));
     if (!Number.isFinite(deliveryFee) || deliveryFee <= 0) {
         alert("Enter a valid delivery fee greater than zero.");
         return;
