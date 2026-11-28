@@ -1131,7 +1131,7 @@ async function deleteProduct(
 
     const confirmed =
         window.confirm(
-            "Are you sure you want to delete this product?"
+            "Deactivate this product? It will be hidden from customers, while existing order records remain intact."
         );
 
 
@@ -1144,14 +1144,11 @@ async function deleteProduct(
 
     try {
 
-        await db
-            .collection("products")
-            .doc(id)
-            .delete();
-
+        const deactivateProduct = firebase.functions().httpsCallable("deactivateMarketplaceProduct");
+        await deactivateProduct({ productId: id });
 
         showMessage(
-            "Product deleted successfully.",
+            "Product deactivated successfully. Its order history has been preserved.",
             "success"
         );
 
@@ -1168,7 +1165,7 @@ async function deleteProduct(
 
 
         showMessage(
-            "Unable to delete product.",
+            "Unable to deactivate product.",
             "error"
         );
 
