@@ -71,8 +71,15 @@ exports.createMarketplaceOrderRequest = onCall(async request => {
         address: cleanText(address.address, "Delivery address", 500),
         city: cleanText(address.city, "Delivery city", 100),
         state: cleanText(address.state, "Delivery state", 100),
-        country: cleanText(address.country || "Nigeria", "Delivery country", 100)
+        country: cleanText(address.country || "Nigeria", "Delivery country", 100),
+        latitude: address.latitude == null || String(address.latitude).trim() === "" ? null : Number(address.latitude),
+        longitude: address.longitude == null || String(address.longitude).trim() === "" ? null : Number(address.longitude)
     };
+    const hasLatitude = deliveryAddress.latitude !== null;
+    const hasLongitude = deliveryAddress.longitude !== null;
+    if (hasLatitude !== hasLongitude || (hasLatitude && (!Number.isFinite(deliveryAddress.latitude) || deliveryAddress.latitude < -90 || deliveryAddress.latitude > 90 || !Number.isFinite(deliveryAddress.longitude) || deliveryAddress.longitude < -180 || deliveryAddress.longitude > 180))) {
+        throw new HttpsError("invalid-argument", "Delivery destination coordinates are invalid.");
+    }
     const customerNote = cleanText(data.customerNote || "", "Order note", 1000, false);
 
     const cartItems = normalizeCartItems(data.items);
