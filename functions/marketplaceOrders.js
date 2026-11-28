@@ -695,6 +695,17 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
                 });
             }
 
+            if (quoteData.hub) {
+                const hubSnapshot = await transaction.get(db.collection("marketplaceHubs").doc(quoteData.hub.hubId));
+                if (!hubSnapshot.exists || String(hubSnapshot.data()?.status || "").toUpperCase() !== "APPROVED") {
+                    throw new HttpsError("failed-precondition", "The selected hub is no longer approved. Refresh the quote.");
+                }
+                const hub = hubSnapshot.data() || {};
+                if (Number(hub.maxWeightKg) < Number(quoteData.hub.maxWeightKg) || Number(hub.maxVolumeCm3) < Number(quoteData.hub.maxVolumeCm3)) {
+                    throw new HttpsError("aborted", "Hub capacity changed while the quote was being prepared. Try again.");
+                }
+            }
+
             const total = money(Number(order.productTotalBeforeDelivery) + quoteData.fee);
             if (!Number.isFinite(total) || total <= quoteData.fee) throw new HttpsError("failed-precondition", "The order total could not be calculated safely.");
             const expiresAt = admin.firestore.Timestamp.fromMillis(Date.now() + 24 * 60 * 60 * 1000);
