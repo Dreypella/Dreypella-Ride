@@ -110,13 +110,13 @@ let vendorId = null;
 
 let vendorData = null;
 
-let deliveryFee = 0;
+let deliveryFee = null;
 
 let subtotal = 0;
 
 let platformFee = 0;
 
-let grandTotal = 0;
+let grandTotal = null;
 
 
 
@@ -498,148 +498,27 @@ CALCULATE TOTALS
 */
 
 function calculateTotals() {
+    subtotal = cartItems.reduce(function(total, item) {
+        return total + Number(item.vendorPrice) * Number(item.quantity);
+    }, 0);
 
-    subtotal =
-        cartItems.reduce(
-            function(total, item) {
+    platformFee = cartItems.reduce(function(total, item) {
+        return total + (Number(item.vendorPrice) * 0.05 * Number(item.quantity));
+    }, 0);
 
-                return total +
-                    (
-                        Number(
-                            item.vendorPrice
-                        ) *
-                        Number(
-                            item.quantity
-                        )
-                    );
+    // Marketplace delivery pricing must come from the trusted server.
+    deliveryFee = null;
+    grandTotal = null;
 
-            },
-            0
-        );
-
-
-    /*
-     * DREYPELLA MARKETPLACE CHARGE
-     *
-     * 5% of vendor's uploaded product
-     * price / product subtotal.
-     */
-
-    platformFee =
-        Number(
-            cartItems.reduce(
-                function(total, item) {
-
-                    return total +
-                        (
-                            Number(
-                                item.vendorPrice
-                            ) *
-                            Number(
-                                item.quantity
-                            ) *
-                            0.05
-                        );
-
-                },
-                0
-            )
-        );
-
-
-    /*
-     * Delivery fee.
-     *
-     * This can later be replaced by
-     * your actual distance-based
-     * delivery pricing engine.
-     */
-
-    deliveryFee =
-        calculateDeliveryFee();
-
-
-    grandTotal =
-        subtotal +
-        platformFee +
-        deliveryFee;
-
-
-    subtotalElement.textContent =
-        formatMoney(
-            subtotal
-        );
-
-
-    platformFeeElement.textContent =
-        formatMoney(
-            platformFee
-        );
-
-
-    deliveryFeeElement.textContent =
-        formatMoney(
-            deliveryFee
-        );
-
-
-    grandTotalElement.textContent =
-        formatMoney(
-            grandTotal
-        );
-
+    subtotalElement.textContent = formatMoney(subtotal);
+    platformFeeElement.textContent = formatMoney(platformFee);
+    deliveryFeeElement.textContent = "Quote required";
+    grandTotalElement.textContent = "Awaiting delivery quote";
 }
-
-
-
-/*
-====================================================
-DELIVERY FEE
-====================================================
-*/
 
 function calculateDeliveryFee() {
-
-    /*
-     * Temporary marketplace delivery fee.
-     *
-     * Replace this with Dreypella's
-     * actual delivery pricing engine.
-     */
-
-    const storedDeliveryFee =
-        localStorage.getItem(
-            "dreypellaMarketplaceDeliveryFee"
-        );
-
-
-    if (
-        storedDeliveryFee !== null
-    ) {
-
-        const fee =
-            Number(
-                storedDeliveryFee
-            );
-
-
-        if (
-            Number.isFinite(fee) &&
-            fee >= 0
-        ) {
-
-            return fee;
-
-        }
-
-    }
-
-
-    return 0;
-
+    return null;
 }
-
-
 
 /*
 ====================================================
@@ -1057,288 +936,45 @@ async function submitOrder(event) {
 
     try {
 
-        /*
-         * Generate order reference.
-         */
-
-        const orderReference =
-            generateOrderReference();
-
-
-        /*
-         * Create immutable item snapshot.
-         *
-         * This is important because
-         * the vendor might change the
-         * product price later.
-         */
-
-        const orderItems =
-            cartItems.map(
-                function(item) {
-
-                    return {
-
-                        productId:
-                            item.productId,
-
-                        name:
-                            item.name,
-
-                        category:
-                            item.category,
-
-                        quantity:
-                            item.quantity,
-
-                        vendorPrice:
-                            Number(
-                                item.vendorPrice
-                            ),
-
-                        platformFee:
-                            Number(
-                                item.vendorPrice
-                            ) *
-                            0.05,
-
-                        customerPrice:
-                            Number(
-                                item.customerPrice
-                            ),
-
-                        unitPrice:
-                            Number(
-                                item.customerPrice
-                            ),
-
-                        total:
-                            Number(
-                                item.customerPrice
-                            ) *
-                            item.quantity
-
-                    };
-
-                }
-            );
-
-
-        /*
-         * Customer-facing order.
-         */
-
-        const orderData = {
-
-            orderReference:
-
-                orderReference,
-
-
-            customerId:
-
-                user.uid,
-
-
-            customerName:
-
-                name,
-
-
-            customerPhone:
-
-                phone,
-
-
-            customerEmail:
-
-                email,
-
-
-            vendorId:
-
-                vendorId,
-
-
-            vendorName:
-
-                vendorData?.businessName ||
-                vendorData?.storeName ||
-                cartItems[0]?.vendorName ||
-                "Marketplace Vendor",
-
-
-            vendorCategory:
-
-                vendorData?.category ||
-                cartItems[0]?.category ||
-                "Marketplace",
-
-
-            items:
-
-                orderItems,
-
-
-            subtotal:
-
-                subtotal,
-
-
-            /*
-             * 5% Dreypella platform charge.
-             */
-
-            platformFeeRate:
-
-                0.05,
-
-
-            platformFee:
-
-                platformFee,
-
-
-            // PRICING_BREAKDOWN
-
-            deliveryFee:
-
-                deliveryFee,
-
-
-            total:
-
-                grandTotal,
-
-
-            deliveryAddress: {
-
-                address:
-                    address,
-
-                city:
-                    city,
-
-                state:
-                    state
-
-            },
-
-
-            customerNote:
-
-                note,
-
-
-            paymentMethod:
-
-                paymentMethod,
-
-
-            paymentStatus:
-
-                "UNPAID",
-
-
-            orderStatus:
-
-                "PENDING_PAYMENT",
-
-
-            /*
-             * Important accounting
-             * information.
-             *
-             * Vendor should receive
-             * product subtotal.
-             *
-             * Dreypella receives
-             * 5% platform charge.
-             */
-
-            vendorGross:
-
-                subtotal,
-
-
-            dreypellaPlatformRevenue:
-
-                platformFee,
-
-
-            createdAt:
-
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp(),
-
-            updatedAt:
-
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp()
-
-        };
-
-
-        /*
-         * SAVE ORDER
-         */
-
-        const orderDocument =
-            await db
-                .collection(
-                    "marketplaceOrders"
-                )
-                .add(
-                    orderData
-                );
-
-
-        /*
-         * Clear cart only after
-         * Firestore successfully creates
-         * the order.
-         */
-
-        localStorage.removeItem(
-            "dreypellaCart"
-        );
-
-
-        localStorage.removeItem(
-            "cart"
-        );
-
-
-        /*
-         * PAYMENT
-         */
-
-        if (
-            paymentMethod ===
-            "WALLET"
-        ) {
-
-            await processWalletPayment(
-                orderDocument.id,
-                orderData
-            );
-
-            return;
-
+        const requestId = "MKT-" + Date.now().toString(36) + "-" +
+            Math.random().toString(36).slice(2, 12);
+
+        const createOrder = firebase.functions("us-central1")
+            .httpsCallable("createMarketplaceOrder");
+
+        const result = await createOrder({
+            requestId,
+            customerName: name,
+            customerPhone: phone,
+            customerEmail: email,
+            deliveryAddress: address,
+            deliveryCity: city,
+            deliveryState: state,
+            customerNote: note,
+            paymentMethod,
+            items: cartItems.map(function(item) {
+                return {
+                    productId: item.productId || item.id,
+                    quantity: Number(item.quantity)
+                };
+            })
+        });
+
+        if (!result.data || result.data.success !== true || !result.data.orderId) {
+            throw new Error("The server did not confirm your order request.");
         }
 
+        localStorage.removeItem("dreypellaCart");
+        localStorage.removeItem("cart");
 
-        /*
-         * Paystack should be initialized
-         * here through your secure backend.
-         */
-
-        await startPaystackPayment(
-            orderDocument.id,
-            orderData
+        showMessage(
+            "Your order request has been recorded. Delivery cost is awaiting a verified quote; payment has not been taken yet.",
+            "success"
         );
+
+        setTimeout(function() {
+            window.location.href = "customer-orders.html";
+        }, 1800);
 
 
     }
