@@ -483,8 +483,17 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
                 throw new HttpsError("not-found", "Marketplace order not found.");
             }
             const order = orderSnapshot.data() || {};
-            if (order.deliveryQuoteStatus !== "READY_FOR_QUOTE" || order.orderStatus !== "AWAITING_DELIVERY_QUOTE") {
-                throw new HttpsError("failed-precondition", "All vendors must confirm readiness before a delivery quote can be issued.");
+            const previousExpiry = order.deliveryQuote?.expiresAt;
+            const expiredPendingQuote =
+                order.deliveryQuoteStatus === "PENDING_CUSTOMER_ACCEPTANCE" &&
+                previousExpiry &&
+                typeof previousExpiry.toMillis === "function" &&
+                previousExpiry.toMillis() <= Date.now();
+            const readyForFirstQuote =
+                order.deliveryQuoteStatus === "READY_FOR_QUOTE" &&
+                order.orderStatus === "AWAITING_DELIVERY_QUOTE";
+            if (!readyForFirstQuote && !expiredPendingQuote) {
+                throw new HttpsError("failed-precondition", "All vendors must be ready, and only an expired unaccepted quote can be reissued.");
             }
 
             const fulfilmentsSnapshot = await transaction.get(orderRef.collection("vendorFulfilments"));
