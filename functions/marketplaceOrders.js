@@ -394,6 +394,16 @@ exports.updateMarketplaceVendorReadiness = onCall(async request => {
             });
 
             if (readiness === "UNAVAILABLE") {
+                for (const otherFulfilment of allFulfilmentsSnapshot.docs) {
+                    if (otherFulfilment.id !== uid) {
+                        transaction.update(otherFulfilment.ref, {
+                            status: "CANCELLED",
+                            readiness: "CANCELLED",
+                            cancellationReason: "Another vendor cannot fulfil this order.",
+                            updatedAt: now
+                        });
+                    }
+                }
                 for (const entry of stockRestore) {
                     const product = entry.snapshot.data() || {};
                     const currentStock = Number(product.stockQuantity ?? product.stock ?? 0);
@@ -618,13 +628,12 @@ exports.cancelMarketplaceOrder = onCall(async request => {
             }
 
             for (const fulfilmentDoc of fulfilmentsSnapshot.docs) {
-                if (fulfilmentDoc.data()?.status === "PENDING_CONFIRMATION") {
-                    transaction.update(fulfilmentDoc.ref, {
-                        status: "CANCELLED",
-                        readiness: "CANCELLED",
-                        updatedAt: now
-                    });
-                }
+                transaction.update(fulfilmentDoc.ref, {
+                    status: "CANCELLED",
+                    readiness: "CANCELLED",
+                    cancellationReason: reason,
+                    updatedAt: now
+                });
             }
 
             transaction.update(orderRef, {
