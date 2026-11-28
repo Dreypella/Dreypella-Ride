@@ -91,11 +91,11 @@ form.addEventListener("submit", async event => {
         country: document.getElementById("country").value.trim(),
         contactName: document.getElementById("contactName").value.trim(),
         contactPhone: document.getElementById("contactPhone").value.trim(),
-        latitude: Number(document.getElementById("latitude").value),
-        longitude: Number(document.getElementById("longitude").value),
+        latitude: document.getElementById("latitude").value.trim(),
+        longitude: document.getElementById("longitude").value.trim(),
         instructions: document.getElementById("instructions").value.trim()
     };
-    if (!Number.isFinite(data.latitude) || !Number.isFinite(data.longitude)) {
+    if (data.latitude === "" || data.longitude === "" || !Number.isFinite(Number(data.latitude)) || !Number.isFinite(Number(data.longitude))) {
         showMessage("Enter valid pickup coordinates.", "error");
         return;
     }
