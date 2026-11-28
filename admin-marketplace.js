@@ -1220,6 +1220,12 @@ function renderOrders() {
                         </button>
                     ` : ""}
 
+                    ${deliveryJob && deliveryJob.status === "AWAITING_HUB_INTAKE" ? `
+                        <button class="action-button" data-action="confirm-hub-intake" data-id="${order.id}">
+                            CONFIRM HUB INTAKE
+                        </button>
+                    ` : ""}
+
                     ${deliveryJob && deliveryJob.status === "AWAITING_PARTNER_ASSIGNMENT" ? `
                         <button class="action-button" data-action="assign-partner" data-id="${order.id}">
                             ASSIGN DELIVERY PARTNER
@@ -1293,6 +1299,23 @@ async function assignMarketplaceDeliveryPartner(job, button) {
         alert(error.message || "Unable to assign this delivery partner.");
         button.disabled = false;
         button.textContent = "ASSIGN DELIVERY PARTNER";
+    }
+}
+
+async function confirmMarketplaceHubIntake(orderId, button) {
+    const intakeNotes = window.prompt("Confirm that every vendor parcel has been physically received, counted and checked at the approved hub. Add intake notes:", "All vendor parcels received and checked.");
+    if (intakeNotes === null || !intakeNotes.trim()) return;
+    button.disabled = true;
+    button.textContent = "CONFIRMING...";
+    try {
+        const confirmIntake = firebase.functions().httpsCallable("confirmMarketplaceHubIntake");
+        await confirmIntake({ orderId, intakeNotes: intakeNotes.trim() });
+        alert("Hub intake confirmed. The order is now ready for final-mile partner assignment.");
+    } catch (error) {
+        console.error("Marketplace hub intake confirmation failed:", error);
+        alert(error.message || "Unable to confirm hub intake.");
+        button.disabled = false;
+        button.textContent = "CONFIRM HUB INTAKE";
     }
 }
 
@@ -2033,6 +2056,11 @@ document.addEventListener(
             const order = ordersCache.find(item => item.id === id);
             const button = event.target.closest('[data-action="refund-order"]');
             if (order && button) await refundMarketplaceOrder(order, button);
+        }
+
+        if (action === "confirm-hub-intake") {
+            const button = event.target.closest('[data-action="confirm-hub-intake"]');
+            if (button) await confirmMarketplaceHubIntake(id, button);
         }
 
         if (
