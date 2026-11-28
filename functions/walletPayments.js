@@ -831,7 +831,7 @@ async function payWithWallet(data, context) {
         else {
             paymentUpdate.orderStatus = "CONFIRMED";
             paymentUpdate.status = "CONFIRMED";
-            paymentUpdate.fulfilmentStatus = "AWAITING_DISPATCH";
+            paymentUpdate.fulfilmentStatus = marketplaceDeliveryJob?.data?.status === "AWAITING_HUB_INTAKE" ? "AWAITING_HUB_INTAKE" : "AWAITING_DISPATCH";
             paymentUpdate.deliveryStatus = marketplaceDeliveryJob?.data?.status || "AWAITING_PARTNER_ASSIGNMENT";
             if (marketplaceDeliveryJob?.data?.assignedPartnerId) {
                 paymentUpdate.deliveryPartnerId = marketplaceDeliveryJob.data.assignedPartnerId;
