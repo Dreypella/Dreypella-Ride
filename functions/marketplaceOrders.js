@@ -1657,6 +1657,7 @@ exports.updateMarketplaceVendorStatus = onCall(async request => {
             const now = admin.firestore.FieldValue.serverTimestamp();
             transaction.update(vendorRef, {
                 status,
+                applicationStatus: status,
                 statusUpdatedBy: request.auth.uid,
                 statusUpdatedAt: now,
                 updatedAt: now
