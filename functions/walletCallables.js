@@ -26,7 +26,7 @@ module.exports = {
     verifyBankAccount: wrapCallable(async (data) => {
         const bankCode = String(data.bankCode || "").trim();
         const accountNumber = String(data.accountNumber || "").trim();
-        if (!bankCode || !/^\\d{10}$/.test(accountNumber)) {
+        if (!bankCode || !/^\d{10}$/.test(accountNumber)) {
             throw new functions.https.HttpsError("invalid-argument", "Select a bank and enter a valid 10-digit account number.");
         }
         return { success: true, ...(await verifyBankAccount(bankCode, accountNumber)) };
