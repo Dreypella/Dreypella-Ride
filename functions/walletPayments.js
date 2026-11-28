@@ -1,4 +1,5 @@
 const admin = require("firebase-admin");
+const crypto = require("crypto");
 
 const {
 
@@ -162,12 +163,20 @@ async function payWithWallet(data, context) {
             }
 
             const deliveryJobRef = db.collection("marketplaceDeliveryJobs").doc(orderId);
-            const deliveryJobSnapshot = await transaction.get(deliveryJobRef);
-            if (deliveryJobSnapshot.exists) {
+            const deliveryJobSecretRef = db.collection("marketplaceDeliveryJobSecrets").doc(orderId);
+            const [deliveryJobSnapshot, deliveryJobSecretSnapshot] = await Promise.all([
+                transaction.get(deliveryJobRef),
+                transaction.get(deliveryJobSecretRef)
+            ]);
+            if (deliveryJobSnapshot.exists || deliveryJobSecretSnapshot.exists) {
                 throw new Error("A delivery job already exists for this order. Contact Dreypella before retrying payment.");
             }
+            const deliveryOtp = String(crypto.randomInt(100000, 1000000));
+            const deliveryOtpHash = crypto.createHash("sha256").update(deliveryOtp).digest("hex");
             marketplaceDeliveryJob = {
                 ref: deliveryJobRef,
+                secretRef: deliveryJobSecretRef,
+                secretData: { deliveryOtpHash, createdAt: admin.firestore.FieldValue.serverTimestamp() },
                 data: {
                     orderId,
                     orderReference: record.orderReference || reference,
@@ -719,6 +728,7 @@ async function payWithWallet(data, context) {
 
         if (marketplaceDeliveryJob) {
             transaction.create(marketplaceDeliveryJob.ref, marketplaceDeliveryJob.data);
+            transaction.create(marketplaceDeliveryJob.secretRef, marketplaceDeliveryJob.secretData);
         }
 
         return {
