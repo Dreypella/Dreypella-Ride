@@ -1331,15 +1331,12 @@ async function issueMarketplaceDeliveryQuote(order, button) {
         return;
     }
 
-    const methodInput = window.prompt("Fulfilment method: DIRECT, HUB, or MANUAL", "MANUAL");
-    if (methodInput === null) return;
-    const fulfilmentMethod = methodInput.trim().toUpperCase();
-    if (!["DIRECT", "HUB", "MANUAL"].includes(fulfilmentMethod)) {
-        alert("Choose DIRECT, HUB, or MANUAL.");
+    const fulfilmentMethod = "MANUAL";
+    const notes = window.prompt("Record the confirmed delivery arrangement, partner/hub details, and how the delivery fee was established. This note is required.", "");
+    if (notes === null || !notes.trim()) {
+        alert("A documented delivery arrangement is required before issuing a manual quote.");
         return;
     }
-
-    const notes = window.prompt("Add the confirmed route, partner, hub, or pricing details (optional).", "") || "";
     button.disabled = true;
     button.textContent = "SAVING QUOTE...";
 
