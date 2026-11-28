@@ -520,44 +520,15 @@ function renderVendors() {
 */
 
 
-async function updateVendorStatus(
-    vendorId,
-    status
-) {
-
+async function updateVendorStatus(vendorId, status) {
     try {
-
-        await db
-            .collection("vendors")
-            .doc(vendorId)
-            .update({
-
-                status:
-                    status,
-
-                updatedAt:
-                    firebase.firestore
-                        .FieldValue
-                        .serverTimestamp()
-
-            });
-
-
+        const updateStatus = firebase.functions().httpsCallable("updateMarketplaceVendorStatus");
+        await updateStatus({ vendorId, status });
+        alert("Vendor status updated to " + status + ".");
+    } catch (error) {
+        console.error("Vendor status error:", error);
+        alert(error.message || "Unable to update vendor.");
     }
-    catch(error) {
-
-        console.error(
-            "Vendor status error:",
-            error
-        );
-
-
-        alert(
-            "Unable to update vendor."
-        );
-
-    }
-
 }
 
 
@@ -908,10 +879,10 @@ async function updateProductStatus(productId, status) {
             const approveProduct = firebase.functions().httpsCallable("approveMarketplaceProduct");
             await approveProduct({ productId });
         } else {
-            await db.collection("products").doc(productId).update({
-                status: "REJECTED",
-                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
+            const reason = window.prompt("Reason for rejecting this product (optional):", "");
+            if (reason === null) return;
+            const rejectProduct = firebase.functions().httpsCallable("rejectMarketplaceProduct");
+            await rejectProduct({ productId, reason });
         }
         alert(status === "APPROVED" ? "Product approved and published." : "Product rejected.");
     } catch (error) {
