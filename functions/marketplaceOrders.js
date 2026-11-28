@@ -1279,3 +1279,48 @@ exports.approveMarketplaceProduct = onCall(async request => {
         throw new HttpsError("internal", "Unable to approve this product.");
     }
 });
+
+
+exports.updateMarketplaceVendorStatus = onCall(async request => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
+    await requireMarketplaceAdmin(request.auth.uid);
+    const vendorId = cleanText(request.data?.vendorId, "Vendor ID", 150);
+    const status = String(request.data?.status || "").toUpperCase();
+    if (!["APPROVED", "SUSPENDED", "REJECTED"].includes(status)) {
+        throw new HttpsError("invalid-argument", "Choose APPROVED, SUSPENDED, or REJECTED.");
+    }
+    const vendorRef = db.collection("vendors").doc(vendorId);
+    const vendorSnapshot = await vendorRef.get();
+    if (!vendorSnapshot.exists) throw new HttpsError("not-found", "Vendor account not found.");
+    await vendorRef.update({
+        status,
+        statusUpdatedBy: request.auth.uid,
+        statusUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return { success: true, vendorId, status };
+});
+
+exports.rejectMarketplaceProduct = onCall(async request => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
+    await requireMarketplaceAdmin(request.auth.uid);
+    const productId = cleanText(request.data?.productId, "Product ID", 150);
+    const reason = cleanText(request.data?.reason || "", "Rejection reason", 500, false);
+    const productRef = db.collection("products").doc(productId);
+    await db.runTransaction(async transaction => {
+        const snapshot = await transaction.get(productRef);
+        if (!snapshot.exists) throw new HttpsError("not-found", "Marketplace product not found.");
+        const product = snapshot.data() || {};
+        if (String(product.status || "").toUpperCase() === "APPROVED") {
+            throw new HttpsError("failed-precondition", "Deactivate an approved product instead of rejecting its application.");
+        }
+        transaction.update(productRef, {
+            status: "REJECTED",
+            rejectionReason: reason,
+            rejectedBy: request.auth.uid,
+            rejectedAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+    });
+    return { success: true, productId, status: "REJECTED" };
+});
