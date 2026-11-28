@@ -870,6 +870,13 @@ function openOrderDetails(
 
         </div>
 
+        ${order.paymentStatus === "REFUNDED" ? `
+            <div class="detail-row">
+                <span>Refunded to Dreypella wallet</span>
+                <strong>₦${Number(order.refundAmount || 0).toLocaleString("en-NG")}</strong>
+            </div>
+            ${order.refundReason ? `<div class="detail-row"><span>Refund reason</span><strong>${escapeHTML(order.refundReason)}</strong></div>` : ""}
+        ` : ""}
 
         ${
             order.deliveryAddress
