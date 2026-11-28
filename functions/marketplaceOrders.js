@@ -903,7 +903,7 @@ exports.getMarketplaceDeliveryOtp = onCall(async request => {
     if (order.customerId !== request.auth.uid) {
         throw new HttpsError("permission-denied", "You can view the delivery code only for your own order.");
     }
-    if (order.paymentStatus !== "PAID" || !["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"].includes(String(job.status || "").toUpperCase())) {
+    if (order.paymentStatus !== "PAID" || String(job.status || "").toUpperCase() !== "IN_TRANSIT") {
         throw new HttpsError("failed-precondition", "The delivery code becomes available after a partner has been assigned.");
     }
     if (!/^\d{6}$/.test(String(secret.deliveryOtp || ""))) {
