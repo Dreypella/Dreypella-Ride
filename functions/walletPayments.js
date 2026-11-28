@@ -190,7 +190,22 @@ async function payWithWallet(data, context) {
 
             const quote = record.deliveryQuote || {};
             const isDirect = String(quote.fulfilmentMethod || "").toUpperCase() === "DIRECT";
+            const isHub = String(quote.fulfilmentMethod || "").toUpperCase() === "HUB";
             let directAssignment = null;
+            if (isHub) {
+                const hubId = String(quote.hub?.hubId || "");
+                const firstMile = quote.firstMilePlan || {};
+                if (!hubId || !Number.isFinite(Number(firstMile.cost)) || Number(firstMile.cost) <= 0 || !firstMile.responsibility || !firstMile.payer || !firstMile.notes) {
+                    throw new Error("The approved hub or documented first-mile cost plan is missing. Request a refreshed quote.");
+                }
+                const hubSnapshot = await transaction.get(db.collection("marketplaceHubs").doc(hubId));
+                const hub = hubSnapshot.exists ? hubSnapshot.data() || {} : {};
+                const totalWeightKg = (record.items || []).reduce((sum, item) => sum + Number(item.packageWeightKg || 0) * Number(item.quantity || 0), 0);
+                const totalVolumeCm3 = (record.items || []).reduce((sum, item) => sum + Number(item.packageLengthCm || 0) * Number(item.packageWidthCm || 0) * Number(item.packageHeightCm || 0) * Number(item.quantity || 0), 0);
+                if (!hubSnapshot.exists || String(hub.status || "").toUpperCase() !== "APPROVED" || !Number.isFinite(totalWeightKg) || totalWeightKg <= 0 || !Number.isFinite(totalVolumeCm3) || totalVolumeCm3 <= 0 || totalWeightKg > Number(hub.maxWeightKg) || totalVolumeCm3 > Number(hub.maxVolumeCm3)) {
+                    throw new Error("The selected hub is no longer approved or cannot handle this order. Request a refreshed quote.");
+                }
+            }
             if (isDirect) {
                 const partnerId = String(quote.partnerId || "").trim();
                 const routePlan = quote.routePlan || {};
