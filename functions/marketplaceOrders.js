@@ -1,7 +1,7 @@
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
-const { buildDirectRoute, calculateDirectDeliveryPrice, distanceKm } = require("./marketplaceRouting");
+const { buildDirectRoute, calculateDirectDeliveryPrice, calculateDeliverySettlement, distanceKm } = require("./marketplaceRouting");
 
 const db = admin.firestore();
 const PLATFORM_FEE_RATE = 0.05;
@@ -1241,15 +1241,25 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
                 throw new HttpsError("failed-precondition", "Marketplace delivery settlement percentages are not configured correctly.");
             }
             const firstMilePlan = order.deliveryQuote?.firstMilePlan || null;
-            const firstMileCost = firstMilePlan ? money(Number(firstMilePlan.cost || 0)) : 0;
-            const firstMilePayer = String(firstMilePlan?.payer || "").toUpperCase();
-            const firstMileCustomerPassThrough = firstMilePayer === "CUSTOMER" ? firstMileCost : 0;
-            const finalMileSettlementBase = money(deliveryFee - firstMileCustomerPassThrough);
-            if (finalMileSettlementBase <= 0) throw new HttpsError("failed-precondition", "The final-mile delivery amount is invalid after first-mile cost allocation.");
-            const partnerEarnings = money(finalMileSettlementBase * partnerPercentage / 100);
-            const platformGrossEarnings = money(finalMileSettlementBase - partnerEarnings);
-            const platformFirstMileExpense = firstMilePayer === "DREYPELLA" ? firstMileCost : 0;
-            const platformEarnings = money(platformGrossEarnings - platformFirstMileExpense);
+            let settlement;
+            try {
+                settlement = calculateDeliverySettlement({
+                    deliveryFee,
+                    partnerPercentage,
+                    platformPercentage,
+                    firstMilePlan
+                });
+            } catch (error) {
+                throw new HttpsError("failed-precondition", error.message || "Marketplace delivery settlement could not be calculated.");
+            }
+            const firstMileCost = settlement.firstMileCost;
+            const firstMilePayer = settlement.firstMilePayer;
+            const firstMileCustomerPassThrough = settlement.firstMileCustomerPassThrough;
+            const finalMileSettlementBase = settlement.finalMileBase;
+            const partnerEarnings = settlement.partnerEarnings;
+            const platformGrossEarnings = settlement.platformGrossEarnings;
+            const platformFirstMileExpense = settlement.platformFirstMileExpense;
+            const platformEarnings = settlement.platformEarnings;
             if (partnerEarnings <= 0) throw new HttpsError("failed-precondition", "The delivery partner share is invalid.");
 
             const credits = new Map();
