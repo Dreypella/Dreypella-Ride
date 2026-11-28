@@ -194,8 +194,9 @@ async function payWithWallet(data, context) {
             if (isDirect) {
                 const partnerId = String(quote.partnerId || "").trim();
                 const routePlan = quote.routePlan || {};
-                if (!partnerId || !routePlan.origin || !routePlan.originCapturedAt || !Array.isArray(routePlan.orderedVendorIds) || routePlan.orderedVendorIds.length !== vendorIds.length) {
-                    throw new Error("The direct delivery quote is missing its assigned partner or route plan. Request a refreshed quote.");
+                const routeVendorIds = Array.isArray(routePlan.orderedVendorIds) ? routePlan.orderedVendorIds.map(id => String(id)) : [];
+                if (!partnerId || !routePlan.origin || !routePlan.originCapturedAt || routeVendorIds.length !== vendorIds.length || new Set(routeVendorIds).size !== vendorIds.length || routeVendorIds.some(id => !vendorIds.includes(id))) {
+                    throw new Error("The direct delivery quote is missing its assigned partner or contains an invalid pickup route. Request a refreshed quote.");
                 }
                 const partnerRef = db.collection("users").doc(partnerId);
                 const locationRef = db.collection("partnerLocations").doc(partnerId);
