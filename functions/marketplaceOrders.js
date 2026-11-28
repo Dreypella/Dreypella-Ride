@@ -1097,6 +1097,12 @@ exports.saveMarketplaceProduct = onCall(async request => {
     const description = cleanText(data.description, "Product description", 2000);
     const vendorPrice = Number(data.vendorPrice);
     const stockQuantity = Number(data.stockQuantity);
+    const packageFields = ["packageWeightKg", "packageLengthCm", "packageWidthCm", "packageHeightCm"];
+    const packageValues = packageFields.map(field => data[field] === undefined || data[field] === null || String(data[field]).trim() === "" ? null : Number(data[field]));
+    const hasAnyPackageValue = packageValues.some(value => value !== null);
+    if (hasAnyPackageValue && packageValues.some(value => value === null || !Number.isFinite(value) || value <= 0)) {
+        throw new HttpsError("invalid-argument", "Enter all four positive package measurements, or leave all four blank.");
+    }
     if (!Number.isFinite(vendorPrice) || vendorPrice <= 0 || vendorPrice > 1000000000) {
         throw new HttpsError("invalid-argument", "Enter a valid vendor price greater than zero.");
     }
@@ -1155,6 +1161,10 @@ exports.saveMarketplaceProduct = onCall(async request => {
                 platformFee,
                 customerPrice,
                 stockQuantity,
+                packageWeightKg: packageValues[0],
+                packageLengthCm: packageValues[1],
+                packageWidthCm: packageValues[2],
+                packageHeightCm: packageValues[3],
                 variants,
                 imageUrl,
                 status: requestedStatus === "INACTIVE" ? "INACTIVE" : "PENDING",
