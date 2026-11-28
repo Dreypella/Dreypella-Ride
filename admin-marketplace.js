@@ -1232,6 +1232,12 @@ function renderOrders() {
                         </button>
                     ` : ""}
 
+                    ${order.paymentStatus === "PAID" && !["REFUNDED", "COMPLETED", "DELIVERED"].includes(String(order.orderStatus || "").toUpperCase()) && (!deliveryJob || !["IN_TRANSIT", "DELIVERED", "COMPLETED"].includes(String(deliveryJob.status || "").toUpperCase())) ? `
+                        <button class="action-button reject" data-action="refund-order" data-id="${order.id}">
+                            REFUND TO WALLET
+                        </button>
+                    ` : ""}
+
                 </div>
 
             `;
@@ -1287,6 +1293,24 @@ async function assignMarketplaceDeliveryPartner(job, button) {
         alert(error.message || "Unable to assign this delivery partner.");
         button.disabled = false;
         button.textContent = "ASSIGN DELIVERY PARTNER";
+    }
+}
+
+async function refundMarketplaceOrder(order, button) {
+    const reason = window.prompt("Reason for refunding this paid Marketplace order to the customer's Dreypella wallet:", "Order cancelled before dispatch");
+    if (reason === null || !reason.trim()) return;
+    if (!window.confirm("Refund ₦" + Number(order.paidAmount || order.total || 0).toLocaleString("en-NG") + " to the customer's wallet and cancel this order?")) return;
+    button.disabled = true;
+    button.textContent = "REFUNDING...";
+    try {
+        const refund = firebase.functions().httpsCallable("refundMarketplaceOrderToWallet");
+        const result = await refund({ orderId: order.id, reason: reason.trim() });
+        alert("Refund completed. Amount: ₦" + Number(result.data?.amount || order.paidAmount || order.total || 0).toLocaleString("en-NG"));
+    } catch (error) {
+        console.error("Marketplace refund failed:", error);
+        alert(error.message || "Unable to refund this order.");
+        button.disabled = false;
+        button.textContent = "REFUND TO WALLET";
     }
 }
 
@@ -1955,6 +1979,12 @@ document.addEventListener(
 
         }
 
+
+        if (action === "refund-order") {
+            const order = ordersCache.find(item => item.id === id);
+            const button = event.target.closest('[data-action="refund-order"]');
+            if (order && button) await refundMarketplaceOrder(order, button);
+        }
 
         if (
             action ===
