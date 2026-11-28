@@ -48,7 +48,8 @@ jobs:
             'updateMarketplaceVendorStatus',
             'rejectMarketplaceProduct',
             'deactivateMarketplaceProductAdmin',
-            'expireStaleMarketplaceOrders'
+            'expireStaleMarketplaceOrders',
+            'submitMarketplaceVendorApplication'
           ];
           for (const name of required) {
             if (!source.includes('exports.' + name)) throw new Error('Missing callable: ' + name);
