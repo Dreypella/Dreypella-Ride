@@ -1271,6 +1271,12 @@ function renderOrders() {
                         </button>
                     ` : ""}
 
+                    ${order.paymentStatus !== "PAID" && !["CANCELLED", "VENDOR_UNAVAILABLE"].includes(String(order.orderStatus || "").toUpperCase()) ? `
+                        <button class="action-button reject" data-action="cancel-order" data-id="${order.id}">
+                            CANCEL ORDER
+                        </button>
+                    ` : ""}
+
                 </div>
 
             `;
@@ -1285,11 +1291,35 @@ function renderOrders() {
                 });
             }
 
+            const cancelButton = card.querySelector('[data-action="cancel-order"]');
+            if (cancelButton) {
+                cancelButton.addEventListener("click", function() {
+                    cancelMarketplaceOrder(order, cancelButton);
+                });
+            }
+
         }
     );
 
 }
 
+
+async function cancelMarketplaceOrder(order, button) {
+    const reason = window.prompt("Reason for cancelling this unpaid Marketplace order:", "Vendor unable to fulfil or order withdrawn");
+    if (reason === null) return;
+    button.disabled = true;
+    button.textContent = "CANCELLING...";
+    try {
+        const cancelOrder = firebase.functions().httpsCallable("cancelMarketplaceOrder");
+        await cancelOrder({ orderId: order.id, reason });
+        alert("Marketplace order cancelled. Reserved stock has been restored where applicable.");
+    } catch (error) {
+        console.error("Marketplace order cancellation failed:", error);
+        alert(error.message || "Unable to cancel this order.");
+        button.disabled = false;
+        button.textContent = "CANCEL ORDER";
+    }
+}
 
 async function issueMarketplaceDeliveryQuote(order, button) {
     const feeInput = window.prompt("Enter the confirmed delivery fee in NGN. Do not estimate or enter zero.");
