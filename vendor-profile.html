@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Store Pickup Location | Dreypella Ride</title>
+    <link rel="stylesheet" href="vendor-profile.css">
+</head>
+<body>
+    <header class="topbar">
+        <a href="vendor-dashboard.html" class="brand"><strong>DREYPELLA</strong><span>RIDE</span></a>
+        <a href="vendor-dashboard.html" class="back-link">Back to dashboard</a>
+    </header>
+
+    <main class="page">
+        <section class="intro">
+            <span class="eyebrow">VENDOR CENTRE</span>
+            <h1>Store pickup location</h1>
+            <p>Set the exact place where an assigned Dreypella delivery partner can collect orders from your store.</p>
+        </section>
+
+        <div id="profileMessage" class="message" role="status"></div>
+
+        <section class="notice">
+            <strong>Important</strong>
+            <p>Your pickup address and coordinates are private vendor information. They are used for fulfilment and delivery planning and are not published on your public store page.</p>
+            <p>The status confirms that the required fields and coordinate ranges were validated. It does not mean Dreypella has physically inspected the location.</p>
+        </section>
+
+        <form id="pickupForm" class="form-card">
+            <div class="grid">
+                <label class="wide">Street address
+                    <input id="addressLine" maxlength="250" required placeholder="Shop number, street and area">
+                </label>
+                <label>Nearest landmark
+                    <input id="landmark" maxlength="180" placeholder="Optional landmark">
+                </label>
+                <label>City / Town
+                    <input id="city" maxlength="100" required placeholder="e.g. Ogbomoso">
+                </label>
+                <label>State
+                    <input id="state" maxlength="100" required placeholder="e.g. Oyo">
+                </label>
+                <label>Country
+                    <input id="country" maxlength="100" value="Nigeria" required>
+                </label>
+                <label>Pickup contact name
+                    <input id="contactName" maxlength="120" required>
+                </label>
+                <label>Pickup contact phone
+                    <input id="contactPhone" maxlength="30" required placeholder="080...">
+                </label>
+                <label>Latitude
+                    <input id="latitude" type="number" step="any" min="-90" max="90" required placeholder="7.XXXX">
+                </label>
+                <label>Longitude
+                    <input id="longitude" type="number" step="any" min="-180" max="180" required placeholder="4.XXXX">
+                </label>
+                <label class="wide">Pickup instructions
+                    <textarea id="instructions" maxlength="500" rows="3" placeholder="Opening hours, gate instructions or collection notes"></textarea>
+                </label>
+            </div>
+
+            <div class="location-actions">
+                <button id="useLocationButton" class="secondary-button" type="button">USE CURRENT LOCATION</button>
+                <span id="locationHint">Stand at your store before using GPS. You can also enter coordinates from a map.</span>
+            </div>
+
+            <div class="privacy-note">
+                <strong>Keep the pin accurate.</strong>
+                A wrong pickup pin can cause failed collections, delays or extra delivery costs.
+            </div>
+
+            <button id="savePickupButton" class="primary-button" type="submit">SAVE PICKUP LOCATION</button>
+        </form>
+    </main>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="vendor-profile.js"></script>
+</body>
+</html>
