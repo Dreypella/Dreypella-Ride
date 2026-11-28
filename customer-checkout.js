@@ -793,6 +793,28 @@ SUBMIT ORDER
 ====================================================
 */
 
+const useDeliveryLocationButton = document.getElementById("useDeliveryLocation");
+if (useDeliveryLocationButton) {
+    useDeliveryLocationButton.addEventListener("click", function() {
+        const hint = document.getElementById("deliveryLocationHint");
+        if (!navigator.geolocation) {
+            hint.textContent = "This browser does not support location. You can leave coordinates blank and request a manual quote.";
+            return;
+        }
+        useDeliveryLocationButton.disabled = true;
+        hint.textContent = "Getting delivery coordinates...";
+        navigator.geolocation.getCurrentPosition(function(position) {
+            document.getElementById("deliveryLatitude").value = position.coords.latitude.toFixed(7);
+            document.getElementById("deliveryLongitude").value = position.coords.longitude.toFixed(7);
+            hint.textContent = "Coordinates captured. Confirm these are the actual delivery destination.";
+            useDeliveryLocationButton.disabled = false;
+        }, function(error) {
+            hint.textContent = error.message || "Unable to obtain location. You can request a manual quote.";
+            useDeliveryLocationButton.disabled = false;
+        }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    });
+}
+
 checkoutForm.addEventListener(
     "submit",
     submitOrder
@@ -846,7 +868,9 @@ async function submitOrder(event) {
                 address: address,
                 city: city,
                 state: state,
-                country: "Nigeria"
+                country: "Nigeria",
+                latitude: document.getElementById("deliveryLatitude")?.value.trim() || null,
+                longitude: document.getElementById("deliveryLongitude")?.value.trim() || null
             },
             customerNote: note
         });
