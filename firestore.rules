@@ -238,7 +238,49 @@ service cloud.firestore {
       // =====================================================
 
       match /vendors/{vendorId} {
-        allow read, create, update, delete: if isAdmin();
+        // Vendor profile and pickup details remain private to the vendor and admins.
+        allow read: if request.auth != null
+          && (request.auth.uid == vendorId || isMarketplaceAdmin());
+        allow create, update, delete: if isMarketplaceAdmin();
+      }
+
+      // =====================================================
+      // MARKETPLACE PRODUCTS
+      // =====================================================
+
+      match /products/{productId} {
+        // Approved products are public. Vendors can read their own submissions.
+        allow read: if resource.data.status == "APPROVED"
+          || (request.auth != null
+            && (resource.data.vendorId == request.auth.uid || isMarketplaceAdmin()));
+
+        allow create: if request.auth != null
+          && request.resource.data.vendorId == request.auth.uid
+          && request.resource.data.status in ["PENDING", "INACTIVE"]
+          && get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.status == "APPROVED"
+          && request.resource.data.name is string
+          && request.resource.data.vendorPrice is number
+          && request.resource.data.vendorPrice > 0
+          && request.resource.data.stockQuantity is int
+          && request.resource.data.stockQuantity >= 0;
+
+        // Only admins can approve products. Vendors cannot change ownership.
+        allow update: if isMarketplaceAdmin()
+          || (request.auth != null
+            && resource.data.vendorId == request.auth.uid
+            && request.resource.data.vendorId == resource.data.vendorId
+            && (request.resource.data.status == resource.data.status
+              || request.resource.data.status in ["PENDING", "INACTIVE"])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "name", "category", "description", "vendorPrice",
+              "platformFeeRate", "platformFee", "customerPrice",
+              "stockQuantity", "variants", "imageUrl", "status", "updatedAt"
+            ]));
+
+        allow delete: if isMarketplaceAdmin()
+          || (request.auth != null
+            && resource.data.vendorId == request.auth.uid
+            && resource.data.status != "APPROVED");
       }
 
 
