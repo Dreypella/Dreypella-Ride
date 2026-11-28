@@ -719,18 +719,29 @@ exports.saveVendorPickupLocation = onCall(async request => {
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
     });
 
-    await db.collection("wallets").doc(uid).set({
-        userId: uid,
-        walletType: "VENDOR",
-        currency: "NGN",
-        availableBalance: 0,
-        pendingWithdrawal: 0,
-        lifetimeEarned: 0,
-        totalEarnings: 0,
-        withdrawableBalance: 0,
-        status: "ACTIVE",
-        updatedAt: admin.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    const walletRef = db.collection("wallets").doc(uid);
+    const walletSnapshot = await walletRef.get();
+    if (walletSnapshot.exists) {
+        await walletRef.update({
+            walletType: "VENDOR",
+            currency: "NGN",
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+    } else {
+        await walletRef.set({
+            userId: uid,
+            walletType: "VENDOR",
+            currency: "NGN",
+            availableBalance: 0,
+            pendingWithdrawal: 0,
+            lifetimeEarned: 0,
+            totalEarnings: 0,
+            withdrawableBalance: 0,
+            status: "ACTIVE",
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+    }
 
     return { success: true, pickupLocationStatus: "VERIFIED" };
 });
