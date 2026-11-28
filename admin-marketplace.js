@@ -1195,7 +1195,7 @@ function renderOrders() {
                         VIEW
                     </button>
 
-                    ${order.deliveryQuoteStatus === "READY_FOR_QUOTE" ? `
+                    ${order.deliveryQuoteStatus === "READY_FOR_QUOTE" || (order.deliveryQuoteStatus === "PENDING_CUSTOMER_ACCEPTANCE" && order.deliveryQuote?.expiresAt && new Date(order.deliveryQuote.expiresAt.toDate ? order.deliveryQuote.expiresAt.toDate() : order.deliveryQuote.expiresAt).getTime() <= Date.now()) ? `
                         <button
                             class="action-button"
                             data-action="quote-order"
