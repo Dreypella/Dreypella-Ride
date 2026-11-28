@@ -825,6 +825,24 @@ function openOrderDetails(
                 <span>Fulfilment method</span>
                 <strong>${escapeHTML(order.deliveryQuote.fulfilmentMethod || "MANUAL")}</strong>
             </div>
+            ${order.deliveryQuote.routePlan ? `
+                <div class="detail-row">
+                    <span>Optimized road distance</span>
+                    <strong>${Number(order.deliveryQuote.routePlan.distanceKm || 0).toFixed(2)} km</strong>
+                </div>
+                <div class="detail-row">
+                    <span>Estimated travel time</span>
+                    <strong>${Math.round(Number(order.deliveryQuote.routePlan.durationMinutes || 0))} minutes</strong>
+                </div>
+                <div class="detail-row">
+                    <span>Vendor pickup sequence</span>
+                    <strong>${(order.deliveryQuote.routePlan.orderedVendorNames || []).map(escapeHTML).join(" → ")}</strong>
+                </div>
+                <div class="detail-row">
+                    <span>Package weight</span>
+                    <strong>${Number(order.deliveryQuote.routePlan.packageWeightKg || 0).toFixed(2)} kg</strong>
+                </div>
+            ` : ""}
             ${order.deliveryQuote.notes ? `
                 <div class="detail-row">
                     <span>Delivery quote notes</span>
