@@ -338,6 +338,12 @@ exports.updateMarketplaceVendorReadiness = onCall(async request => {
             if (!vendorSnapshot.exists || String(vendorSnapshot.data()?.status || "").toUpperCase() !== "APPROVED") {
                 throw new HttpsError("permission-denied", "An approved vendor account is required.");
             }
+            if (readiness === "READY") {
+                const pickup = vendorSnapshot.data()?.pickupLocation || {};
+                if (vendorSnapshot.data()?.pickupLocationStatus !== "VERIFIED" || !pickup.addressLine || !Number.isFinite(Number(pickup.latitude)) || !Number.isFinite(Number(pickup.longitude))) {
+                    throw new HttpsError("failed-precondition", "Save and validate your store pickup address and coordinates before confirming an order as ready.");
+                }
+            }
             if (!orderSnapshot.exists || !fulfilmentSnapshot.exists) {
                 throw new HttpsError("not-found", "This vendor fulfilment was not found.");
             }
