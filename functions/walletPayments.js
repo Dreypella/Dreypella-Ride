@@ -74,9 +74,18 @@ async function payWithWallet(data, context) {
         const existing = await transaction.get(transactionRef);
 
         if (existing.exists) {
+            const prior = existing.data() || {};
+            if (
+                prior.userId !== uid ||
+                prior.orderId !== orderId ||
+                String(prior.paymentType || "").toUpperCase() !== paymentType ||
+                money(prior.amount || 0) !== amount
+            ) {
+                throw new Error("This payment reference has already been used for a different transaction. Refresh your order and try again.");
+            }
             return {
                 alreadyProcessed: true,
-                data: existing.data()
+                data: prior
             };
         }
 
