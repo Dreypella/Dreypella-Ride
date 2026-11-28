@@ -671,6 +671,9 @@ exports.saveVendorPickupLocation = onCall(async request => {
         throw new HttpsError("failed-precondition", "Your vendor account must be approved before saving a pickup location.");
     }
 
+    if (data.latitude === undefined || data.latitude === null || String(data.latitude).trim() === "" || data.longitude === undefined || data.longitude === null || String(data.longitude).trim() === "") {
+        throw new HttpsError("invalid-argument", "Both pickup coordinates are required.");
+    }
     const latitude = Number(data.latitude);
     const longitude = Number(data.longitude);
     if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
