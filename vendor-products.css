@@ -1137,3 +1137,5 @@ body {
     background: #FFF7D6;
     color: #8A6A00;
 }
+
+.package-details{margin:18px 0;padding:16px;border:1px solid #E4E7EC;border-radius:12px;background:#F8FAFC}.package-details h3{margin:0 0 7px;color:#081B5A;font-size:15px}.package-details p{margin:0 0 14px;color:#667085;font-size:12px;line-height:1.5}.package-details .two-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
