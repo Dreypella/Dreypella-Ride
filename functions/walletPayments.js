@@ -181,6 +181,8 @@ async function payWithWallet(data, context) {
                     orderId,
                     orderReference: record.orderReference || reference,
                     customerId: uid,
+                    customerName: record.customerName || "Customer",
+                    customerPhone: record.customerPhone || "",
                     vendorIds,
                     vendorCount: vendorIds.length,
                     destination: record.deliveryAddress || {},
