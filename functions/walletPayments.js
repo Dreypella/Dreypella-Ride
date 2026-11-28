@@ -187,6 +187,7 @@ async function payWithWallet(data, context) {
                     vendorCount: vendorIds.length,
                     destination: record.deliveryAddress || {},
                     fulfilmentMethod: record.deliveryQuote?.fulfilmentMethod || "MANUAL",
+                    deliveryNotes: record.deliveryQuote?.notes || "",
                     deliveryFee: money(record.deliveryFee || 0),
                     status: "AWAITING_PARTNER_ASSIGNMENT",
                     assignedPartnerId: null,
