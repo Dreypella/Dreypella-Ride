@@ -2011,6 +2011,10 @@ exports.confirmMarketplaceHubIntake = onCall(async request => {
                 throw new HttpsError("failed-precondition", "The assigned hub is no longer approved.");
             }
             const hub = hubSnapshot.data() || {};
+            const quotedHub = job.hub || {};
+            if (String(hub.name || "") !== String(quotedHub.name || "") || String(hub.addressLine || "") !== String(quotedHub.addressLine || "") || Number(hub.latitude) !== Number(quotedHub.latitude) || Number(hub.longitude) !== Number(quotedHub.longitude)) {
+                throw new HttpsError("failed-precondition", "The approved hub location has changed since this order was quoted. Contact the customer before proceeding.");
+            }
             const items = Array.isArray(order.items) ? order.items : [];
             const totalWeightKg = items.reduce((sum, item) => sum + Number(item.packageWeightKg || 0) * Number(item.quantity || 0), 0);
             const totalVolumeCm3 = items.reduce((sum, item) => sum + Number(item.packageLengthCm || 0) * Number(item.packageWidthCm || 0) * Number(item.packageHeightCm || 0) * Number(item.quantity || 0), 0);
