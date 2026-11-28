@@ -267,6 +267,36 @@ service cloud.firestore {
       }
 
 
+      // =====================================================
+      // MARKETPLACE ORDERS
+      // Orders are created and updated only by trusted
+      // Cloud Functions. The customer and admins may read them.
+      // =====================================================
+
+      match /marketplaceOrders/{orderId} {
+        allow read: if request.auth != null
+          && (
+            resource.data.customerId == request.auth.uid
+            || isAdmin()
+          );
+        allow create, update, delete: if false;
+      }
+
+      // Idempotency records are private server-side metadata.
+      match /marketplaceOrderRequests/{requestId} {
+        allow read, write: if false;
+      }
+
+      // Vendor fulfilments and consolidated delivery records
+      // will be managed by dedicated trusted callables.
+      match /vendorFulfilments/{fulfilmentId} {
+        allow read, write: if false;
+      }
+
+      match /marketplaceDeliveries/{deliveryId} {
+        allow read, write: if false;
+      }
+
       // USER PROFILES
       match /users/{userId} {
         // Users can read only their own profile.
