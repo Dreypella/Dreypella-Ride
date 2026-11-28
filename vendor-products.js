@@ -1130,8 +1130,13 @@ async function saveProduct(
 
     if (!productId.value) {
         productData.status = "PENDING";
-    } else if (productStatus.value === "INACTIVE") {
-        productData.status = "INACTIVE";
+    } else {
+        delete productData.platformFeeRate;
+        delete productData.platformFee;
+        delete productData.customerPrice;
+        if (productStatus.value === "INACTIVE") {
+            productData.status = "INACTIVE";
+        }
     }
 
     saveProductButton.disabled =
