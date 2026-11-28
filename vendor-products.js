@@ -556,8 +556,7 @@ function createProductCard(
 
     }
     else if (
-        product.status !==
-        "ACTIVE"
+        !["ACTIVE", "APPROVED"].includes(product.status)
     ) {
 
         statusClass =
@@ -1120,8 +1119,6 @@ async function saveProduct(
             productImage.value.trim() ||
             "",
 
-        status:
-            productStatus.value,
 
         updatedAt:
             firebase.firestore
@@ -1130,6 +1127,12 @@ async function saveProduct(
 
     };
 
+
+    if (!productId.value) {
+        productData.status = "PENDING";
+    } else if (productStatus.value === "INACTIVE") {
+        productData.status = "INACTIVE";
+    }
 
     saveProductButton.disabled =
         true;
