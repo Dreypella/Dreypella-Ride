@@ -113,6 +113,41 @@ test("direct pricing rejects missing vendor package dimensions", () => {
     }), /Vendor package weight/);
 });
 
+test("hub first-mile customer pass-through is excluded from partner percentage split", () => {
+    const settlement = require("./marketplaceRouting").calculateDeliverySettlement({
+        deliveryFee: 3000,
+        partnerPercentage: 65,
+        platformPercentage: 35,
+        firstMilePlan: { cost: 500, payer: "CUSTOMER" }
+    });
+    assert.equal(settlement.finalMileBase, 2500);
+    assert.equal(settlement.firstMileCustomerPassThrough, 500);
+    assert.equal(settlement.partnerEarnings, 1625);
+    assert.equal(settlement.platformEarnings, 875);
+});
+
+test("Dreypella-paid hub first-mile cost is tracked as a platform expense", () => {
+    const settlement = require("./marketplaceRouting").calculateDeliverySettlement({
+        deliveryFee: 2500,
+        partnerPercentage: 65,
+        platformPercentage: 35,
+        firstMilePlan: { cost: 400, payer: "DREYPELLA" }
+    });
+    assert.equal(settlement.partnerEarnings, 1625);
+    assert.equal(settlement.platformGrossEarnings, 875);
+    assert.equal(settlement.platformFirstMileExpense, 400);
+    assert.equal(settlement.platformEarnings, 475);
+});
+
+test("hub first-mile cost cannot be silently treated as free", () => {
+    assert.throws(() => require("./marketplaceRouting").calculateDeliverySettlement({
+        deliveryFee: 3000,
+        partnerPercentage: 65,
+        platformPercentage: 35,
+        firstMilePlan: { cost: 0, payer: "CUSTOMER" }
+    }), /First-mile cost/);
+});
+
 test("optimized direct route includes every pickup and ends at customer", async () => {
     const fakeFetch = async () => ({
         ok: true,
