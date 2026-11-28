@@ -872,7 +872,7 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
     const secretRef = db.collection("marketplaceDeliveryJobSecrets").doc(jobId);
 
     try {
-        return await db.runTransaction(async transaction => {
+        const completionResult = await db.runTransaction(async transaction => {
             const [jobSnapshot, orderSnapshot, secretSnapshot, partnerSnapshot] = await Promise.all([
                 transaction.get(jobRef),
                 transaction.get(orderRef),
@@ -895,9 +895,13 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
             if (!["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"].includes(String(job.status || "").toUpperCase())) {
                 throw new HttpsError("failed-precondition", "This delivery job is not awaiting completion.");
             }
+            if (Number(secret.attempts || 0) >= 5) {
+                throw new HttpsError("resource-exhausted", "Too many incorrect delivery code attempts. Contact Dreypella support.");
+            }
             const suppliedHash = crypto.createHash("sha256").update(otp).digest("hex");
             if (!secret.deliveryOtpHash || suppliedHash !== secret.deliveryOtpHash) {
-                throw new HttpsError("permission-denied", "The delivery verification code is incorrect.");
+                transaction.update(secretRef, { attempts: Number(secret.attempts || 0) + 1, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+                return { success: false, invalidCode: true };
             }
             if (order.paymentStatus !== "PAID") {
                 throw new HttpsError("failed-precondition", "This Marketplace order has not been paid.");
@@ -919,6 +923,10 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
             transaction.update(secretRef, { deliveryOtp: null, deliveryOtpHash: null, consumedAt: now });
             return { success: true, jobId, status: "DELIVERED" };
         });
+        if (completionResult.invalidCode) {
+            throw new HttpsError("permission-denied", "The delivery verification code is incorrect.");
+        }
+        return completionResult;
     } catch (error) {
         if (error instanceof HttpsError) throw error;
         console.error("Marketplace delivery completion failed:", error);
