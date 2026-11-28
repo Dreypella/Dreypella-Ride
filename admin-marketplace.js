@@ -1110,13 +1110,14 @@ function renderOrders() {
     orders.forEach(
         function(order) {
 
-            const customerTotal =
-                Number(
-                    order.totalAmount ??
-                    order.customerTotal ??
-                    order.amount ??
-                    0
-                );
+            const customerTotal = Number(
+                order.total ??
+                order.productTotalBeforeDelivery ??
+                order.totalAmount ??
+                order.customerTotal ??
+                order.amount ??
+                0
+            );
 
 
             /*
@@ -1127,27 +1128,17 @@ function renderOrders() {
             */
 
 
-            const fee =
-                Number(
-                    order.platformFee ??
-                    (
-                        customerTotal *
-                        (
-                            PLATFORM_FEE_PERCENT /
-                            105
-                        )
-                    )
-                );
+            const fee = Number(
+                order.platformFee ??
+                (customerTotal * (PLATFORM_FEE_PERCENT / 105))
+            );
 
 
-            const vendorAmount =
-                Number(
-                    order.vendorAmount ??
-                    (
-                        customerTotal -
-                        fee
-                    )
-                );
+            const vendorAmount = Number(
+                order.vendorGross ??
+                order.vendorAmount ??
+                (customerTotal - fee)
+            );
 
 
             const status =
@@ -1211,15 +1202,12 @@ function renderOrders() {
 
 
                     <p>
-
-                        Customer Paid:
-
+                        ${order.paymentStatus === "PAID" ? "Customer Paid:" : "Order Total:"}
                         <strong>
-                            ₦${formatMoney(
-                                customerTotal
-                            )}
+                            ${order.total === null || order.total === undefined
+                                ? "Awaiting delivery quote"
+                                : "₦" + formatMoney(customerTotal)}
                         </strong>
-
                     </p>
 
 
@@ -1273,18 +1261,73 @@ function renderOrders() {
                         VIEW
                     </button>
 
+                    ${order.deliveryQuoteStatus === "READY_FOR_QUOTE" ? `
+                        <button
+                            class="action-button"
+                            data-action="quote-order"
+                            data-id="${order.id}"
+                        >
+                            SET DELIVERY QUOTE
+                        </button>
+                    ` : ""}
+
                 </div>
 
             `;
 
 
-            orderList.appendChild(
-                card
-            );
+            orderList.appendChild(card);
+
+            const quoteButton = card.querySelector('[data-action="quote-order"]');
+            if (quoteButton) {
+                quoteButton.addEventListener("click", function() {
+                    issueMarketplaceDeliveryQuote(order, quoteButton);
+                });
+            }
 
         }
     );
 
+}
+
+
+async function issueMarketplaceDeliveryQuote(order, button) {
+    const feeInput = window.prompt("Enter the confirmed delivery fee in NGN. Do not estimate or enter zero.");
+    if (feeInput === null) return;
+
+    const deliveryFee = Number(String(feeInput).replace(/[₦,\\s]/g, ""));
+    if (!Number.isFinite(deliveryFee) || deliveryFee <= 0) {
+        alert("Enter a valid delivery fee greater than zero.");
+        return;
+    }
+
+    const methodInput = window.prompt("Fulfilment method: DIRECT, HUB, or MANUAL", "MANUAL");
+    if (methodInput === null) return;
+    const fulfilmentMethod = methodInput.trim().toUpperCase();
+    if (!["DIRECT", "HUB", "MANUAL"].includes(fulfilmentMethod)) {
+        alert("Choose DIRECT, HUB, or MANUAL.");
+        return;
+    }
+
+    const notes = window.prompt("Add the confirmed route, partner, hub, or pricing details (optional).", "") || "";
+    button.disabled = true;
+    button.textContent = "SAVING QUOTE...";
+
+    try {
+        const createQuote = firebase.functions().httpsCallable("createMarketplaceDeliveryQuote");
+        const result = await createQuote({
+            orderId: order.id,
+            deliveryFee,
+            fulfilmentMethod,
+            notes
+        });
+        alert("Delivery quote saved. The customer can now review and accept the complete order total.");
+    } catch (error) {
+        console.error("Marketplace delivery quote failed:", error);
+        alert(error.message || "Unable to save the delivery quote.");
+        button.disabled = false;
+        button.textContent = "SET DELIVERY QUOTE";
+    }
 }
 
 
