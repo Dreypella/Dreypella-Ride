@@ -826,6 +826,30 @@ function openOrderDetails(
                 <span>Fulfilment method</span>
                 <strong>${escapeHTML(order.deliveryQuote.fulfilmentMethod || "MANUAL")}</strong>
             </div>
+            ${order.deliveryQuote.hub ? `
+                <div class="detail-row">
+                    <span>Consolidation hub</span>
+                    <strong>${escapeHTML(order.deliveryQuote.hub.name || "Marketplace Hub")}</strong>
+                </div>
+                <div class="detail-row">
+                    <span>Hub intake status</span>
+                    <strong>${escapeHTML(order.hubIntakeStatus || "PENDING")}</strong>
+                </div>
+                ${order.deliveryQuote.firstMilePlan ? `
+                    <div class="detail-row">
+                        <span>Vendor-to-hub responsibility</span>
+                        <strong>${escapeHTML(order.deliveryQuote.firstMilePlan.responsibility || "")}</strong>
+                    </div>
+                    <div class="detail-row">
+                        <span>First-mile cost payer</span>
+                        <strong>${escapeHTML(order.deliveryQuote.firstMilePlan.payer || "")}</strong>
+                    </div>
+                    <div class="detail-row">
+                        <span>Recorded first-mile cost</span>
+                        <strong>₦${Number(order.deliveryQuote.firstMilePlan.cost || 0).toLocaleString("en-NG")}</strong>
+                    </div>
+                ` : ""}
+            ` : ""}
             ${order.deliveryQuote.routePlan ? `
                 <div class="detail-row">
                     <span>Optimized road distance</span>
