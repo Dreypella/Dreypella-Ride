@@ -149,6 +149,8 @@ let ordersCache = [];
 
 let deliveryJobsCache = [];
 
+let deliveryPartnersCache = [];
+
 let categoriesCache = [];
 
 
@@ -243,6 +245,8 @@ function initializeAdminMarketplace() {
     loadOrders();
 
     loadDeliveryJobs();
+
+    loadAvailableDeliveryPartners();
 
     loadCategories();
 
@@ -995,6 +999,22 @@ async function updateProductStatus(
 }
 
 
+function loadAvailableDeliveryPartners() {
+    db.collection("partnerLocations")
+        .where("online", "==", true)
+        .onSnapshot(snapshot => {
+            const now = Date.now();
+            deliveryPartnersCache = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(partner => {
+                if (partner.available !== true || !partner.lastUpdated || typeof partner.lastUpdated.toMillis !== "function") return false;
+                const age = now - partner.lastUpdated.toMillis();
+                return age >= -10000 && age <= 60000;
+            });
+        }, error => {
+            console.error("Available delivery partners load failed:", error);
+            deliveryPartnersCache = [];
+        });
+}
+
 function loadDeliveryJobs() {
     db.collection("marketplaceDeliveryJobs")
         .orderBy("createdAt", "desc")
@@ -1340,7 +1360,14 @@ function renderOrders() {
 
 
 async function assignMarketplaceDeliveryPartner(job, button) {
-    const partnerId = window.prompt("Enter the UID of the delivery partner already selected for this order. The server will verify their role, availability and GPS freshness (60 seconds).");
+    const availableList = deliveryPartnersCache.map(partner =>
+        (partner.partnerName || "Delivery Partner") + " | " + (partner.role || "PARTNER") + " | UID: " + partner.id
+    ).join("\n");
+    if (!availableList) {
+        alert("No online delivery partners with fresh GPS and available status were found. Ask a partner to go online and update their location.");
+        return;
+    }
+    const partnerId = window.prompt("Choose an online, available partner by entering their UID. The server rechecks role and GPS freshness before assignment:\n\n" + availableList);
     if (!partnerId || !partnerId.trim()) return;
     button.disabled = true;
     button.textContent = "ASSIGNING...";
