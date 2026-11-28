@@ -63,6 +63,8 @@ The scheduled `expireStaleMarketplaceOrders` function runs every 30 minutes. It 
 - Marketplace order, fulfilment, delivery job, payment attempt, OTP and settlement writes are server-controlled.
 - Vendor pickup details are private and are copied to a delivery job only when a partner is assigned.
 - The customer can retrieve their own delivery code through an authenticated callable; the secret document is never readable from the client.
+- Administrators can refund an eligible paid, not-yet-collected Marketplace order to the customer's Dreypella wallet. Refunds restore reserved stock, cancel the delivery job, release the assigned partner when safe, and create a private audit record.
+- Automatic refunds are blocked once a partner has collected parcels, the delivery is in transit, or the order is delivered. Paystack-funded wallet top-ups are not the same as a direct Marketplace Paystack payment; Marketplace order refunds return to the Dreypella wallet.
 - Delivery completion has a five-attempt code limit and is idempotent for vendor/partner earnings.
 - Vendor suspension/rejection deactivates currently published products.
 - Direct route origin and package measurements are validated again before payment/assignment.
