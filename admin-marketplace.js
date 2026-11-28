@@ -902,102 +902,23 @@ function renderProducts() {
 */
 
 
-async function updateProductStatus(
-    productId,
-    status
-) {
-
+async function updateProductStatus(productId, status) {
     try {
-
-        const product =
-            productsCache.find(
-                function(item) {
-
-                    return (
-                        item.id ===
-                        productId
-                    );
-
-                }
-            );
-
-
-        const updates = {
-
-            status:
-                status,
-
-            updatedAt:
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp()
-
-        };
-
-
-        /*
-            When product is approved,
-            automatically preserve the
-            5% pricing structure.
-        */
-
-
-        if (
-            product
-        ) {
-
-            const vendorPrice =
-                Number(
-                    product.vendorPrice ??
-                    product.price ??
-                    0
-                );
-
-
-            const fee =
-                calculatePlatformFee(
-                    vendorPrice
-                );
-
-
-            updates.platformFeePercent =
-                PLATFORM_FEE_PERCENT;
-
-
-            updates.platformFee =
-                fee;
-
-
-            updates.customerPrice =
-                vendorPrice + fee;
-
+        if (status === "APPROVED") {
+            const approveProduct = firebase.functions().httpsCallable("approveMarketplaceProduct");
+            await approveProduct({ productId });
+        } else {
+            await db.collection("products").doc(productId).update({
+                status: "REJECTED",
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
         }
-
-
-        await db
-            .collection("products")
-            .doc(productId)
-            .update(
-                updates
-            );
-
+        alert(status === "APPROVED" ? "Product approved and published." : "Product rejected.");
+    } catch (error) {
+        console.error("Product status error:", error);
+        alert(error.message || "Unable to update product status.");
     }
-    catch(error) {
-
-        console.error(
-            "Product status error:",
-            error
-        );
-
-
-        alert(
-            "Unable to update product."
-        );
-
-    }
-
 }
-
 
 function loadAvailableDeliveryPartners() {
     db.collection("partnerLocations")
