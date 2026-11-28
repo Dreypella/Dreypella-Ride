@@ -1130,8 +1130,8 @@ async function saveProduct(
         delete productData.platformFeeRate;
         delete productData.platformFee;
         delete productData.customerPrice;
-        if (productStatus.value === "INACTIVE") {
-            productData.status = "INACTIVE";
+        if (["PENDING", "INACTIVE"].includes(productStatus.value)) {
+            productData.status = productStatus.value;
         }
     }
 
