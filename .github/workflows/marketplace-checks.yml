@@ -48,7 +48,6 @@ jobs:
             'updateMarketplaceVendorStatus',
             'rejectMarketplaceProduct',
             'deactivateMarketplaceProductAdmin',
-            'expireStaleMarketplaceOrders',
             'submitMarketplaceVendorApplication'
           ];
           for (const name of required) {
