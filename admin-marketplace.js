@@ -1333,24 +1333,28 @@ async function cancelMarketplaceOrder(order, button) {
 
 async function issueMarketplaceDeliveryQuote(order, button) {
     const choice = window.prompt(
-        "Choose delivery fulfilment:\n1 = DIRECT (automatically optimized route and configured pricing)\n2 = MANUAL (admin-confirmed fee)\n\nEnter 1 or 2:",
+        "Choose fulfilment:\\n1 = DIRECT (optimized route and automatic pricing)\\n2 = HUB (approved hub, documented first-mile cost, manual final-mile fee)\\n3 = MANUAL (admin-confirmed arrangement)\\n\\nEnter 1, 2 or 3:",
         "1"
     );
     if (choice === null) return;
-    const fulfilmentMethod = String(choice).trim() === "1" ? "DIRECT" : String(choice).trim() === "2" ? "MANUAL" : "";
+    const fulfilmentMethod = String(choice).trim() === "1" ? "DIRECT" : String(choice).trim() === "2" ? "HUB" : String(choice).trim() === "3" ? "MANUAL" : "";
     if (!fulfilmentMethod) {
-        alert("Choose 1 for Direct or 2 for Manual.");
+        alert("Choose 1 for Direct, 2 for Hub or 3 for Manual.");
         return;
     }
 
     let partnerId = null;
+    let hubId = null;
     let deliveryFee = null;
+    let firstMileResponsibility = null;
+    let firstMilePayer = null;
+    let firstMileCost = null;
+    let firstMileNotes = null;
+
     if (fulfilmentMethod === "DIRECT") {
         const eligible = (deliveryPartnersCache || []).filter(partner =>
-            partner.available === true &&
-            partner.online === true &&
-            partner.lastUpdated &&
-            typeof partner.lastUpdated.toMillis === "function"
+            partner.available === true && partner.online === true &&
+            partner.lastUpdated && typeof partner.lastUpdated.toMillis === "function"
         );
         if (!eligible.length) {
             alert("No online partner with fresh GPS is currently available. Refresh partner locations or issue a manual quote.");
@@ -1359,16 +1363,54 @@ async function issueMarketplaceDeliveryQuote(order, button) {
         const choices = eligible.map(partner =>
             String(partner.id) + " — " + String(partner.name || partner.displayName || partner.role || "Partner") +
             " (" + String(partner.role || "PARTNER") + ")"
-        ).join("\n");
-        partnerId = window.prompt("Enter the exact partner ID from this fresh list:\n\n" + choices, eligible[0].id);
+        ).join("\\n");
+        partnerId = window.prompt("Enter the exact partner ID from this fresh list:\\n\\n" + choices, eligible[0].id);
         if (partnerId === null || !eligible.some(partner => partner.id === partnerId.trim())) {
             alert("Select an available partner ID from the list.");
             return;
         }
-    } else {
-        const feeInput = window.prompt("Enter the confirmed delivery fee in NGN. Do not estimate or enter zero.");
+    }
+
+    if (fulfilmentMethod === "HUB") {
+        try {
+            const hubsSnapshot = await db.collection("marketplaceHubs").where("status", "==", "APPROVED").get();
+            const hubs = hubsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            if (!hubs.length) {
+                alert("No approved Marketplace hubs are registered. Add a hub in Marketplace Hub Management first.");
+                return;
+            }
+            const hubChoices = hubs.map(hub => hub.id + " — " + String(hub.name || "Hub") + " (" + String(hub.city || "") + ")").join("\\n");
+            hubId = window.prompt("Choose the approved hub by entering its exact ID:\\n\\n" + hubChoices, hubs[0].id);
+            if (hubId === null || !hubs.some(hub => hub.id === hubId.trim())) {
+                alert("Select an approved hub from the list.");
+                return;
+            }
+        } catch (error) {
+            alert(error.message || "Unable to load approved hubs.");
+            return;
+        }
+
+        firstMileResponsibility = window.prompt("Who is responsible for transporting vendor parcels to the hub? Enter VENDOR, DREYPELLA or THIRD_PARTY:", "VENDOR");
+        if (firstMileResponsibility === null) return;
+        firstMileResponsibility = firstMileResponsibility.trim().toUpperCase();
+        firstMilePayer = window.prompt("Who pays the recorded first-mile cost? Enter CUSTOMER, VENDOR or DREYPELLA:", "CUSTOMER");
+        if (firstMilePayer === null) return;
+        firstMilePayer = firstMilePayer.trim().toUpperCase();
+        const firstMileCostInput = window.prompt("Enter the confirmed vendor-to-hub first-mile cost in NGN. It cannot be assumed free:");
+        if (firstMileCostInput === null) return;
+        firstMileCost = Number(String(firstMileCostInput).replace(/[₦,\\s]/g, ""));
+        if (!Number.isFinite(firstMileCost) || firstMileCost <= 0) {
+            alert("A confirmed positive first-mile cost is required.");
+            return;
+        }
+        firstMileNotes = window.prompt("Record the vendor-to-hub transport arrangement, responsible party and cost evidence:");
+        if (firstMileNotes === null || !firstMileNotes.trim()) return;
+    }
+
+    if (fulfilmentMethod !== "DIRECT") {
+        const feeInput = window.prompt("Enter the confirmed total delivery fee in NGN, including any first-mile cost paid by the customer. Do not invent or enter zero.");
         if (feeInput === null) return;
-        deliveryFee = Number(String(feeInput).replace(/[₦,\s]/g, ""));
+        deliveryFee = Number(String(feeInput).replace(/[₦,\\s]/g, ""));
         if (!Number.isFinite(deliveryFee) || deliveryFee <= 0) {
             alert("Enter a valid delivery fee greater than zero.");
             return;
@@ -1378,7 +1420,9 @@ async function issueMarketplaceDeliveryQuote(order, button) {
     const notes = window.prompt(
         fulfilmentMethod === "DIRECT"
             ? "Add operational instructions for this optimized direct route:"
-            : "Record the confirmed delivery arrangement, partner/hub details, and how the delivery fee was established:",
+            : fulfilmentMethod === "HUB"
+                ? "Record the confirmed hub-to-customer final-mile arrangement and fee basis:"
+                : "Record the confirmed delivery arrangement, partner/hub details, and how the delivery fee was established:",
         ""
     );
     if (notes === null || !notes.trim()) {
@@ -1395,14 +1439,19 @@ async function issueMarketplaceDeliveryQuote(order, button) {
             deliveryFee,
             fulfilmentMethod,
             partnerId,
+            hubId,
+            firstMileResponsibility,
+            firstMilePayer,
+            firstMileCost,
+            firstMileNotes,
             notes
         });
         const route = result.data?.routePlan;
-        alert(
-            fulfilmentMethod === "DIRECT"
-                ? "Direct delivery quote calculated from the selected partner's live GPS origin.\nRoad distance: " + Number(route?.distanceKm || 0).toFixed(2) + " km\nEstimated travel: " + Math.round(route?.durationMinutes || 0) + " minutes\nPickup order: " + (route?.orderedVendorNames || []).join(" → ") + "\nCustomer total: ₦" + Number(result.data?.total || 0).toLocaleString("en-NG")
-                : "Manual delivery quote saved. The customer can now review and accept the complete order total."
-        );
+        if (fulfilmentMethod === "DIRECT") {
+            alert("Direct delivery quote calculated from the selected partner's live GPS origin.\\nRoad distance: " + Number(route?.distanceKm || 0).toFixed(2) + " km\\nEstimated travel: " + Math.round(route?.durationMinutes || 0) + " minutes\\nPickup order: " + (route?.orderedVendorNames || []).join(" → ") + "\\nCustomer total: ₦" + Number(result.data?.total || 0).toLocaleString("en-NG"));
+        } else {
+            alert((fulfilmentMethod === "HUB" ? "Hub quote saved. Vendor-to-hub responsibility and first-mile cost are recorded. Hub intake must be confirmed before assigning the final-mile partner." : "Manual delivery quote saved.") + "\\nCustomer total: ₦" + Number(result.data?.total || 0).toLocaleString("en-NG"));
+        }
     } catch (error) {
         console.error("Marketplace delivery quote failed:", error);
         alert(error.message || "Unable to save the delivery quote.");
