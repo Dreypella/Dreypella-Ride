@@ -85,7 +85,7 @@ jobs:
             if (!source.includes('exports.' + name)) throw new Error('Missing callable: ' + name);
           }
           if (!wallet.includes('paymentType === "MARKETPLACE"')) throw new Error('Marketplace wallet payment path is missing');
-          for (const symbol of ['buildDirectRoute', 'calculateDirectDeliveryPrice', 'twoOpt']) {
+          for (const symbol of ['buildDirectRoute', 'calculateDirectDeliveryPrice', 'calculateDeliverySettlement', 'twoOpt']) {
             if (!routing.includes(symbol)) throw new Error('Missing Marketplace routing capability: ' + symbol);
           }
           if (!cleanup.includes('onSchedule("every 30 minutes"')) throw new Error('Marketplace stale-order cleanup schedule is missing');
