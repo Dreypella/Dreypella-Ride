@@ -782,7 +782,7 @@ exports.assignMarketplaceDeliveryPartner = onCall(async request => {
             }
 
             const vendorIds = Array.isArray(job.vendorIds) ? job.vendorIds : [];
-            if (!vendorIds.length || vendorIds.length > 30) {
+            if (!vendorIds.length || vendorIds.length > 10) {
                 throw new HttpsError("failed-precondition", "The delivery job has invalid vendor pickup references.");
             }
             const vendorRefs = vendorIds.map(id => db.collection("vendors").doc(String(id)));
