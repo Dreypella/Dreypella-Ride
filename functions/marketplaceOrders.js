@@ -1653,3 +1653,155 @@ exports.submitMarketplaceVendorApplication = onCall(async request => {
     }
     return { success: true, status: "PENDING", message: "Your vendor application has been submitted for administrator review." };
 });
+
+
+exports.refundMarketplaceOrderToWallet = onCall(async request => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
+    await requireMarketplaceAdmin(request.auth.uid);
+    const orderId = cleanText(request.data?.orderId, "Order ID", 150);
+    const reason = cleanText(request.data?.reason, "Refund reason", 500);
+    const orderRef = db.collection("marketplaceOrders").doc(orderId);
+    const jobRef = db.collection("marketplaceDeliveryJobs").doc(orderId);
+    const refundRef = db.collection("marketplaceRefunds").doc(orderId);
+    const walletTransactionRef = db.collection("walletTransactions").doc("MP-REFUND-" + orderId);
+
+    try {
+        return await db.runTransaction(async transaction => {
+            const [orderSnapshot, jobSnapshot, refundSnapshot, walletTransactionSnapshot] = await Promise.all([
+                transaction.get(orderRef),
+                transaction.get(jobRef),
+                transaction.get(refundRef),
+                transaction.get(walletTransactionRef)
+            ]);
+            if (!orderSnapshot.exists) throw new HttpsError("not-found", "Marketplace order not found.");
+            const order = orderSnapshot.data() || {};
+            if (refundSnapshot.exists || walletTransactionSnapshot.exists || order.paymentStatus === "REFUNDED") {
+                return { success: true, alreadyRefunded: true, orderId };
+            }
+            if (order.paymentStatus !== "PAID" || String(order.paymentMethod || "").toUpperCase() !== "WALLET") {
+                throw new HttpsError("failed-precondition", "Only paid Marketplace orders funded from the Dreypella wallet can be refunded through this workflow.");
+            }
+            const job = jobSnapshot.exists ? jobSnapshot.data() || {} : {};
+            if (["IN_TRANSIT", "DELIVERED", "COMPLETED"].includes(String(job.status || order.deliveryStatus || "").toUpperCase())) {
+                throw new HttpsError("failed-precondition", "This order is already in transit or delivered. It cannot be automatically refunded.");
+            }
+            const amount = money(Number(order.paidAmount || order.total || 0));
+            if (amount <= 0) throw new HttpsError("failed-precondition", "The original paid amount is invalid.");
+            const customerId = String(order.customerId || "");
+            if (!customerId) throw new HttpsError("failed-precondition", "Marketplace customer reference is missing.");
+            const walletRef = db.collection("wallets").doc(customerId);
+            const secretRef = db.collection("marketplaceDeliveryJobSecrets").doc(orderId);
+            const fulfilmentsRef = orderRef.collection("vendorFulfilments");
+            const [walletSnapshot, secretSnapshot, fulfilmentsSnapshot] = await Promise.all([
+                transaction.get(walletRef),
+                transaction.get(secretRef),
+                transaction.get(fulfilmentsRef)
+            ]);
+            if (!walletSnapshot.exists) throw new HttpsError("failed-precondition", "Customer wallet not found.");
+            const wallet = walletSnapshot.data() || {};
+            const currentBalance = money(Number(wallet.availableBalance || 0));
+            const newBalance = money(currentBalance + amount);
+            const items = Array.isArray(order.items) ? order.items : [];
+            const shouldRestore = order.stockReserved === true && !order.stockRestoredAt;
+            const productRefs = shouldRestore ? items.map(item => db.collection("products").doc(String(item.productId || ""))) : [];
+            const productSnapshots = shouldRestore ? await Promise.all(productRefs.map(ref => transaction.get(ref))) : [];
+            let partnerLocationRef = null;
+            let partnerLocationSnapshot = null;
+            if (job.assignedPartnerId && job.status === "PARTNER_ASSIGNED") {
+                partnerLocationRef = db.collection("partnerLocations").doc(String(job.assignedPartnerId));
+                partnerLocationSnapshot = await transaction.get(partnerLocationRef);
+            }
+            const now = admin.firestore.FieldValue.serverTimestamp();
+
+            if (shouldRestore) {
+                for (let index = 0; index < productSnapshots.length; index += 1) {
+                    const snapshot = productSnapshots[index];
+                    if (!snapshot.exists) continue;
+                    const quantity = Number(items[index]?.quantity || 0);
+                    if (!Number.isInteger(quantity) || quantity <= 0) continue;
+                    const product = snapshot.data() || {};
+                    transaction.update(productRefs[index], {
+                        stockQuantity: Number(product.stockQuantity ?? product.stock ?? 0) + quantity,
+                        updatedAt: now
+                    });
+                }
+            }
+            for (const fulfilment of fulfilmentsSnapshot.docs) {
+                if (["DELIVERED", "CANCELLED"].includes(String(fulfilment.data()?.status || "").toUpperCase())) continue;
+                transaction.update(fulfilment.ref, {
+                    status: "CANCELLED",
+                    readiness: "CANCELLED",
+                    cancellationReason: reason,
+                    updatedAt: now
+                });
+            }
+            transaction.update(walletRef, {
+                availableBalance: newBalance,
+                totalSpent: Math.max(0, money(Number(wallet.totalSpent || 0) - amount)),
+                updatedAt: now
+            });
+            transaction.create(walletTransactionRef, {
+                transactionId: walletTransactionRef.id,
+                userId: customerId,
+                walletId: customerId,
+                type: "CREDIT",
+                direction: "CREDIT",
+                category: "MARKETPLACE_REFUND",
+                amount,
+                balanceBefore: currentBalance,
+                balanceAfter: newBalance,
+                reference: order.orderReference || orderId,
+                description: "Refund for Marketplace order " + String(order.orderReference || orderId),
+                status: "COMPLETED",
+                metadata: { orderId, reason, refundedBy: request.auth.uid },
+                createdAt: now
+            });
+            transaction.create(refundRef, {
+                orderId,
+                customerId,
+                amount,
+                paymentMethod: "WALLET",
+                reason,
+                refundedBy: request.auth.uid,
+                status: "COMPLETED",
+                createdAt: now
+            });
+            if (jobSnapshot.exists) {
+                transaction.update(jobRef, {
+                    status: "CANCELLED",
+                    cancellationReason: reason,
+                    cancelledAt: now,
+                    updatedAt: now
+                });
+            }
+            if (secretSnapshot.exists) transaction.delete(secretRef);
+            if (partnerLocationRef && partnerLocationSnapshot?.exists) {
+                const location = partnerLocationSnapshot.data() || {};
+                transaction.update(partnerLocationRef, {
+                    available: location.online === true,
+                    assignedJobId: null,
+                    updatedAt: now
+                });
+            }
+            transaction.update(orderRef, {
+                status: "REFUNDED",
+                orderStatus: "REFUNDED",
+                paymentStatus: "REFUNDED",
+                fulfilmentStatus: "CANCELLED",
+                deliveryStatus: "CANCELLED",
+                refundAmount: amount,
+                refundReason: reason,
+                refundedBy: request.auth.uid,
+                refundedAt: now,
+                stockReserved: shouldRestore ? false : order.stockReserved || false,
+                stockRestoredAt: shouldRestore ? now : (order.stockRestoredAt || null),
+                updatedAt: now
+            });
+            return { success: true, refunded: true, orderId, amount, newWalletBalance: newBalance };
+        });
+    } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        console.error("Marketplace wallet refund failed:", error);
+        throw new HttpsError("internal", "Unable to refund the Marketplace order.");
+    }
+});
