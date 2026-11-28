@@ -33,6 +33,8 @@ jobs:
           const fs = require('fs');
           const source = fs.readFileSync('functions/marketplaceOrders.js', 'utf8');
           const wallet = fs.readFileSync('functions/walletPayments.js', 'utf8');
+          const routing = fs.readFileSync('functions/marketplaceRouting.js', 'utf8');
+          const cleanup = fs.readFileSync('functions/marketplaceOrderCleanup.js', 'utf8');
           const rules = fs.readFileSync('firestore.rules', 'utf8');
           const required = [
             'createMarketplaceOrderRequest',
@@ -45,13 +47,19 @@ jobs:
             'completeMarketplaceDeliveryJob',
             'updateMarketplaceVendorStatus',
             'rejectMarketplaceProduct',
-            'deactivateMarketplaceProductAdmin'
+            'deactivateMarketplaceProductAdmin',
+            'expireStaleMarketplaceOrders'
           ];
           for (const name of required) {
             if (!source.includes('exports.' + name)) throw new Error('Missing callable: ' + name);
           }
           if (!wallet.includes('paymentType === "MARKETPLACE"')) throw new Error('Marketplace wallet payment path is missing');
+          for (const symbol of ['buildDirectRoute', 'calculateDirectDeliveryPrice', 'twoOpt']) {
+            if (!routing.includes(symbol)) throw new Error('Missing Marketplace routing capability: ' + symbol);
+          }
+          if (!cleanup.includes('onSchedule("every 30 minutes"')) throw new Error('Marketplace stale-order cleanup schedule is missing');
           if (!rules.includes('match /marketplaceOrders/{orderId}')) throw new Error('Marketplace order security rules are missing');
+          if (!rules.includes('match /marketplaceDeliverySettlements/{orderId}')) throw new Error('Marketplace delivery settlement rules are missing');
           if (!rules.includes('allow create, update, delete: if false;')) throw new Error('Server-only Marketplace writes are not enforced');
           if (!rules.includes('request.resource.data.role in ["CUSTOMER", "AMBASSADOR", "VENDOR", "WALKER", "RIDER", "DRIVER"]')) throw new Error('Self-service account role allowlist is missing');
           if (!rules.includes('request.resource.data.availableBalance == 0')) throw new Error('Client-created wallets are not constrained to a zero balance');
