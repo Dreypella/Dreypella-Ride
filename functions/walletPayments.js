@@ -127,6 +127,8 @@ async function payWithWallet(data, context) {
         let expectedAmount = 0;
         let priceLabel = "payment";
         let marketplaceDeliveryJob = null;
+        let marketplacePartnerLocationRef = null;
+        let marketplacePartnerLocationUpdate = null;
 
         if (paymentType === "RIDE") {
             expectedAmount = money(record.totalFare || 0);
@@ -144,6 +146,10 @@ async function payWithWallet(data, context) {
                 throw new Error(
                     "This Marketplace order is not ready for payment. Review and accept the final delivery quote first."
                 );
+            }
+            const quoteExpiry = record.deliveryQuote?.expiresAt;
+            if (!quoteExpiry || typeof quoteExpiry.toMillis !== "function" || quoteExpiry.toMillis() <= Date.now()) {
+                throw new Error("The accepted delivery quote has expired. Contact Dreypella for a refreshed quote.");
             }
             expectedAmount = money(record.total || 0);
             priceLabel = "marketplace order total";
@@ -180,6 +186,65 @@ async function payWithWallet(data, context) {
             if (deliveryJobSnapshot.exists || deliveryJobSecretSnapshot.exists) {
                 throw new Error("A delivery job already exists for this order. Contact Dreypella before retrying payment.");
             }
+
+            const quote = record.deliveryQuote || {};
+            const isDirect = String(quote.fulfilmentMethod || "").toUpperCase() === "DIRECT";
+            let directAssignment = null;
+            if (isDirect) {
+                const partnerId = String(quote.partnerId || "").trim();
+                const routePlan = quote.routePlan || {};
+                if (!partnerId || !routePlan.origin || !routePlan.originCapturedAt || !Array.isArray(routePlan.orderedVendorIds) || routePlan.orderedVendorIds.length !== vendorIds.length) {
+                    throw new Error("The direct delivery quote is missing its assigned partner or route plan. Request a refreshed quote.");
+                }
+                const partnerRef = db.collection("users").doc(partnerId);
+                const locationRef = db.collection("partnerLocations").doc(partnerId);
+                const [partnerSnapshot, locationSnapshot] = await Promise.all([
+                    transaction.get(partnerRef),
+                    transaction.get(locationRef)
+                ]);
+                const partner = partnerSnapshot.exists ? partnerSnapshot.data() || {} : {};
+                const location = locationSnapshot.exists ? locationSnapshot.data() || {} : {};
+                const originTime = routePlan.originCapturedAt;
+                const locationTime = location.lastUpdated;
+                const role = String(partner.role || "").toUpperCase();
+                if (!partnerSnapshot.exists || !locationSnapshot.exists || !["WALKER", "RIDER", "DRIVER"].includes(role) || role !== String(quote.partnerRole || "").toUpperCase() || partner.suspended === true || partner.disabled === true || (partner.accountStatus && String(partner.accountStatus).toUpperCase() !== "ACTIVE")) {
+                    throw new Error("The selected direct delivery partner is no longer eligible. Request a new quote.");
+                }
+                if (location.online !== true || location.available !== true || !originTime || typeof originTime.toMillis !== "function" || !locationTime || typeof locationTime.toMillis !== "function" || locationTime.toMillis() !== originTime.toMillis() || Date.now() - locationTime.toMillis() < -10000 || Date.now() - locationTime.toMillis() > 60000 || Number(location.lat ?? location.latitude) !== Number(routePlan.origin.latitude) || Number(location.lon ?? location.longitude) !== Number(routePlan.origin.longitude)) {
+                    throw new Error("The selected partner moved or is no longer available. Contact Dreypella for a refreshed delivery quote.");
+                }
+                const vendorById = new Map(vendorIds.map((id, index) => [id, vendorSnapshots[index].data() || {}]));
+                const pickups = routePlan.orderedVendorIds.map(id => {
+                    const vendor = vendorById.get(String(id));
+                    if (!vendor) throw new Error("The direct route contains an unknown vendor pickup.");
+                    const pickup = vendor.pickupLocation || {};
+                    if (vendor.pickupLocationStatus !== "VERIFIED" || !pickup.addressLine || !Number.isFinite(Number(pickup.latitude)) || !Number.isFinite(Number(pickup.longitude))) {
+                        throw new Error("A vendor pickup profile changed after the quote was issued.");
+                    }
+                    return {
+                        vendorId: String(id),
+                        vendorName: String(vendor.businessName || vendor.storeName || vendor.name || "Marketplace Vendor"),
+                        addressLine: pickup.addressLine,
+                        landmark: pickup.landmark || "",
+                        city: pickup.city || "",
+                        state: pickup.state || "",
+                        country: pickup.country || "Nigeria",
+                        latitude: Number(pickup.latitude),
+                        longitude: Number(pickup.longitude),
+                        contactName: pickup.contactName || "",
+                        contactPhone: pickup.contactPhone || "",
+                        instructions: pickup.instructions || ""
+                    };
+                });
+                directAssignment = { partnerId, partner, locationRef, location, pickups, routePlan };
+                marketplacePartnerLocationRef = locationRef;
+                marketplacePartnerLocationUpdate = {
+                    available: false,
+                    assignedJobId: orderId,
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                };
+            }
+
             const deliveryOtp = String(crypto.randomInt(100000, 1000000));
             const deliveryOtpHash = crypto.createHash("sha256").update(deliveryOtp).digest("hex");
             marketplaceDeliveryJob = {
@@ -195,12 +260,17 @@ async function payWithWallet(data, context) {
                     vendorIds,
                     vendorCount: vendorIds.length,
                     destination: record.deliveryAddress || {},
-                    fulfilmentMethod: record.deliveryQuote?.fulfilmentMethod || "MANUAL",
-                    deliveryNotes: record.deliveryQuote?.notes || "",
+                    fulfilmentMethod: quote.fulfilmentMethod || "MANUAL",
+                    deliveryNotes: quote.notes || "",
                     deliveryFee: money(record.deliveryFee || 0),
-                    status: "AWAITING_PARTNER_ASSIGNMENT",
-                    assignedPartnerId: null,
-                    routePlanStatus: "PENDING",
+                    status: directAssignment ? "PARTNER_ASSIGNED" : "AWAITING_PARTNER_ASSIGNMENT",
+                    assignedPartnerId: directAssignment?.partnerId || null,
+                    assignedPartnerName: directAssignment ? String(directAssignment.partner.name || directAssignment.partner.displayName || "Delivery Partner") : null,
+                    assignedPartnerRole: directAssignment ? String(directAssignment.partner.role || "").toUpperCase() : null,
+                    assignedPartnerLocation: directAssignment ? { latitude: Number(directAssignment.location.lat ?? directAssignment.location.latitude), longitude: Number(directAssignment.location.lon ?? directAssignment.location.longitude), capturedAt: directAssignment.location.lastUpdated } : null,
+                    pickups: directAssignment ? directAssignment.pickups : [],
+                    routePlan: directAssignment ? directAssignment.routePlan : null,
+                    routePlanStatus: directAssignment ? "OPTIMIZED" : "PENDING",
                     createdAt: admin.firestore.FieldValue.serverTimestamp(),
                     updatedAt: admin.firestore.FieldValue.serverTimestamp()
                 }
@@ -741,6 +811,9 @@ async function payWithWallet(data, context) {
         if (marketplaceDeliveryJob) {
             transaction.create(marketplaceDeliveryJob.ref, marketplaceDeliveryJob.data);
             transaction.create(marketplaceDeliveryJob.secretRef, marketplaceDeliveryJob.secretData);
+            if (marketplacePartnerLocationRef && marketplacePartnerLocationUpdate) {
+                transaction.update(marketplacePartnerLocationRef, marketplacePartnerLocationUpdate);
+            }
         }
 
         return {
