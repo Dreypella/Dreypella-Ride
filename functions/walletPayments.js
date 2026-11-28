@@ -269,7 +269,14 @@ async function payWithWallet(data, context) {
                     fulfilmentMethod: quote.fulfilmentMethod || "MANUAL",
                     deliveryNotes: quote.notes || "",
                     deliveryFee: money(record.deliveryFee || 0),
-                    status: directAssignment ? "PARTNER_ASSIGNED" : "AWAITING_PARTNER_ASSIGNMENT",
+                    status: directAssignment
+                        ? "PARTNER_ASSIGNED"
+                        : String(quote.fulfilmentMethod || "").toUpperCase() === "HUB"
+                            ? "AWAITING_HUB_INTAKE"
+                            : "AWAITING_PARTNER_ASSIGNMENT",
+                    hub: quote.hub || null,
+                    firstMilePlan: quote.firstMilePlan || null,
+                    hubIntakeStatus: String(quote.fulfilmentMethod || "").toUpperCase() === "HUB" ? "PENDING" : null,
                     assignedPartnerId: directAssignment?.partnerId || null,
                     assignedPartnerName: directAssignment ? String(directAssignment.partner.name || directAssignment.partner.displayName || "Delivery Partner") : null,
                     assignedPartnerRole: directAssignment ? String(directAssignment.partner.role || "").toUpperCase() : null,
