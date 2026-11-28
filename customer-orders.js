@@ -787,6 +787,19 @@ function openOrderDetails(
         </div>
 
 
+        ${order.deliveryQuote ? `
+            <div class="detail-row">
+                <span>Fulfilment method</span>
+                <strong>${escapeHTML(order.deliveryQuote.fulfilmentMethod || "MANUAL")}</strong>
+            </div>
+            ${order.deliveryQuote.notes ? `
+                <div class="detail-row">
+                    <span>Delivery quote notes</span>
+                    <strong>${escapeHTML(order.deliveryQuote.notes)}</strong>
+                </div>
+            ` : ""}
+        ` : ""}
+
         <div class="detail-row">
 
             <span>
@@ -1154,7 +1167,7 @@ function normalizeStatus(
             "PENDING",
 
         AWAITING_PAYMENT:
-            "PENDING",,
+            "PENDING",
 
         AWAITING_CUSTOMER_QUOTE_ACCEPTANCE:
             "PENDING",
