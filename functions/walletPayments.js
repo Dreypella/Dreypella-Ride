@@ -202,8 +202,13 @@ async function payWithWallet(data, context) {
                 const hub = hubSnapshot.exists ? hubSnapshot.data() || {} : {};
                 const totalWeightKg = (record.items || []).reduce((sum, item) => sum + Number(item.packageWeightKg || 0) * Number(item.quantity || 0), 0);
                 const totalVolumeCm3 = (record.items || []).reduce((sum, item) => sum + Number(item.packageLengthCm || 0) * Number(item.packageWidthCm || 0) * Number(item.packageHeightCm || 0) * Number(item.quantity || 0), 0);
-                if (!hubSnapshot.exists || String(hub.status || "").toUpperCase() !== "APPROVED" || !Number.isFinite(totalWeightKg) || totalWeightKg <= 0 || !Number.isFinite(totalVolumeCm3) || totalVolumeCm3 <= 0 || totalWeightKg > Number(hub.maxWeightKg) || totalVolumeCm3 > Number(hub.maxVolumeCm3)) {
-                    throw new Error("The selected hub is no longer approved or cannot handle this order. Request a refreshed quote.");
+                const quotedHub = quote.hub || {};
+                const hubChanged = String(hub.name || "") !== String(quotedHub.name || "") ||
+                    String(hub.addressLine || "") !== String(quotedHub.addressLine || "") ||
+                    Number(hub.latitude) !== Number(quotedHub.latitude) ||
+                    Number(hub.longitude) !== Number(quotedHub.longitude);
+                if (!hubSnapshot.exists || String(hub.status || "").toUpperCase() !== "APPROVED" || hubChanged || !Number.isFinite(totalWeightKg) || totalWeightKg <= 0 || !Number.isFinite(totalVolumeCm3) || totalVolumeCm3 <= 0 || totalWeightKg > Number(hub.maxWeightKg) || totalVolumeCm3 > Number(hub.maxVolumeCm3)) {
+                    throw new Error("The selected hub is no longer approved, has changed location or cannot handle this order. Request a refreshed quote.");
                 }
             }
             if (isDirect) {
