@@ -150,6 +150,41 @@ function calculateDirectDeliveryPrice({ distanceKm: km, items, role, pricing }) 
     return { fee, totalWeightKg, totalVolumeCm3, sizeFee, extraWeightFee: extraWeight, partnerPercentage, platformPercentage };
 }
 
+function calculateDeliverySettlement({ deliveryFee, partnerPercentage, platformPercentage, firstMilePlan = null }) {
+    const roundMoney = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+    const fee = number(deliveryFee, "Delivery fee", 0.000001);
+    const partnerShare = number(partnerPercentage, "Partner revenue percentage");
+    const platformShare = number(platformPercentage, "Platform revenue percentage");
+    if (partnerShare > 100 || platformShare > 100 || Math.abs(partnerShare + platformShare - 100) > 0.0001) {
+        throw new Error("Delivery revenue percentages must total exactly 100 percent.");
+    }
+    const firstMileCost = firstMilePlan ? number(firstMilePlan.cost, "First-mile cost", 0.000001) : 0;
+    const firstMilePayer = String(firstMilePlan?.payer || "").toUpperCase();
+    if (firstMilePlan && !["CUSTOMER", "VENDOR", "DREYPELLA"].includes(firstMilePayer)) {
+        throw new Error("First-mile cost payer is invalid.");
+    }
+    const customerPassThrough = firstMilePayer === "CUSTOMER" ? firstMileCost : 0;
+    if (customerPassThrough >= fee) throw new Error("Final-mile delivery fee is invalid after first-mile pass-through.");
+    const finalMileBase = roundMoney(fee - customerPassThrough);
+    const partnerEarnings = roundMoney(finalMileBase * partnerShare / 100);
+    const platformGrossEarnings = roundMoney(finalMileBase - partnerEarnings);
+    const platformFirstMileExpense = firstMilePayer === "DREYPELLA" ? firstMileCost : 0;
+    const platformEarnings = roundMoney(platformGrossEarnings - platformFirstMileExpense);
+    return {
+        deliveryFee: fee,
+        firstMileCost,
+        firstMilePayer: firstMilePlan ? firstMilePayer : null,
+        firstMileCustomerPassThrough: customerPassThrough,
+        finalMileBase,
+        partnerPercentage: partnerShare,
+        partnerEarnings,
+        platformPercentage: platformShare,
+        platformGrossEarnings,
+        platformFirstMileExpense,
+        platformEarnings
+    };
+}
+
 async function buildDirectRoute({ origin, pickups, destination, fetchImpl }) {
     const start = coordinate(origin, "Assigned partner origin");
     const end = coordinate(destination, "Customer destination");
@@ -171,5 +206,6 @@ module.exports = {
     twoOpt,
     getRoadRoute,
     calculateDirectDeliveryPrice,
+    calculateDeliverySettlement,
     buildDirectRoute
 };
