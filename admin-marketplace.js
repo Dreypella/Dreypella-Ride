@@ -1356,7 +1356,7 @@ async function cancelMarketplaceOrder(order, button) {
 
 async function issueMarketplaceDeliveryQuote(order, button) {
     const choice = window.prompt(
-        "Choose fulfilment:\\n1 = DIRECT (optimized route and automatic pricing)\\n2 = HUB (approved hub, documented first-mile cost, manual final-mile fee)\\n3 = MANUAL (admin-confirmed arrangement)\\n\\nEnter 1, 2 or 3:",
+        "Choose fulfilment:\n1 = DIRECT (optimized route and automatic pricing)\n2 = HUB (approved hub, documented first-mile cost, manual final-mile fee)\n3 = MANUAL (admin-confirmed arrangement)\n\nEnter 1, 2 or 3:",
         "1"
     );
     if (choice === null) return;
@@ -1386,8 +1386,8 @@ async function issueMarketplaceDeliveryQuote(order, button) {
         const choices = eligible.map(partner =>
             String(partner.id) + " — " + String(partner.name || partner.displayName || partner.role || "Partner") +
             " (" + String(partner.role || "PARTNER") + ")"
-        ).join("\\n");
-        partnerId = window.prompt("Enter the exact partner ID from this fresh list:\\n\\n" + choices, eligible[0].id);
+        ).join("\n");
+        partnerId = window.prompt("Enter the exact partner ID from this fresh list:\n\n" + choices, eligible[0].id);
         if (partnerId === null || !eligible.some(partner => partner.id === partnerId.trim())) {
             alert("Select an available partner ID from the list.");
             return;
@@ -1402,8 +1402,8 @@ async function issueMarketplaceDeliveryQuote(order, button) {
                 alert("No approved Marketplace hubs are registered. Add a hub in Marketplace Hub Management first.");
                 return;
             }
-            const hubChoices = hubs.map(hub => hub.id + " — " + String(hub.name || "Hub") + " (" + String(hub.city || "") + ")").join("\\n");
-            hubId = window.prompt("Choose the approved hub by entering its exact ID:\\n\\n" + hubChoices, hubs[0].id);
+            const hubChoices = hubs.map(hub => hub.id + " — " + String(hub.name || "Hub") + " (" + String(hub.city || "") + ")").join("\n");
+            hubId = window.prompt("Choose the approved hub by entering its exact ID:\n\n" + hubChoices, hubs[0].id);
             if (hubId === null || !hubs.some(hub => hub.id === hubId.trim())) {
                 alert("Select an approved hub from the list.");
                 return;
@@ -1471,9 +1471,9 @@ async function issueMarketplaceDeliveryQuote(order, button) {
         });
         const route = result.data?.routePlan;
         if (fulfilmentMethod === "DIRECT") {
-            alert("Direct delivery quote calculated from the selected partner's live GPS origin.\\nRoad distance: " + Number(route?.distanceKm || 0).toFixed(2) + " km\\nEstimated travel: " + Math.round(route?.durationMinutes || 0) + " minutes\\nPickup order: " + (route?.orderedVendorNames || []).join(" → ") + "\\nCustomer total: ₦" + Number(result.data?.total || 0).toLocaleString("en-NG"));
+            alert("Direct delivery quote calculated from the selected partner's live GPS origin.\nRoad distance: " + Number(route?.distanceKm || 0).toFixed(2) + " km\nEstimated travel: " + Math.round(route?.durationMinutes || 0) + " minutes\nPickup order: " + (route?.orderedVendorNames || []).join(" → ") + "\nCustomer total: ₦" + Number(result.data?.total || 0).toLocaleString("en-NG"));
         } else {
-            alert((fulfilmentMethod === "HUB" ? "Hub quote saved. Vendor-to-hub responsibility and first-mile cost are recorded. Hub intake must be confirmed before assigning the final-mile partner." : "Manual delivery quote saved.") + "\\nCustomer total: ₦" + Number(result.data?.total || 0).toLocaleString("en-NG"));
+            alert((fulfilmentMethod === "HUB" ? "Hub quote saved. Vendor-to-hub responsibility and first-mile cost are recorded. Hub intake must be confirmed before assigning the final-mile partner." : "Manual delivery quote saved.") + "\nCustomer total: ₦" + Number(result.data?.total || 0).toLocaleString("en-NG"));
         }
     } catch (error) {
         console.error("Marketplace delivery quote failed:", error);
