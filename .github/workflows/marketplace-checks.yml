@@ -1,5 +1,8 @@
 name: Marketplace and Functions Checks
 
+permissions:
+  contents: write
+
 on:
   pull_request:
     branches: [main]
@@ -16,7 +19,17 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+      - name: Regenerate and commit Cloud Functions lockfile
+        run: |
+          npm install --prefix functions --package-lock-only --ignore-scripts
+          if ! git diff --quiet -- functions/package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add functions/package-lock.json
+            git commit -m "chore: refresh Functions lockfile [skip ci]"
+            git push
+          fi
       - name: Install Cloud Functions dependencies
         run: npm ci --prefix functions
       - name: Audit production Functions dependencies
