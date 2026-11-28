@@ -948,7 +948,7 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
             if (job.assignedPartnerId !== uid) {
                 throw new HttpsError("permission-denied", "Only the assigned delivery partner can complete this job.");
             }
-            if (!["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"].includes(String(job.status || "").toUpperCase())) {
+            if (String(job.status || "").toUpperCase() !== "IN_TRANSIT") {
                 throw new HttpsError("failed-precondition", "This delivery job is not awaiting completion.");
             }
             if (Number(secret.attempts || 0) >= 5) {
