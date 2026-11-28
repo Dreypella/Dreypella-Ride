@@ -258,6 +258,7 @@ exports.createMarketplaceOrderRequest = onCall(async request => {
                     orderReference,
                     vendorId,
                     vendorName: fulfilment.vendorName,
+                    customerName,
                     items: fulfilment.items,
                     subtotal: fulfilment.subtotal,
                     platformFee: fulfilment.platformFee,
@@ -352,8 +353,11 @@ exports.updateMarketplaceVendorReadiness = onCall(async request => {
             if (fulfilment.status !== "PENDING_CONFIRMATION") {
                 throw new HttpsError("failed-precondition", "This fulfilment can no longer be changed.");
             }
-            if (order.paymentStatus === "PAID" || order.orderStatus === "CONFIRMED") {
-                throw new HttpsError("failed-precondition", "This order has already moved beyond vendor confirmation.");
+            if (
+                order.paymentStatus === "PAID" ||
+                ["CONFIRMED", "VENDOR_UNAVAILABLE", "CANCELLED", "REFUNDED"].includes(String(order.orderStatus || "").toUpperCase())
+            ) {
+                throw new HttpsError("failed-precondition", "This order is no longer awaiting vendor confirmation.");
             }
 
             const allFulfilmentsQuery = orderRef.collection("vendorFulfilments");
