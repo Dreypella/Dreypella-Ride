@@ -95,7 +95,21 @@ test("direct pricing rejects missing vendor package dimensions", () => {
         distanceKm: 10,
         role: "RIDER",
         items: [{ quantity: 1 }],
-        pricing: {}
+        pricing: {
+            baseDeliveryFare: 500,
+            pricePerKm: 100,
+            riderDifferencePercentage: 0,
+            minimumDeliveryFee: 100,
+            maximumDeliveryFee: 10000,
+            extraWeightPerKg: 50,
+            mediumPackageFee: 100,
+            largePackageFee: 250,
+            mediumPackageVolumeCm3: 5000,
+            largePackageVolumeCm3: 10000,
+            riderMaxWeightKg: 10,
+            partnerPercentage: 65,
+            platformPercentage: 35
+        }
     }), /Vendor package weight/);
 });
 
