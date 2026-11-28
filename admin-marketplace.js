@@ -839,10 +839,10 @@ function renderProducts() {
                         `
                         <button
                             class="action-button reject"
-                            data-action="reject-product"
+                            data-action="${status === "APPROVED" ? "deactivate-product" : "reject-product"}"
                             data-id="${product.id}"
                         >
-                            REJECT
+                            ${status === "APPROVED" ? "DEACTIVATE" : "REJECT"}
                         </button>
                         `
 
@@ -878,13 +878,18 @@ async function updateProductStatus(productId, status) {
         if (status === "APPROVED") {
             const approveProduct = firebase.functions().httpsCallable("approveMarketplaceProduct");
             await approveProduct({ productId });
+        } else if (status === "INACTIVE") {
+            const reason = window.prompt("Reason for deactivating this published product (optional):", "");
+            if (reason === null) return;
+            const deactivateProduct = firebase.functions().httpsCallable("deactivateMarketplaceProductAdmin");
+            await deactivateProduct({ productId, reason });
         } else {
             const reason = window.prompt("Reason for rejecting this product (optional):", "");
             if (reason === null) return;
             const rejectProduct = firebase.functions().httpsCallable("rejectMarketplaceProduct");
             await rejectProduct({ productId, reason });
         }
-        alert(status === "APPROVED" ? "Product approved and published." : "Product rejected.");
+        alert(status === "APPROVED" ? "Product approved and published." : status === "INACTIVE" ? "Product deactivated." : "Product rejected.");
     } catch (error) {
         console.error("Product status error:", error);
         alert(error.message || "Unable to update product status.");
@@ -1830,6 +1835,10 @@ document.addEventListener(
 
         }
 
+
+        if (action === "deactivate-product") {
+            await updateProductStatus(id, "INACTIVE");
+        }
 
         if (
             action ===
