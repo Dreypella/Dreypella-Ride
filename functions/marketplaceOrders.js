@@ -642,3 +642,55 @@ exports.cancelMarketplaceOrder = onCall(async request => {
         throw new HttpsError("internal", "Unable to cancel this Marketplace order.");
     }
 });
+
+
+exports.saveVendorPickupLocation = onCall(async request => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "Please sign in first.");
+    }
+
+    const uid = request.auth.uid;
+    const data = request.data || {};
+    const userRef = db.collection("users").doc(uid);
+    const vendorRef = db.collection("vendors").doc(uid);
+
+    const [userSnapshot, vendorSnapshot] = await Promise.all([userRef.get(), vendorRef.get()]);
+    const user = userSnapshot.data() || {};
+    const vendor = vendorSnapshot.data() || {};
+
+    if (String(user.role || "").toUpperCase() !== "VENDOR" || user.partnerAgreementAccepted !== true || String(user.agreementRole || "").toUpperCase() !== "VENDOR") {
+        throw new HttpsError("permission-denied", "An accepted vendor partner agreement is required.");
+    }
+    if (!vendorSnapshot.exists || String(vendor.status || "").toUpperCase() !== "APPROVED") {
+        throw new HttpsError("failed-precondition", "Your vendor account must be approved before saving a pickup location.");
+    }
+
+    const latitude = Number(data.latitude);
+    const longitude = Number(data.longitude);
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+        throw new HttpsError("invalid-argument", "Enter valid pickup latitude and longitude coordinates.");
+    }
+
+    const pickupLocation = {
+        addressLine: cleanText(data.addressLine, "Pickup address", 250),
+        landmark: cleanText(data.landmark || "", "Landmark", 180, false),
+        city: cleanText(data.city, "City", 100),
+        state: cleanText(data.state, "State", 100),
+        country: cleanText(data.country || "Nigeria", "Country", 100),
+        latitude,
+        longitude,
+        contactName: cleanText(data.contactName || user.name || "", "Pickup contact name", 120),
+        contactPhone: cleanText(data.contactPhone || user.phone || "", "Pickup contact phone", 30),
+        instructions: cleanText(data.instructions || "", "Pickup instructions", 500, false),
+        submittedAt: admin.firestore.FieldValue.serverTimestamp()
+    };
+
+    await vendorRef.update({
+        pickupLocation,
+        pickupLocationStatus: "VERIFIED",
+        pickupLocationValidation: "FIELDS_VALIDATED_NOT_PHYSICALLY_VERIFIED",
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+
+    return { success: true, pickupLocationStatus: "VERIFIED" };
+});
