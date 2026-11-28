@@ -942,3 +942,103 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
         throw new HttpsError("internal", "Unable to complete this Marketplace delivery.");
     }
 });
+
+
+exports.saveMarketplaceProduct = onCall(async request => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "Please sign in first.");
+    }
+    const uid = request.auth.uid;
+    const data = request.data || {};
+    const [userSnapshot, vendorSnapshot] = await Promise.all([
+        db.collection("users").doc(uid).get(),
+        db.collection("vendors").doc(uid).get()
+    ]);
+    const user = userSnapshot.data() || {};
+    const vendor = vendorSnapshot.data() || {};
+    if (String(user.role || "").toUpperCase() !== "VENDOR" || user.partnerAgreementAccepted !== true || String(user.agreementRole || "").toUpperCase() !== "VENDOR") {
+        throw new HttpsError("permission-denied", "An accepted vendor partner agreement is required.");
+    }
+    if (!vendorSnapshot.exists || String(vendor.status || "").toUpperCase() !== "APPROVED") {
+        throw new HttpsError("failed-precondition", "Your vendor account must be approved before managing products.");
+    }
+
+    const name = cleanText(data.name, "Product name", 120);
+    const category = cleanText(data.category, "Product category", 80);
+    const description = cleanText(data.description, "Product description", 2000);
+    const vendorPrice = Number(data.vendorPrice);
+    const stockQuantity = Number(data.stockQuantity);
+    if (!Number.isFinite(vendorPrice) || vendorPrice <= 0 || vendorPrice > 1000000000) {
+        throw new HttpsError("invalid-argument", "Enter a valid vendor price greater than zero.");
+    }
+    if (!Number.isInteger(stockQuantity) || stockQuantity < 0 || stockQuantity > 10000000) {
+        throw new HttpsError("invalid-argument", "Stock quantity must be a non-negative whole number.");
+    }
+    const variantsInput = Array.isArray(data.variants) ? data.variants : [];
+    if (variantsInput.length > 30) {
+        throw new HttpsError("invalid-argument", "A product can have at most 30 variants.");
+    }
+    const variants = variantsInput.map((value, index) => cleanText(value, "Variant " + (index + 1), 60));
+    const imageUrl = cleanText(data.imageUrl || "", "Product image URL", 1000, false);
+    if (imageUrl) {
+        let parsedImageUrl;
+        try { parsedImageUrl = new URL(imageUrl); } catch (error) {
+            throw new HttpsError("invalid-argument", "Enter a valid product image URL.");
+        }
+        if (parsedImageUrl.protocol !== "https:") {
+            throw new HttpsError("invalid-argument", "Product image URLs must use HTTPS.");
+        }
+    }
+
+    const productId = cleanText(data.productId || "", "Product ID", 150, false);
+    const productRef = productId ? db.collection("products").doc(productId) : db.collection("products").doc();
+    const requestedStatus = String(data.status || "PENDING").toUpperCase();
+    if (!["PENDING", "INACTIVE"].includes(requestedStatus)) {
+        throw new HttpsError("invalid-argument", "Vendors cannot approve or publish products directly.");
+    }
+    const platformFee = money(vendorPrice * PLATFORM_FEE_RATE);
+    const customerPrice = money(vendorPrice + platformFee);
+
+    try {
+        return await db.runTransaction(async transaction => {
+            let existing = null;
+            if (productId) {
+                const productSnapshot = await transaction.get(productRef);
+                if (!productSnapshot.exists) {
+                    throw new HttpsError("not-found", "Product not found.");
+                }
+                existing = productSnapshot.data() || {};
+                if (existing.vendorId !== uid) {
+                    throw new HttpsError("permission-denied", "You can edit only products belonging to your store.");
+                }
+            }
+            const now = admin.firestore.FieldValue.serverTimestamp();
+            const productData = {
+                name,
+                category,
+                description,
+                vendorId: uid,
+                vendorPrice: money(vendorPrice),
+                platformFeeRate: 5,
+                platformFee,
+                customerPrice,
+                stockQuantity,
+                variants,
+                imageUrl,
+                status: requestedStatus === "INACTIVE" ? "INACTIVE" : "PENDING",
+                updatedAt: now
+            };
+            if (existing) {
+                transaction.update(productRef, productData);
+            } else {
+                productData.createdAt = now;
+                transaction.create(productRef, productData);
+            }
+            return { success: true, productId: productRef.id, status: productData.status, vendorPrice: productData.vendorPrice, platformFee, customerPrice };
+        });
+    } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        console.error("Marketplace product save failed:", error);
+        throw new HttpsError("internal", "Unable to save this Marketplace product.");
+    }
+});
