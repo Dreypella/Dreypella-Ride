@@ -799,10 +799,11 @@ async function savePricing() {
 
 
     if (
-        pricing.partnerPercentage +
-        pricing.platformPercentage
-        !==
-        100
+        !Number.isFinite(pricing.partnerPercentage) ||
+        !Number.isFinite(pricing.platformPercentage) ||
+        pricing.partnerPercentage <= 0 ||
+        pricing.platformPercentage < 0 ||
+        Math.abs(pricing.partnerPercentage + pricing.platformPercentage - 100) > 0.0001
     ) {
 
         message.textContent =
