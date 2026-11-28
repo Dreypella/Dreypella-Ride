@@ -116,9 +116,12 @@ const vendorPrice =
     );
 
 const stockQuantity =
-    document.getElementById(
-        "stockQuantity"
-    );
+    document.getElementById("stockQuantity");
+
+const packageWeightKg = document.getElementById("packageWeightKg");
+const packageLengthCm = document.getElementById("packageLengthCm");
+const packageWidthCm = document.getElementById("packageWidthCm");
+const packageHeightCm = document.getElementById("packageHeightCm");
 
 const productVariants =
     document.getElementById(
@@ -800,9 +803,12 @@ function openEditProduct(
         "";
 
 
-    stockQuantity.value =
-        product.stockQuantity ||
-        0;
+    stockQuantity.value = product.stockQuantity ?? 0;
+
+    packageWeightKg.value = product.packageWeightKg ?? "";
+    packageLengthCm.value = product.packageLengthCm ?? "";
+    packageWidthCm.value = product.packageWidthCm ?? "";
+    packageHeightCm.value = product.packageHeightCm ?? "";
 
 
     productVariants.value =
@@ -1054,6 +1060,10 @@ async function saveProduct(
         description,
         vendorPrice: price,
         stockQuantity: stock,
+        packageWeightKg: packageWeightKg.value.trim(),
+        packageLengthCm: packageLengthCm.value.trim(),
+        packageWidthCm: packageWidthCm.value.trim(),
+        packageHeightCm: packageHeightCm.value.trim(),
         variants,
         imageUrl: productImage.value.trim() || "",
         status: productId.value && productStatus.value === "INACTIVE" ? "INACTIVE" : "PENDING"
