@@ -116,6 +116,7 @@ async function payWithWallet(data, context) {
         */
         let expectedAmount = 0;
         let priceLabel = "payment";
+        let marketplaceDeliveryJob = null;
 
         if (paymentType === "RIDE") {
             expectedAmount = money(record.totalFare || 0);
@@ -136,6 +137,53 @@ async function payWithWallet(data, context) {
             }
             expectedAmount = money(record.total || 0);
             priceLabel = "marketplace order total";
+
+            const vendorIds = Array.isArray(record.vendorIds)
+                ? Array.from(new Set(record.vendorIds.map(value => String(value || "").trim()).filter(Boolean)))
+                : [];
+            if (!vendorIds.length || vendorIds.length > 10) {
+                throw new Error("Marketplace vendor information is invalid. Contact Dreypella before paying.");
+            }
+            const vendorRefs = vendorIds.map(vendorId => db.collection("vendors").doc(vendorId));
+            const vendorSnapshots = await Promise.all(vendorRefs.map(ref => transaction.get(ref)));
+            for (const vendorSnapshot of vendorSnapshots) {
+                const vendor = vendorSnapshot.exists ? vendorSnapshot.data() || {} : {};
+                const pickup = vendor.pickupLocation || {};
+                if (
+                    !vendorSnapshot.exists ||
+                    String(vendor.status || "").toUpperCase() !== "APPROVED" ||
+                    vendor.pickupLocationStatus !== "VERIFIED" ||
+                    !pickup.addressLine ||
+                    !Number.isFinite(Number(pickup.latitude)) ||
+                    !Number.isFinite(Number(pickup.longitude))
+                ) {
+                    throw new Error("A vendor pickup location is missing or invalid. Contact Dreypella before paying.");
+                }
+            }
+
+            const deliveryJobRef = db.collection("marketplaceDeliveryJobs").doc(orderId);
+            const deliveryJobSnapshot = await transaction.get(deliveryJobRef);
+            if (deliveryJobSnapshot.exists) {
+                throw new Error("A delivery job already exists for this order. Contact Dreypella before retrying payment.");
+            }
+            marketplaceDeliveryJob = {
+                ref: deliveryJobRef,
+                data: {
+                    orderId,
+                    orderReference: record.orderReference || reference,
+                    customerId: uid,
+                    vendorIds,
+                    vendorCount: vendorIds.length,
+                    destination: record.deliveryAddress || {},
+                    fulfilmentMethod: record.deliveryQuote?.fulfilmentMethod || "MANUAL",
+                    deliveryFee: money(record.deliveryFee || 0),
+                    status: "AWAITING_PARTNER_ASSIGNMENT",
+                    assignedPartnerId: null,
+                    routePlanStatus: "PENDING",
+                    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                }
+            };
         }
 
         if (expectedAmount <= 0) {
@@ -668,6 +716,10 @@ async function payWithWallet(data, context) {
         }
 
         transaction.update(recordRef, paymentUpdate);
+
+        if (marketplaceDeliveryJob) {
+            transaction.create(marketplaceDeliveryJob.ref, marketplaceDeliveryJob.data);
+        }
 
         return {
             alreadyProcessed: false,
