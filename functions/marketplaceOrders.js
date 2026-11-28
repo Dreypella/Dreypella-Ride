@@ -478,12 +478,12 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
     const fulfilmentMethod = String(request.data?.fulfilmentMethod || "").toUpperCase();
     const notes = cleanText(request.data?.notes || "", "Quote notes", 1000, false);
     const manualFee = request.data?.deliveryFee == null ? null : Number(request.data.deliveryFee);
-    if (!["DIRECT", "MANUAL"].includes(fulfilmentMethod)) {
+    if (!["DIRECT", "MANUAL", "HUB"].includes(fulfilmentMethod)) {
         throw new HttpsError("failed-precondition", "HUB fulfilment requires a configured, approved hub and first-mile cost plan. Use MANUAL until that is configured.");
     }
 
     const orderRef = db.collection("marketplaceOrders").doc(orderId);
-    let quoteData = { fulfilmentMethod, notes, partnerId: null, routePlan: null, fee: null, partnerPercentage: 65, platformPercentage: 35 };
+    let quoteData = { fulfilmentMethod, notes, partnerId: null, routePlan: null, hub: null, firstMilePlan: null, fee: null, partnerPercentage: 65, platformPercentage: 35 };
     let preflight = null;
 
     if (fulfilmentMethod === "DIRECT") {
@@ -575,6 +575,65 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
             }
         };
         preflight = { partnerId, origin, lastUpdated, role, pricingUpdatedAt: pricingSnapshot.data()?.updatedAt || null, vendorIds };
+    } else if (fulfilmentMethod === "HUB") {
+        const hubId = cleanText(request.data?.hubId, "Approved hub", 150);
+        const firstMileResponsibility = String(request.data?.firstMileResponsibility || "").toUpperCase();
+        const firstMilePayer = String(request.data?.firstMilePayer || "").toUpperCase();
+        const firstMileCost = Number(request.data?.firstMileCost);
+        const firstMileNotes = cleanText(request.data?.firstMileNotes || "", "Vendor-to-hub first-mile arrangement", 1000);
+        if (!["VENDOR", "DREYPELLA", "THIRD_PARTY"].includes(firstMileResponsibility) || !["CUSTOMER", "VENDOR", "DREYPELLA"].includes(firstMilePayer)) {
+            throw new HttpsError("invalid-argument", "Record who is responsible for the vendor-to-hub transport and who pays for it.");
+        }
+        if (!Number.isFinite(firstMileCost) || firstMileCost <= 0 || firstMileCost > 10000000) {
+            throw new HttpsError("invalid-argument", "Enter the confirmed vendor-to-hub first-mile cost. It cannot be assumed free.");
+        }
+        if (!Number.isFinite(manualFee) || manualFee <= 0 || manualFee > 10000000) {
+            throw new HttpsError("invalid-argument", "Enter a confirmed total delivery fee greater than zero.");
+        }
+        if (firstMilePayer === "CUSTOMER" && manualFee < firstMileCost) {
+            throw new HttpsError("failed-precondition", "The customer delivery fee cannot be lower than the customer-paid first-mile cost.");
+        }
+        const hubSnapshot = await db.collection("marketplaceHubs").doc(hubId).get();
+        if (!hubSnapshot.exists || String(hubSnapshot.data()?.status || "").toUpperCase() !== "APPROVED") {
+            throw new HttpsError("failed-precondition", "Select an approved Marketplace hub.");
+        }
+        const hub = hubSnapshot.data() || {};
+        const totalWeightKg = (orderForHub => (orderForHub.items || []).reduce((sum, item) => sum + Number(item.packageWeightKg || 0) * Number(item.quantity || 0), 0))(await orderRef.get().then(snapshot => snapshot.data() || {}));
+        const totalVolumeCm3 = (orderForHub => (orderForHub.items || []).reduce((sum, item) => sum + Number(item.packageLengthCm || 0) * Number(item.packageWidthCm || 0) * Number(item.packageHeightCm || 0) * Number(item.quantity || 0), 0))(await orderRef.get().then(snapshot => snapshot.data() || {}));
+        if (!Number.isFinite(totalWeightKg) || totalWeightKg <= 0 || !Number.isFinite(totalVolumeCm3) || totalVolumeCm3 <= 0 || totalWeightKg > Number(hub.maxWeightKg) || totalVolumeCm3 > Number(hub.maxVolumeCm3)) {
+            throw new HttpsError("failed-precondition", "The order package measurements are missing or exceed the approved hub capacity. Use a manual delivery arrangement.");
+        }
+        if (!notes) throw new HttpsError("invalid-argument", "Add the confirmed hub-to-customer delivery arrangement and fee basis.");
+        quoteData.fee = money(manualFee);
+        quoteData.hub = {
+            hubId,
+            name: String(hub.name || "Marketplace Hub"),
+            addressLine: String(hub.addressLine || ""),
+            city: String(hub.city || ""),
+            state: String(hub.state || ""),
+            country: String(hub.country || "Nigeria"),
+            latitude: Number(hub.latitude),
+            longitude: Number(hub.longitude),
+            contactName: String(hub.contactName || ""),
+            contactPhone: String(hub.contactPhone || ""),
+            maxWeightKg: Number(hub.maxWeightKg),
+            maxVolumeCm3: Number(hub.maxVolumeCm3)
+        };
+        quoteData.firstMilePlan = {
+            responsibility: firstMileResponsibility,
+            payer: firstMilePayer,
+            cost: money(firstMileCost),
+            notes: firstMileNotes
+        };
+        const settlementPricing = await db.collection("settings").doc("pricing").get();
+        if (settlementPricing.exists) {
+            const config = settlementPricing.data() || {};
+            quoteData.partnerPercentage = Number(config.partnerPercentage ?? 65);
+            quoteData.platformPercentage = Number(config.platformPercentage ?? 35);
+        }
+        if (!Number.isFinite(quoteData.partnerPercentage) || !Number.isFinite(quoteData.platformPercentage) || quoteData.partnerPercentage < 0 || quoteData.platformPercentage < 0 || Math.abs(quoteData.partnerPercentage + quoteData.platformPercentage - 100) > 0.0001) {
+            throw new HttpsError("failed-precondition", "Marketplace delivery revenue split is not configured correctly.");
+        }
     } else {
         if (!Number.isFinite(manualFee) || manualFee <= 0 || manualFee > 10000000) {
             throw new HttpsError("invalid-argument", "Enter a confirmed delivery fee greater than zero.");
@@ -654,6 +713,8 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
                     partnerRole: quoteData.partnerRole,
                     partnerPercentage: quoteData.partnerPercentage,
                     platformPercentage: quoteData.platformPercentage,
+                    hub: quoteData.hub,
+                    firstMilePlan: quoteData.firstMilePlan,
                     routePlan: quoteData.routePlan
                 },
                 deliveryQuoteStatus: "PENDING_CUSTOMER_ACCEPTANCE",
