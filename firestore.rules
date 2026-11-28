@@ -366,6 +366,7 @@ service cloud.firestore {
             && (
               isMarketplaceAdmin()
               || vendorId == request.auth.uid
+              || resource.data.vendorId == request.auth.uid
               || get(/databases/$(database)/documents/marketplaceOrders/$(orderId)).data.customerId == request.auth.uid
             );
           allow create, update, delete: if false;
