@@ -1238,7 +1238,7 @@ function renderOrders() {
                         </button>
                     ` : ""}
 
-                    ${order.paymentStatus === "PAID" && !["REFUNDED", "COMPLETED", "DELIVERED"].includes(String(order.orderStatus || "").toUpperCase()) && (!deliveryJob || !["PICKED_UP", "COLLECTING", "IN_TRANSIT", "DELIVERED", "COMPLETED"].includes(String(deliveryJob.status || "").toUpperCase())) ? `
+                    ${order.paymentStatus === "PAID" && !["REFUNDED", "COMPLETED", "DELIVERED"].includes(String(order.orderStatus || "").toUpperCase()) && (!deliveryJob || (!["PICKED_UP", "COLLECTING", "IN_TRANSIT", "DELIVERED", "COMPLETED"].includes(String(deliveryJob.status || "").toUpperCase()) && !(String(deliveryJob.fulfilmentMethod || "").toUpperCase() === "HUB" && deliveryJob.hubIntakeStatus === "CONFIRMED"))) ? `
                         <button class="action-button reject" data-action="refund-order" data-id="${order.id}">
                             REFUND TO WALLET
                         </button>
