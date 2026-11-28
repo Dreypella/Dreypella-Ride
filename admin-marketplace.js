@@ -147,6 +147,8 @@ let productsCache = [];
 
 let ordersCache = [];
 
+let deliveryJobsCache = [];
+
 let categoriesCache = [];
 
 
@@ -239,6 +241,8 @@ function initializeAdminMarketplace() {
     loadProducts();
 
     loadOrders();
+
+    loadDeliveryJobs();
 
     loadCategories();
 
@@ -991,6 +995,17 @@ async function updateProductStatus(
 }
 
 
+function loadDeliveryJobs() {
+    db.collection("marketplaceDeliveryJobs")
+        .orderBy("createdAt", "desc")
+        .onSnapshot(snapshot => {
+            deliveryJobsCache = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            renderOrders();
+        }, error => {
+            console.error("Marketplace delivery jobs load failed:", error);
+        });
+}
+
 /*
     =========================================
     ORDERS
@@ -1119,6 +1134,8 @@ function renderOrders() {
                 0
             );
 
+            const deliveryJob = deliveryJobsCache.find(job => job.orderId === order.id) || null;
+
 
             /*
                 Prefer the stored platform
@@ -1200,6 +1217,11 @@ function renderOrders() {
 
                     </p>
 
+                    ${deliveryJob ? `
+                        <p>Delivery Job: <strong>${escapeHTML(deliveryJob.status || "PENDING")}</strong></p>
+                        ${deliveryJob.assignedPartnerId ? `<p>Assigned Partner: <strong>${escapeHTML(deliveryJob.assignedPartnerName || deliveryJob.assignedPartnerId)}</strong></p>` : ""}
+                    ` : ""}
+
 
                     <p>
                         ${order.paymentStatus === "PAID" ? "Customer Paid:" : "Order Total:"}
@@ -1271,6 +1293,12 @@ function renderOrders() {
                         </button>
                     ` : ""}
 
+                    ${deliveryJob && deliveryJob.status === "AWAITING_PARTNER_ASSIGNMENT" ? `
+                        <button class="action-button" data-action="assign-partner" data-id="${order.id}">
+                            ASSIGN DELIVERY PARTNER
+                        </button>
+                    ` : ""}
+
                     ${order.paymentStatus !== "PAID" && !["CANCELLED", "VENDOR_UNAVAILABLE"].includes(String(order.orderStatus || "").toUpperCase()) ? `
                         <button class="action-button reject" data-action="cancel-order" data-id="${order.id}">
                             CANCEL ORDER
@@ -1298,11 +1326,35 @@ function renderOrders() {
                 });
             }
 
+            const assignButton = card.querySelector('[data-action="assign-partner"]');
+            if (assignButton && deliveryJob) {
+                assignButton.addEventListener("click", function() {
+                    assignMarketplaceDeliveryPartner(deliveryJob, assignButton);
+                });
+            }
+
         }
     );
 
 }
 
+
+async function assignMarketplaceDeliveryPartner(job, button) {
+    const partnerId = window.prompt("Enter the UID of the delivery partner already selected for this order. The server will verify their role, availability and GPS freshness (60 seconds).");
+    if (!partnerId || !partnerId.trim()) return;
+    button.disabled = true;
+    button.textContent = "ASSIGNING...";
+    try {
+        const assignPartner = firebase.functions().httpsCallable("assignMarketplaceDeliveryPartner");
+        await assignPartner({ jobId: job.id, partnerId: partnerId.trim() });
+        alert("Delivery partner assigned. The partner can now access the pickup and delivery details for this job.");
+    } catch (error) {
+        console.error("Marketplace delivery partner assignment failed:", error);
+        alert(error.message || "Unable to assign this delivery partner.");
+        button.disabled = false;
+        button.textContent = "ASSIGN DELIVERY PARTNER";
+    }
+}
 
 async function cancelMarketplaceOrder(order, button) {
     const reason = window.prompt("Reason for cancelling this unpaid Marketplace order:", "Vendor unable to fulfil or order withdrawn");
