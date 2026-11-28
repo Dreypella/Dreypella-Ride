@@ -1120,8 +1120,15 @@ async function saveProduct(
             productImage.value.trim() ||
             "",
 
+        // Vendors cannot self-approve or change an approved listing.
         status:
-            productStatus.value,
+            productId.value
+                ? (
+                    allProducts.find(function(item) {
+                        return item.id === productId.value;
+                    })?.status || "PENDING"
+                )
+                : "PENDING",
 
         updatedAt:
             firebase.firestore
