@@ -76,7 +76,8 @@ jobs:
             'updateMarketplaceVendorStatus',
             'rejectMarketplaceProduct',
             'deactivateMarketplaceProductAdmin',
-            'submitMarketplaceVendorApplication'
+            'submitMarketplaceVendorApplication',
+            'refundMarketplaceOrderToWallet'
           ];
           for (const name of required) {
             if (!source.includes('exports.' + name)) throw new Error('Missing callable: ' + name);
@@ -88,6 +89,7 @@ jobs:
           if (!cleanup.includes('onSchedule("every 30 minutes"')) throw new Error('Marketplace stale-order cleanup schedule is missing');
           if (!rules.includes('match /marketplaceOrders/{orderId}')) throw new Error('Marketplace order security rules are missing');
           if (!rules.includes('match /marketplaceDeliverySettlements/{orderId}')) throw new Error('Marketplace delivery settlement rules are missing');
+          if (!rules.includes('match /marketplaceRefunds/{orderId}')) throw new Error('Marketplace refund audit rules are missing');
           if (!rules.includes('allow create, update, delete: if false;')) throw new Error('Server-only Marketplace writes are not enforced');
           if (!rules.includes('request.resource.data.role in ["CUSTOMER", "AMBASSADOR", "VENDOR", "WALKER", "RIDER", "DRIVER"]')) throw new Error('Self-service account role allowlist is missing');
           if (!rules.includes('request.resource.data.availableBalance == 0')) throw new Error('Client-created wallets are not constrained to a zero balance');
