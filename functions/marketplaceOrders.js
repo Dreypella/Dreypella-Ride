@@ -846,6 +846,44 @@ exports.assignMarketplaceDeliveryPartner = onCall(async request => {
 });
 
 
+exports.markMarketplaceDeliveryInTransit = onCall(async request => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "Please sign in first.");
+    }
+    const uid = request.auth.uid;
+    const jobId = cleanText(request.data?.jobId, "Delivery job ID", 150);
+    const jobRef = db.collection("marketplaceDeliveryJobs").doc(jobId);
+    const orderRef = db.collection("marketplaceOrders").doc(jobId);
+    try {
+        return await db.runTransaction(async transaction => {
+            const [jobSnapshot, orderSnapshot, partnerSnapshot] = await Promise.all([
+                transaction.get(jobRef),
+                transaction.get(orderRef),
+                transaction.get(db.collection("users").doc(uid))
+            ]);
+            if (!jobSnapshot.exists || !orderSnapshot.exists) {
+                throw new HttpsError("not-found", "Marketplace delivery job not found.");
+            }
+            const job = jobSnapshot.data() || {};
+            const partner = partnerSnapshot.data() || {};
+            if (!["WALKER", "RIDER", "DRIVER"].includes(String(partner.role || "").toUpperCase()) || job.assignedPartnerId !== uid) {
+                throw new HttpsError("permission-denied", "Only the assigned delivery partner can update this job.");
+            }
+            if (job.status !== "PARTNER_ASSIGNED") {
+                throw new HttpsError("failed-precondition", "This job is not awaiting pickup confirmation.");
+            }
+            const now = admin.firestore.FieldValue.serverTimestamp();
+            transaction.update(jobRef, { status: "IN_TRANSIT", pickupsCollectedAt: now, updatedAt: now });
+            transaction.update(orderRef, { deliveryStatus: "IN_TRANSIT", updatedAt: now });
+            return { success: true, jobId, status: "IN_TRANSIT" };
+        });
+    } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        console.error("Marketplace pickup confirmation failed:", error);
+        throw new HttpsError("internal", "Unable to update the Marketplace delivery status.");
+    }
+});
+
 exports.getMarketplaceDeliveryOtp = onCall(async request => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "Please sign in first.");
