@@ -227,9 +227,32 @@ service cloud.firestore {
       // =====================================================
 
       match /vendors/{vendorId} {
-        allow read, create, update, delete: if isAdmin();
+        // Vendor profiles, including private pickup details, are visible
+        // only to the owning vendor and authorized administrators.
+        allow read: if request.auth != null
+          && (request.auth.uid == vendorId || isAdmin());
+        // Vendor applications and profile changes use trusted callables.
+        allow create, update, delete: if isAdmin();
       }
 
+
+      // =====================================================
+      // MARKETPLACE PRODUCTS
+      // =====================================================
+
+      match /products/{productId} {
+        // Approved listings are public to signed-in marketplace users.
+        // Vendors can inspect their own listings; admins can inspect all.
+        allow read: if request.auth != null
+          && (
+            resource.data.status == "APPROVED"
+            || resource.data.vendorId == request.auth.uid
+            || isAdmin()
+          );
+        // Product creation/changes are routed through trusted functions
+        // or administrator review, never direct browser writes.
+        allow create, update, delete: if isAdmin();
+      }
 
       // =====================================================
       // ADMIN WITHDRAWALS
