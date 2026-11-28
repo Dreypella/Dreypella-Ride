@@ -622,14 +622,17 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
                 const movedKm = Number.isFinite(currentLat) && Number.isFinite(currentLon)
                     ? distanceKm({ latitude: currentLat, longitude: currentLon }, preflight.origin)
                     : Infinity;
-                if (!partnerSnapshot.exists || !locationSnapshot.exists || String(partner.role || "").toUpperCase() !== preflight.role || location.online !== true || location.available !== true || currentAge < -10000 || currentAge > 60000 || movedKm > 0.25) {
+                if (!partnerSnapshot.exists || !locationSnapshot.exists || String(partner.role || "").toUpperCase() !== preflight.role || (partner.accountStatus && String(partner.accountStatus).toUpperCase() !== "ACTIVE") || partner.suspended === true || partner.disabled === true || location.online !== true || location.available !== true || currentAge < -10000 || currentAge > 60000 || movedKm > 0.25) {
                     throw new HttpsError("aborted", "The selected partner moved or became unavailable while the route was being priced. Refresh and quote again.");
                 }
                 if (preflight.pricingUpdatedAt && pricingSnapshot.data()?.updatedAt && typeof preflight.pricingUpdatedAt.toMillis === "function" && typeof pricingSnapshot.data().updatedAt.toMillis === "function" && preflight.pricingUpdatedAt.toMillis() !== pricingSnapshot.data().updatedAt.toMillis()) {
                     throw new HttpsError("aborted", "Delivery pricing changed while this quote was being prepared. Please try again.");
                 }
                 vendorSnapshots.forEach((snapshot, index) => {
-                    if (!snapshot.exists || snapshot.data()?.pickupLocationStatus !== "VERIFIED") throw new HttpsError("failed-precondition", "A vendor pickup profile is no longer valid.");
+                    const vendor = snapshot.exists ? snapshot.data() || {} : {};
+                    if (!snapshot.exists || String(vendor.status || "").toUpperCase() !== "APPROVED" || vendor.pickupLocationStatus !== "VERIFIED") {
+                        throw new HttpsError("failed-precondition", "A vendor pickup profile is no longer valid.");
+                    }
                 });
             }
 
@@ -1106,8 +1109,11 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
             const order = orderSnapshot.data() || {};
             const secret = secretSnapshot.data() || {};
             const partner = partnerSnapshot.data() || {};
-            if (!["WALKER", "RIDER", "DRIVER"].includes(String(partner.role || "").toUpperCase())) {
-                throw new HttpsError("permission-denied", "A delivery partner account is required.");
+            if (!["WALKER", "RIDER", "DRIVER"].includes(String(partner.role || "").toUpperCase()) || (partner.accountStatus && String(partner.accountStatus).toUpperCase() !== "ACTIVE") || partner.suspended === true || partner.disabled === true) {
+                throw new HttpsError("permission-denied", "An active delivery partner account is required.");
+            }
+            if (!partnerLocationSnapshot.exists) {
+                throw new HttpsError("failed-precondition", "Partner availability record is missing. Refresh partner availability before completing delivery.");
             }
             if (job.assignedPartnerId !== uid) {
                 throw new HttpsError("permission-denied", "Only the assigned delivery partner can complete this job.");
