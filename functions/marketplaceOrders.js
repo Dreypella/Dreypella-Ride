@@ -443,8 +443,11 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
     if (!Number.isFinite(deliveryFee) || deliveryFee <= 0 || deliveryFee > 10000000) {
         throw new HttpsError("invalid-argument", "Enter a valid delivery fee greater than zero.");
     }
-    if (!["DIRECT", "HUB", "MANUAL"].includes(fulfilmentMethod)) {
-        throw new HttpsError("invalid-argument", "Choose DIRECT, HUB, or MANUAL fulfilment.");
+    if (fulfilmentMethod !== "MANUAL") {
+        throw new HttpsError("failed-precondition", "Automated DIRECT and HUB quotes are not enabled yet. Use MANUAL only after confirming the actual delivery cost and method.");
+    }
+    if (!notes) {
+        throw new HttpsError("invalid-argument", "Add the basis of the manual quote, including the confirmed delivery arrangement.");
     }
 
     const orderRef = db.collection("marketplaceOrders").doc(orderId);
