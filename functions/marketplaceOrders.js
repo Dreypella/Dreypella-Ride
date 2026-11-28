@@ -131,7 +131,11 @@ exports.createMarketplaceOrderRequest = onCall(async request => {
                     category: cleanText(product.category || "Marketplace", "Product category", 100),
                     quantity: requested,
                     vendorPrice: money(vendorPrice),
-                    imageUrl: String(product.imageUrl || "").slice(0, 2000)
+                    imageUrl: String(product.imageUrl || "").slice(0, 2000),
+                    packageWeightKg: product.packageWeightKg == null ? null : Number(product.packageWeightKg),
+                    packageLengthCm: product.packageLengthCm == null ? null : Number(product.packageLengthCm),
+                    packageWidthCm: product.packageWidthCm == null ? null : Number(product.packageWidthCm),
+                    packageHeightCm: product.packageHeightCm == null ? null : Number(product.packageHeightCm)
                 });
                 vendorIds.push(vendorId);
             }
@@ -185,6 +189,10 @@ exports.createMarketplaceOrderRequest = onCall(async request => {
                     category: product.category,
                     imageUrl: product.imageUrl,
                     quantity: product.quantity,
+                    packageWeightKg: product.packageWeightKg,
+                    packageLengthCm: product.packageLengthCm,
+                    packageWidthCm: product.packageWidthCm,
+                    packageHeightCm: product.packageHeightCm,
                     vendorPrice: product.vendorPrice,
                     platformFeeRate: PLATFORM_FEE_RATE,
                     platformFee: linePlatformFee,
