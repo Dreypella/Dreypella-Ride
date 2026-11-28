@@ -83,7 +83,9 @@ async function getRoadRoute(points, fetchImpl = globalThis.fetch) {
         const value = coordinate(point, "Route point");
         return value.longitude + "," + value.latitude;
     }).join(";");
-    const response = await fetchImpl(OSRM_BASE_URL + path + "?overview=false&steps=false");
+    const response = await fetchImpl(OSRM_BASE_URL + path + "?overview=false&steps=false", {
+        signal: AbortSignal.timeout(8000)
+    });
     if (!response.ok) throw new Error("Road-route service could not calculate this route.");
     const result = await response.json();
     const route = result?.code === "Ok" ? result.routes?.[0] : null;
