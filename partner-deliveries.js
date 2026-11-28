@@ -457,6 +457,27 @@ function renderDeliveries(
 }
 
 
+async function completeMarketplaceJob(jobId, card, button) {
+    const otpInput = card.querySelector(".marketplace-delivery-otp");
+    const deliveryOtp = String(otpInput?.value || "").trim();
+    if (!/^\d{6}$/.test(deliveryOtp)) {
+        showMessage("Enter the six-digit code provided by the customer.");
+        return;
+    }
+    button.disabled = true;
+    button.textContent = "VERIFYING...";
+    try {
+        const completeJob = firebase.functions().httpsCallable("completeMarketplaceDeliveryJob");
+        await completeJob({ jobId, deliveryOtp });
+        showMessage("Marketplace delivery completed successfully.", true);
+    } catch (error) {
+        console.error("Marketplace job completion failed:", error);
+        showMessage(error.message || "Unable to complete this Marketplace delivery.");
+        button.disabled = false;
+        button.textContent = "CONFIRM DELIVERY";
+    }
+}
+
 function renderMarketplaceJobs(snapshot) {
     marketplaceJobList.innerHTML = "";
     if (snapshot.empty) {
@@ -483,8 +504,20 @@ function renderMarketplaceJobs(snapshot) {
             </div>
             <div class="marketplace-pickups">${pickupMarkup || `<span>Pickup details are not available. Contact Dreypella.</span>`}</div>
             <div class="marketplace-destination"><strong>Customer destination</strong><span>${escapeHtml(destinationText || "Destination details unavailable")}</span></div>
-            <p class="marketplace-job-help">Follow the assigned pickup sequence and contact Dreypella if a pickup cannot be completed. Delivery proof and completion confirmation are handled through the Marketplace dispatch workflow.</p>
+            <p class="marketplace-job-help">Follow the assigned pickup sequence. Ask the customer for the six-digit delivery code only when the order has reached the destination.</p>
+            ${String(job.status || "").toUpperCase() !== "DELIVERED" ? `
+                <div class="marketplace-completion">
+                    <input class="marketplace-delivery-otp" type="text" inputmode="numeric" maxlength="6" placeholder="Customer delivery code" aria-label="Customer delivery code">
+                    <button class="primary-btn marketplace-complete-button" type="button">CONFIRM DELIVERY</button>
+                </div>
+            ` : `<p class="marketplace-job-help">Delivery completed.</p>`}
         `;
+        const completeButton = card.querySelector(".marketplace-complete-button");
+        if (completeButton) {
+            completeButton.addEventListener("click", function() {
+                completeMarketplaceJob(doc.id, card, completeButton);
+            });
+        }
         marketplaceJobList.appendChild(card);
     });
 }
