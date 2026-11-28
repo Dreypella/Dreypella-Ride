@@ -95,16 +95,13 @@ async function updatePartnerLocation(data, context) {
 
     const activeMarketplaceSnapshot = await db.collection("marketplaceDeliveryJobs")
         .where("assignedPartnerId", "==", uid)
-        .where("status", "in", [
-            "PARTNER_ASSIGNED",
-            "PICKED_UP",
-            "IN_TRANSIT"
-        ])
-        .limit(1)
         .get();
 
+    const activeMarketplaceDeliveryStatuses = new Set(["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"]);
     const hasActiveDelivery = !activeSnapshot.empty;
-    const hasActiveMarketplaceDelivery = !activeMarketplaceSnapshot.empty;
+    const hasActiveMarketplaceDelivery = activeMarketplaceSnapshot.docs.some(doc =>
+        activeMarketplaceDeliveryStatuses.has(String(doc.data()?.status || "").toUpperCase())
+    );
     const effectiveAvailable = available && !hasActiveDelivery && !hasActiveMarketplaceDelivery;
 
     await locationRef.set({
