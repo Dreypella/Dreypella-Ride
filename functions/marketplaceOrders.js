@@ -479,7 +479,7 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
     const notes = cleanText(request.data?.notes || "", "Quote notes", 1000, false);
     const manualFee = request.data?.deliveryFee == null ? null : Number(request.data.deliveryFee);
     if (!["DIRECT", "MANUAL", "HUB"].includes(fulfilmentMethod)) {
-        throw new HttpsError("failed-precondition", "HUB fulfilment requires a configured, approved hub and first-mile cost plan. Use MANUAL until that is configured.");
+        throw new HttpsError("invalid-argument", "Choose DIRECT, HUB or MANUAL fulfilment.");
     }
 
     const orderRef = db.collection("marketplaceOrders").doc(orderId);
