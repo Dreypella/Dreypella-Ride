@@ -682,7 +682,7 @@ function createProductCard(
                     type="button"
                     class="delete"
                 >
-                    DELETE
+                    DEACTIVATE
                 </button>
 
             </div>
