@@ -483,7 +483,7 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
     }
 
     const orderRef = db.collection("marketplaceOrders").doc(orderId);
-    let quoteData = { fulfilmentMethod, notes, partnerId: null, routePlan: null, fee: null };
+    let quoteData = { fulfilmentMethod, notes, partnerId: null, routePlan: null, fee: null, partnerPercentage: 65, platformPercentage: 35 };
     let preflight = null;
 
     if (fulfilmentMethod === "DIRECT") {
@@ -528,7 +528,7 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
             if (!snapshot.exists) throw new HttpsError("failed-precondition", "A vendor pickup profile is missing.");
             const vendor = snapshot.data() || {};
             const pickup = vendor.pickupLocation || {};
-            if (vendor.status !== "APPROVED" || vendor.pickupLocationStatus !== "VERIFIED" || !pickup.addressLine || !Number.isFinite(Number(pickup.latitude)) || !Number.isFinite(Number(pickup.longitude))) {
+            if (String(vendor.status || "").toUpperCase() !== "APPROVED" || vendor.pickupLocationStatus !== "VERIFIED" || !pickup.addressLine || !Number.isFinite(Number(pickup.latitude)) || !Number.isFinite(Number(pickup.longitude))) {
                 throw new HttpsError("failed-precondition", "A vendor pickup profile is incomplete.");
             }
             return { vendorId: String(vendorIds[index]), vendorName: getVendorName(vendor), latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) };
@@ -578,6 +578,15 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
             throw new HttpsError("invalid-argument", "Enter a confirmed delivery fee greater than zero.");
         }
         if (!notes) throw new HttpsError("invalid-argument", "Record the confirmed delivery arrangement and how the fee was established.");
+        const settlementPricing = await db.collection("settings").doc("pricing").get();
+        if (settlementPricing.exists) {
+            const config = settlementPricing.data() || {};
+            quoteData.partnerPercentage = Number(config.partnerPercentage ?? 65);
+            quoteData.platformPercentage = Number(config.platformPercentage ?? 35);
+        }
+        if (!Number.isFinite(quoteData.partnerPercentage) || !Number.isFinite(quoteData.platformPercentage) || quoteData.partnerPercentage < 0 || quoteData.platformPercentage < 0 || Math.abs(quoteData.partnerPercentage + quoteData.platformPercentage - 100) > 0.0001) {
+            throw new HttpsError("failed-precondition", "Marketplace delivery revenue split is not configured correctly.");
+        }
         quoteData.fee = money(manualFee);
     }
 
@@ -638,6 +647,8 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
                     expiresAt,
                     partnerId: quoteData.partnerId,
                     partnerRole: quoteData.partnerRole,
+                    partnerPercentage: quoteData.partnerPercentage,
+                    platformPercentage: quoteData.platformPercentage,
                     routePlan: quoteData.routePlan
                 },
                 deliveryQuoteStatus: "PENDING_CUSTOMER_ACCEPTANCE",
