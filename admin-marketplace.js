@@ -1298,33 +1298,77 @@ async function cancelMarketplaceOrder(order, button) {
 }
 
 async function issueMarketplaceDeliveryQuote(order, button) {
-    const feeInput = window.prompt("Enter the confirmed delivery fee in NGN. Do not estimate or enter zero.");
-    if (feeInput === null) return;
-
-    const deliveryFee = Number(String(feeInput).replace(/[₦,\s]/g, ""));
-    if (!Number.isFinite(deliveryFee) || deliveryFee <= 0) {
-        alert("Enter a valid delivery fee greater than zero.");
+    const choice = window.prompt(
+        "Choose delivery fulfilment:\n1 = DIRECT (automatically optimized route and configured pricing)\n2 = MANUAL (admin-confirmed fee)\n\nEnter 1 or 2:",
+        "1"
+    );
+    if (choice === null) return;
+    const fulfilmentMethod = String(choice).trim() === "1" ? "DIRECT" : String(choice).trim() === "2" ? "MANUAL" : "";
+    if (!fulfilmentMethod) {
+        alert("Choose 1 for Direct or 2 for Manual.");
         return;
     }
 
-    const fulfilmentMethod = "MANUAL";
-    const notes = window.prompt("Record the confirmed delivery arrangement, partner/hub details, and how the delivery fee was established. This note is required.", "");
+    let partnerId = null;
+    let deliveryFee = null;
+    if (fulfilmentMethod === "DIRECT") {
+        const eligible = (deliveryPartnersCache || []).filter(partner =>
+            partner.available === true &&
+            partner.online === true &&
+            partner.lastUpdated &&
+            typeof partner.lastUpdated.toMillis === "function"
+        );
+        if (!eligible.length) {
+            alert("No online partner with fresh GPS is currently available. Refresh partner locations or issue a manual quote.");
+            return;
+        }
+        const choices = eligible.map(partner =>
+            String(partner.id) + " — " + String(partner.name || partner.displayName || partner.role || "Partner") +
+            " (" + String(partner.role || "PARTNER") + ")"
+        ).join("\n");
+        partnerId = window.prompt("Enter the exact partner ID from this fresh list:\n\n" + choices, eligible[0].id);
+        if (partnerId === null || !eligible.some(partner => partner.id === partnerId.trim())) {
+            alert("Select an available partner ID from the list.");
+            return;
+        }
+    } else {
+        const feeInput = window.prompt("Enter the confirmed delivery fee in NGN. Do not estimate or enter zero.");
+        if (feeInput === null) return;
+        deliveryFee = Number(String(feeInput).replace(/[₦,\s]/g, ""));
+        if (!Number.isFinite(deliveryFee) || deliveryFee <= 0) {
+            alert("Enter a valid delivery fee greater than zero.");
+            return;
+        }
+    }
+
+    const notes = window.prompt(
+        fulfilmentMethod === "DIRECT"
+            ? "Add operational instructions for this optimized direct route:"
+            : "Record the confirmed delivery arrangement, partner/hub details, and how the delivery fee was established:",
+        ""
+    );
     if (notes === null || !notes.trim()) {
-        alert("A documented delivery arrangement is required before issuing a manual quote.");
+        alert("Delivery instructions or a documented delivery arrangement is required.");
         return;
     }
-    button.disabled = true;
-    button.textContent = "SAVING QUOTE...";
 
+    button.disabled = true;
+    button.textContent = "CALCULATING QUOTE...";
     try {
         const createQuote = firebase.functions().httpsCallable("createMarketplaceDeliveryQuote");
         const result = await createQuote({
             orderId: order.id,
             deliveryFee,
             fulfilmentMethod,
+            partnerId,
             notes
         });
-        alert("Delivery quote saved. The customer can now review and accept the complete order total.");
+        const route = result.data?.routePlan;
+        alert(
+            fulfilmentMethod === "DIRECT"
+                ? "Direct delivery quote calculated from the selected partner's live GPS origin.\nRoad distance: " + Number(route?.distanceKm || 0).toFixed(2) + " km\nEstimated travel: " + Math.round(route?.durationMinutes || 0) + " minutes\nPickup order: " + (route?.orderedVendorNames || []).join(" → ") + "\nCustomer total: ₦" + Number(result.data?.total || 0).toLocaleString("en-NG")
+                : "Manual delivery quote saved. The customer can now review and accept the complete order total."
+        );
     } catch (error) {
         console.error("Marketplace delivery quote failed:", error);
         alert(error.message || "Unable to save the delivery quote.");
@@ -1332,7 +1376,6 @@ async function issueMarketplaceDeliveryQuote(order, button) {
         button.textContent = "SET DELIVERY QUOTE";
     }
 }
-
 
 /*
     =========================================
