@@ -403,15 +403,12 @@ function renderProducts() {
                 }
 
 
-                if (
-                    status ===
-                    "INACTIVE"
-                ) {
+                if (status === "PENDING") {
+                    matchesStatus = String(product.status || "").toUpperCase() === "PENDING";
+                }
 
-                    matchesStatus =
-                        product.status ===
-                        "INACTIVE";
-
+                if (status === "INACTIVE") {
+                    matchesStatus = ["INACTIVE", "REJECTED"].includes(String(product.status || "").toUpperCase());
                 }
 
 
@@ -553,16 +550,17 @@ function createProductCard(
             "OUT OF STOCK";
 
     }
-    else if (
-        !["ACTIVE", "APPROVED"].includes(product.status)
-    ) {
-
-        statusClass =
-            "inactive";
-
-        statusText =
-            "INACTIVE";
-
+    else if (String(product.status || "").toUpperCase() === "PENDING") {
+        statusClass = "pending";
+        statusText = "PENDING REVIEW";
+    }
+    else if (String(product.status || "").toUpperCase() === "REJECTED") {
+        statusClass = "inactive";
+        statusText = "REJECTED";
+    }
+    else if (!["ACTIVE", "APPROVED"].includes(String(product.status || "").toUpperCase())) {
+        statusClass = "inactive";
+        statusText = "INACTIVE";
     }
 
 
