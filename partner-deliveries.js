@@ -457,6 +457,22 @@ function renderDeliveries(
 }
 
 
+async function markMarketplacePickupsCollected(jobId, button) {
+    if (!window.confirm("Confirm that you have collected all vendor parcels for this order?")) return;
+    button.disabled = true;
+    button.textContent = "UPDATING...";
+    try {
+        const markInTransit = firebase.functions().httpsCallable("markMarketplaceDeliveryInTransit");
+        await markInTransit({ jobId });
+        showMessage("All pickups confirmed. The order is now marked in transit.", true);
+    } catch (error) {
+        console.error("Marketplace pickup confirmation failed:", error);
+        showMessage(error.message || "Unable to confirm pickups.");
+        button.disabled = false;
+        button.textContent = "CONFIRM ALL PICKUPS COLLECTED";
+    }
+}
+
 async function completeMarketplaceJob(jobId, card, button) {
     const otpInput = card.querySelector(".marketplace-delivery-otp");
     const deliveryOtp = String(otpInput?.value || "").trim();
@@ -507,13 +523,23 @@ function renderMarketplaceJobs(snapshot) {
             <div class="marketplace-destination"><strong>Customer contact</strong><span>${escapeHtml(job.customerName || "Customer")} · ${escapeHtml(job.customerPhone || "Phone unavailable")}</span></div>
             ${job.deliveryNotes ? `<div class="marketplace-destination"><strong>Dispatch instructions</strong><span>${escapeHtml(job.deliveryNotes)}</span></div>` : ""}
             <p class="marketplace-job-help">Visit the listed vendor pickup locations and follow the dispatcher instructions. The pickup list is not an automatically optimized route. Ask the customer for the six-digit delivery code only when the order has reached the destination.</p>
-            ${String(job.status || "").toUpperCase() !== "DELIVERED" ? `
+            ${String(job.status || "").toUpperCase() === "PARTNER_ASSIGNED" ? `
+                <button class="primary-btn marketplace-pickups-collected" type="button">CONFIRM ALL PICKUPS COLLECTED</button>
+            ` : ""}
+            ${String(job.status || "").toUpperCase() === "IN_TRANSIT" ? `
                 <div class="marketplace-completion">
                     <input class="marketplace-delivery-otp" type="text" inputmode="numeric" maxlength="6" placeholder="Customer delivery code" aria-label="Customer delivery code">
                     <button class="primary-btn marketplace-complete-button" type="button">CONFIRM DELIVERY</button>
                 </div>
-            ` : `<p class="marketplace-job-help">Delivery completed.</p>`}
+            ` : ""}
+            ${String(job.status || "").toUpperCase() === "DELIVERED" ? `<p class="marketplace-job-help">Delivery completed.</p>` : ""}
         `;
+        const pickupsButton = card.querySelector(".marketplace-pickups-collected");
+        if (pickupsButton) {
+            pickupsButton.addEventListener("click", function() {
+                markMarketplacePickupsCollected(doc.id, pickupsButton);
+            });
+        }
         const completeButton = card.querySelector(".marketplace-complete-button");
         if (completeButton) {
             completeButton.addEventListener("click", function() {
