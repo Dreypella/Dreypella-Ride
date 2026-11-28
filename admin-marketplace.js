@@ -1210,7 +1210,7 @@ function renderOrders() {
                         VIEW
                     </button>
 
-                    ${order.deliveryQuoteStatus === "READY_FOR_QUOTE" || (order.deliveryQuoteStatus === "PENDING_CUSTOMER_ACCEPTANCE" && order.deliveryQuote?.expiresAt && new Date(order.deliveryQuote.expiresAt.toDate ? order.deliveryQuote.expiresAt.toDate() : order.deliveryQuote.expiresAt).getTime() <= Date.now()) ? `
+                    ${order.deliveryQuoteStatus === "READY_FOR_QUOTE" || (order.deliveryQuoteStatus === "PENDING_CUSTOMER_ACCEPTANCE" && order.deliveryQuote?.expiresAt && new Date(order.deliveryQuote.expiresAt.toDate ? order.deliveryQuote.expiresAt.toDate() : order.deliveryQuote.expiresAt).getTime() <= Date.now()) || (order.deliveryQuoteStatus === "ACCEPTED" && order.orderStatus === "AWAITING_PAYMENT" && order.paymentStatus !== "PAID") ? `
                         <button
                             class="action-button"
                             data-action="quote-order"
