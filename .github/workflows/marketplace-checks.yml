@@ -40,7 +40,8 @@ jobs:
             'assignMarketplaceDeliveryPartner',
             'completeMarketplaceDeliveryJob',
             'updateMarketplaceVendorStatus',
-            'rejectMarketplaceProduct'
+            'rejectMarketplaceProduct',
+            'deactivateMarketplaceProductAdmin'
           ];
           for (const name of required) {
             if (!source.includes('exports.' + name)) throw new Error('Missing callable: ' + name);
