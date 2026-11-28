@@ -552,7 +552,7 @@ function createOrderCard(
                 </button>
             ` : ""}
 
-            ${["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"].includes(String(order.deliveryStatus || "").toUpperCase()) ? `
+            ${String(order.deliveryStatus || "").toUpperCase() === "IN_TRANSIT" ? `
                 <button class="view-order show-delivery-code" type="button">
                     SHOW DELIVERY CODE
                 </button>
