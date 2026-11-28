@@ -142,7 +142,7 @@ async function payWithWallet(data, context) {
             const vendorIds = Array.isArray(record.vendorIds)
                 ? Array.from(new Set(record.vendorIds.map(value => String(value || "").trim()).filter(Boolean)))
                 : [];
-            if (!vendorIds.length || vendorIds.length > 30) {
+            if (!vendorIds.length || vendorIds.length > 10) {
                 throw new Error("Marketplace vendor information is invalid. Contact Dreypella before paying.");
             }
             const vendorRefs = vendorIds.map(vendorId => db.collection("vendors").doc(vendorId));
