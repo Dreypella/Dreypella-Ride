@@ -139,6 +139,14 @@ test("Dreypella-paid hub first-mile cost is tracked as a platform expense", () =
     assert.equal(settlement.platformEarnings, 475);
 });
 
+test("delivery settlement rejects a zero partner revenue share", () => {
+    assert.throws(() => require("./marketplaceRouting").calculateDeliverySettlement({
+        deliveryFee: 1000,
+        partnerPercentage: 0,
+        platformPercentage: 100
+    }), /percentages must total exactly 100 percent/);
+});
+
 test("hub first-mile cost cannot be silently treated as free", () => {
     assert.throws(() => require("./marketplaceRouting").calculateDeliverySettlement({
         deliveryFee: 3000,
