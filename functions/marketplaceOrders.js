@@ -1006,34 +1006,57 @@ exports.assignMarketplaceDeliveryPartner = onCall(async request => {
 
             const vendorIds = Array.isArray(job.vendorIds) ? job.vendorIds : [];
             if (!vendorIds.length || vendorIds.length > 10) {
-                throw new HttpsError("failed-precondition", "The delivery job has invalid vendor pickup references.");
+                throw new HttpsError("failed-precondition", "The delivery job has invalid vendor references.");
             }
-            const vendorRefs = vendorIds.map(id => db.collection("vendors").doc(String(id)));
-            const vendorSnapshots = await Promise.all(vendorRefs.map(ref => transaction.get(ref)));
-            const pickups = vendorSnapshots.map((snapshot, index) => {
-                if (!snapshot.exists) {
-                    throw new HttpsError("failed-precondition", "A vendor pickup profile is missing.");
+            let pickups;
+            if (String(job.fulfilmentMethod || "").toUpperCase() === "HUB") {
+                const hubId = String(job.hub?.hubId || "");
+                const hubRef = db.collection("marketplaceHubs").doc(hubId);
+                const hubSnapshot = await transaction.get(hubRef);
+                if (!hubSnapshot.exists || String(hubSnapshot.data()?.status || "").toUpperCase() !== "APPROVED") {
+                    throw new HttpsError("failed-precondition", "The assigned Marketplace hub is no longer approved.");
                 }
-                const vendor = snapshot.data() || {};
-                const pickup = vendor.pickupLocation || {};
-                if (vendor.pickupLocationStatus !== "VERIFIED" || !pickup.addressLine) {
-                    throw new HttpsError("failed-precondition", "A vendor pickup location has not been validated.");
-                }
-                return {
-                    vendorId: vendorIds[index],
-                    vendorName: String(vendor.businessName || vendor.storeName || vendor.name || "Marketplace Vendor"),
-                    addressLine: pickup.addressLine,
-                    landmark: pickup.landmark || "",
-                    city: pickup.city || "",
-                    state: pickup.state || "",
-                    country: pickup.country || "Nigeria",
-                    latitude: Number(pickup.latitude),
-                    longitude: Number(pickup.longitude),
-                    contactName: pickup.contactName || "",
-                    contactPhone: pickup.contactPhone || "",
-                    instructions: pickup.instructions || ""
-                };
-            });
+                const hub = hubSnapshot.data() || {};
+                pickups = [{
+                    vendorId: null,
+                    vendorName: String(hub.name || "Marketplace Hub"),
+                    addressLine: String(hub.addressLine || ""),
+                    landmark: "",
+                    city: String(hub.city || ""),
+                    state: String(hub.state || ""),
+                    country: String(hub.country || "Nigeria"),
+                    latitude: Number(hub.latitude),
+                    longitude: Number(hub.longitude),
+                    contactName: String(hub.contactName || ""),
+                    contactPhone: String(hub.contactPhone || ""),
+                    instructions: "Collect the consolidated Marketplace order from the hub. Vendor-to-hub intake was confirmed by Dreypella."
+                }];
+            } else {
+                const vendorRefs = vendorIds.map(id => db.collection("vendors").doc(String(id)));
+                const vendorSnapshots = await Promise.all(vendorRefs.map(ref => transaction.get(ref)));
+                pickups = vendorSnapshots.map((snapshot, index) => {
+                    if (!snapshot.exists) throw new HttpsError("failed-precondition", "A vendor pickup profile is missing.");
+                    const vendor = snapshot.data() || {};
+                    const pickup = vendor.pickupLocation || {};
+                    if (String(vendor.status || "").toUpperCase() !== "APPROVED" || vendor.pickupLocationStatus !== "VERIFIED" || !pickup.addressLine) {
+                        throw new HttpsError("failed-precondition", "A vendor pickup location has not been validated.");
+                    }
+                    return {
+                        vendorId: vendorIds[index],
+                        vendorName: String(vendor.businessName || vendor.storeName || vendor.name || "Marketplace Vendor"),
+                        addressLine: pickup.addressLine,
+                        landmark: pickup.landmark || "",
+                        city: pickup.city || "",
+                        state: pickup.state || "",
+                        country: pickup.country || "Nigeria",
+                        latitude: Number(pickup.latitude),
+                        longitude: Number(pickup.longitude),
+                        contactName: pickup.contactName || "",
+                        contactPhone: pickup.contactPhone || "",
+                        instructions: pickup.instructions || ""
+                    };
+                });
+            }
 
             const now = admin.firestore.FieldValue.serverTimestamp();
             transaction.update(jobRef, {
