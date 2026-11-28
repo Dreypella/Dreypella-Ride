@@ -1045,3 +1045,46 @@ exports.saveMarketplaceProduct = onCall(async request => {
         throw new HttpsError("internal", "Unable to save this Marketplace product.");
     }
 });
+
+
+exports.deactivateMarketplaceProduct = onCall(async request => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "Please sign in first.");
+    }
+    const uid = request.auth.uid;
+    const [userSnapshot, vendorSnapshot] = await Promise.all([
+        db.collection("users").doc(uid).get(),
+        db.collection("vendors").doc(uid).get()
+    ]);
+    const user = userSnapshot.data() || {};
+    const vendor = vendorSnapshot.data() || {};
+    if (String(user.role || "").toUpperCase() !== "VENDOR" || user.partnerAgreementAccepted !== true || String(user.agreementRole || "").toUpperCase() !== "VENDOR" || !vendorSnapshot.exists || String(vendor.status || "").toUpperCase() !== "APPROVED") {
+        throw new HttpsError("permission-denied", "An approved vendor account is required.");
+    }
+    const productId = cleanText(request.data?.productId, "Product ID", 150);
+    if (!/^[A-Za-z0-9_-]{1,150}$/.test(productId)) {
+        throw new HttpsError("invalid-argument", "The product ID is invalid.");
+    }
+    const productRef = db.collection("products").doc(productId);
+    try {
+        return await db.runTransaction(async transaction => {
+            const productSnapshot = await transaction.get(productRef);
+            if (!productSnapshot.exists) {
+                throw new HttpsError("not-found", "Product not found.");
+            }
+            const product = productSnapshot.data() || {};
+            if (product.vendorId !== uid) {
+                throw new HttpsError("permission-denied", "You can deactivate only your own products.");
+            }
+            transaction.update(productRef, {
+                status: "INACTIVE",
+                updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            });
+            return { success: true, productId, status: "INACTIVE" };
+        });
+    } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        console.error("Marketplace product deactivation failed:", error);
+        throw new HttpsError("internal", "Unable to deactivate this product.");
+    }
+});
