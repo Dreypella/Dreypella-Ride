@@ -176,7 +176,7 @@ async function payWithWallet(data, context) {
             marketplaceDeliveryJob = {
                 ref: deliveryJobRef,
                 secretRef: deliveryJobSecretRef,
-                secretData: { deliveryOtpHash, createdAt: admin.firestore.FieldValue.serverTimestamp() },
+                secretData: { deliveryOtpHash, deliveryOtp, createdAt: admin.firestore.FieldValue.serverTimestamp() },
                 data: {
                     orderId,
                     orderReference: record.orderReference || reference,
