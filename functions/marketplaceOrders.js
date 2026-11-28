@@ -555,3 +555,87 @@ exports.acceptMarketplaceDeliveryQuote = onCall(async request => {
         throw new HttpsError("internal", "Unable to accept the delivery quote.");
     }
 });
+
+
+exports.cancelMarketplaceOrder = onCall(async request => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "Please sign in first.");
+    }
+    await requireMarketplaceAdmin(request.auth.uid);
+
+    const orderId = cleanText(request.data?.orderId, "Order ID", 150);
+    const reason = cleanText(request.data?.reason || "Cancelled by Marketplace administrator", "Cancellation reason", 500, false);
+    const orderRef = db.collection("marketplaceOrders").doc(orderId);
+
+    try {
+        return await db.runTransaction(async transaction => {
+            const orderSnapshot = await transaction.get(orderRef);
+            if (!orderSnapshot.exists) {
+                throw new HttpsError("not-found", "Marketplace order not found.");
+            }
+            const order = orderSnapshot.data() || {};
+            if (order.paymentStatus === "PAID" || order.orderStatus === "CONFIRMED") {
+                throw new HttpsError("failed-precondition", "Paid orders must follow the refund workflow and cannot be cancelled here.");
+            }
+            if (["CANCELLED", "VENDOR_UNAVAILABLE"].includes(String(order.orderStatus || "").toUpperCase())) {
+                return { success: true, alreadyCancelled: true };
+            }
+
+            const fulfilmentsQuery = orderRef.collection("vendorFulfilments");
+            const fulfilmentsSnapshot = await transaction.get(fulfilmentsQuery);
+            const items = Array.isArray(order.items) ? order.items : [];
+            const shouldRestore = order.stockReserved === true && !order.stockRestoredAt;
+            const productRefs = shouldRestore
+                ? items.map(item => db.collection("products").doc(String(item.productId || "")))
+                : [];
+            const productSnapshots = shouldRestore
+                ? await Promise.all(productRefs.map(ref => transaction.get(ref)))
+                : [];
+
+            const now = admin.firestore.FieldValue.serverTimestamp();
+            if (shouldRestore) {
+                for (let index = 0; index < productSnapshots.length; index += 1) {
+                    const snapshot = productSnapshots[index];
+                    if (!snapshot.exists) continue;
+                    const product = snapshot.data() || {};
+                    const quantity = Number(items[index]?.quantity || 0);
+                    if (!Number.isInteger(quantity) || quantity <= 0) continue;
+                    const currentStock = Number(product.stockQuantity ?? product.stock ?? 0);
+                    transaction.update(productRefs[index], {
+                        stockQuantity: currentStock + quantity,
+                        updatedAt: now
+                    });
+                }
+            }
+
+            for (const fulfilmentDoc of fulfilmentsSnapshot.docs) {
+                if (fulfilmentDoc.data()?.status === "PENDING_CONFIRMATION") {
+                    transaction.update(fulfilmentDoc.ref, {
+                        status: "CANCELLED",
+                        readiness: "CANCELLED",
+                        updatedAt: now
+                    });
+                }
+            }
+
+            transaction.update(orderRef, {
+                status: "CANCELLED",
+                orderStatus: "CANCELLED",
+                fulfilmentStatus: "CANCELLED",
+                deliveryQuoteStatus: "CANCELLED",
+                cancellationReason: reason,
+                cancelledBy: request.auth.uid,
+                cancelledAt: now,
+                stockReserved: shouldRestore ? false : order.stockReserved || false,
+                stockRestoredAt: shouldRestore ? now : (order.stockRestoredAt || null),
+                updatedAt: now
+            });
+
+            return { success: true, cancelled: true, stockRestored: shouldRestore };
+        });
+    } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        console.error("Marketplace cancellation failed:", error);
+        throw new HttpsError("internal", "Unable to cancel this Marketplace order.");
+    }
+});
