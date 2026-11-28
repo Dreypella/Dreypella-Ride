@@ -1042,99 +1042,22 @@ async function saveProduct(
     }
 
 
-    const platformFee =
-        Number(
-            (
-                price *
-                PLATFORM_FEE_RATE
-            ).toFixed(2)
-        );
+    const variantsText = productVariants.value.trim();
+    const variants = variantsText
+        ? variantsText.split(",").map(item => item.trim()).filter(Boolean)
+        : [];
 
-
-    const customerPrice =
-        Number(
-            (
-                price +
-                platformFee
-            ).toFixed(2)
-        );
-
-
-    const variantsText =
-        productVariants.value.trim();
-
-
-    const variants =
-        variantsText
-            ? variantsText
-                .split(",")
-                .map(
-                    function(item) {
-
-                        return item.trim();
-
-                    }
-                )
-                .filter(Boolean)
-            : [];
-
-
-    const productData = {
-
-        name:
-            name,
-
-        category:
-            category,
-
-        description:
-            description,
-
-        vendorId:
-            user.uid,
-
-        vendorPrice:
-            price,
-
-        platformFeeRate:
-            5,
-
-        platformFee:
-            platformFee,
-
-        customerPrice:
-            customerPrice,
-
-        stockQuantity:
-            stock,
-
-        variants:
-            variants,
-
-        imageUrl:
-            productImage.value.trim() ||
-            "",
-
-
-        updatedAt:
-            firebase.firestore
-                .FieldValue
-                .serverTimestamp()
-
+    const productPayload = {
+        productId: productId.value || "",
+        name,
+        category,
+        description,
+        vendorPrice: price,
+        stockQuantity: stock,
+        variants,
+        imageUrl: productImage.value.trim() || "",
+        status: productId.value && productStatus.value === "INACTIVE" ? "INACTIVE" : "PENDING"
     };
-
-
-    if (!productId.value) {
-        productData.status = "PENDING";
-    } else {
-        delete productData.platformFeeRate;
-        delete productData.platformFee;
-        delete productData.customerPrice;
-        if (["PENDING", "INACTIVE"].includes(productStatus.value)) {
-            productData.status = productStatus.value;
-        }
-    }
-
     saveProductButton.disabled =
         true;
 
@@ -1144,56 +1067,14 @@ async function saveProduct(
 
 
     try {
-
-        if (
-            productId.value
-        ) {
-
-            /*
-             * UPDATE
-             */
-
-            await db
-                .collection("products")
-                .doc(
-                    productId.value
-                )
-                .update(
-                    productData
-                );
-
-
-            showFormMessage(
-                "Product updated successfully.",
-                "success"
-            );
-
-        }
-        else {
-
-            /*
-             * CREATE
-             */
-
-            productData.createdAt =
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp();
-
-
-            await db
-                .collection("products")
-                .add(
-                    productData
-                );
-
-
-            showFormMessage(
-                "Product added successfully.",
-                "success"
-            );
-
-        }
+        const saveMarketplaceProduct = firebase.functions().httpsCallable("saveMarketplaceProduct");
+        const result = await saveMarketplaceProduct(productPayload);
+        showFormMessage(
+            result.data?.status === "INACTIVE"
+                ? "Product saved as inactive."
+                : (productId.value ? "Product updated and sent for admin review." : "Product submitted for admin review."),
+            "success"
+        );
 
 
         await loadProducts();
