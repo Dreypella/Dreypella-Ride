@@ -550,7 +550,7 @@ function createOrderCard(
                 <button class="view-order pay-marketplace" type="button">
                     PAY WITH WALLET
                 </button>
-                <a class="view-order" href="customer-wallet.html">FUND WALLET WITH PAYSTACK</a>
+                <a class="view-order fund-wallet-link" href="customer-wallet.html">FUND WALLET WITH PAYSTACK</a>
             ` : ""}
 
             ${String(order.deliveryStatus || "").toUpperCase() === "IN_TRANSIT" ? `
