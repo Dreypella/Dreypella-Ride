@@ -117,7 +117,7 @@ function startOrderListener(
     unsubscribeOrders =
         db
             .collection(
-                "orders"
+                "marketplaceOrders"
             )
 
             .where(
@@ -532,7 +532,7 @@ function createOrderCard(
                 </span>
 
                 <strong>
-                    ₦${formatMoney(total)}
+                    ${total === null ? "Awaiting quote" : "₦" + formatMoney(total)}
                 </strong>
 
             </div>
@@ -600,6 +600,12 @@ function openOrderDetails(
         getOrderTotal(
             order
         );
+
+    const deliveryAddressText = typeof order.deliveryAddress === "string"
+        ? order.deliveryAddress
+        : [order.deliveryAddress?.address, order.deliveryAddress?.city, order.deliveryAddress?.state, order.deliveryAddress?.country]
+            .filter(Boolean)
+            .join(", ");
 
 
     const vendorName =
@@ -750,7 +756,7 @@ function openOrderDetails(
 
                         <strong>
                             ${escapeHTML(
-                                order.deliveryAddress
+                                deliveryAddressText
                             )}
                         </strong>
 
@@ -889,7 +895,7 @@ function openOrderDetails(
             </span>
 
             <strong>
-                ₦${formatMoney(total)}
+                ${total === null ? "Awaiting quote" : "₦" + formatMoney(total)}
             </strong>
 
         </div>
@@ -1081,6 +1087,15 @@ function normalizeStatus(
         PENDING_PAYMENT:
             "PENDING",
 
+        AWAITING_VENDOR_CONFIRMATION:
+            "PENDING",
+
+        AWAITING_DELIVERY_QUOTE:
+            "PENDING",
+
+        AWAITING_PAYMENT:
+            "PENDING",
+
         ORDERED:
             "PENDING",
 
@@ -1198,92 +1213,26 @@ ORDER TOTAL
 */
 
 
-function getOrderTotal(
-    order
-) {
-
-    /*
-     * The customer-facing total
-     * should be used first.
-     *
-     * This prevents exposing the
-     * vendor's internal revenue split.
-     */
-
-
-    if (
-        order.total !== undefined &&
-        order.total !== null
-    ) {
-
-        return Number(
-            order.total
-        );
-
+function getOrderTotal(order) {
+    if (order.total !== undefined && order.total !== null) {
+        return Number(order.total);
     }
-
-
-    if (
-        order.customerTotal !== undefined &&
-        order.customerTotal !== null
-    ) {
-
-        return Number(
-            order.customerTotal
-        );
-
+    if (order.customerTotal !== undefined && order.customerTotal !== null) {
+        return Number(order.customerTotal);
     }
-
-
-    if (
-        order.totalAmount !== undefined &&
-        order.totalAmount !== null
-    ) {
-
-        return Number(
-            order.totalAmount
-        );
-
+    if (order.totalAmount !== undefined && order.totalAmount !== null) {
+        return Number(order.totalAmount);
     }
-
-
-    const items =
-        Array.isArray(
-            order.items
-        )
-            ? order.items
-            : [];
-
-
-    return items.reduce(
-        function(total, item) {
-
-            const price =
-                Number(
-                    item.customerPrice ||
-                    item.price ||
-                    0
-                );
-
-
-            const quantity =
-                Number(
-                    item.quantity ||
-                    1
-                );
-
-
-            return (
-                total +
-                price * quantity
-            );
-
-        },
-        0
-    );
-
+    if (order.deliveryQuoteStatus && order.deliveryQuoteStatus !== "ACCEPTED") {
+        return null;
+    }
+    const items = Array.isArray(order.items) ? order.items : [];
+    return items.reduce(function(total, item) {
+        const price = Number(item.customerPrice || item.price || 0);
+        const quantity = Number(item.quantity || 1);
+        return total + price * quantity;
+    }, 0);
 }
-
 
 /*
 ==================================================
