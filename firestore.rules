@@ -429,5 +429,19 @@ service cloud.firestore {
         allow read, write: if false;
       }
 
+      // Marketplace payment attempts and settlement ledgers are server-only.
+      match /marketplacePaymentAttempts/{reference} {
+        allow read, write: if false;
+      }
+
+      match /marketplacePaymentTransactions/{reference} {
+        allow read, write: if false;
+      }
+
+      match /marketplaceDeliverySettlements/{orderId} {
+        allow read: if isMarketplaceAdmin();
+        allow create, update, delete: if false;
+      }
+
   }
 }
