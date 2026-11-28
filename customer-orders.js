@@ -538,6 +538,18 @@ function createOrderCard(
             </div>
 
 
+            ${order.deliveryQuoteStatus === "PENDING_CUSTOMER_ACCEPTANCE" ? `
+                <button class="view-order accept-quote" type="button">
+                    REVIEW &amp; ACCEPT QUOTE
+                </button>
+            ` : ""}
+
+            ${order.orderStatus === "AWAITING_PAYMENT" && order.paymentStatus !== "PAID" ? `
+                <button class="view-order pay-marketplace" type="button">
+                    PAY WITH WALLET
+                </button>
+            ` : ""}
+
             <button
                 class="view-order"
                 type="button"
@@ -550,26 +562,73 @@ function createOrderCard(
     `;
 
 
-    card
-        .querySelector(
-            ".view-order"
-        )
-        .addEventListener(
-            "click",
-            function() {
+    card.querySelector(".view-order:not(.accept-quote):not(.pay-marketplace)")
+        .addEventListener("click", function() {
+            openOrderDetails(order);
+        });
 
-                openOrderDetails(
-                    order
-                );
+    const acceptQuoteButton = card.querySelector(".accept-quote");
+    if (acceptQuoteButton) {
+        acceptQuoteButton.addEventListener("click", function() {
+            acceptMarketplaceQuote(order, acceptQuoteButton);
+        });
+    }
 
-            }
-        );
-
+    const payButton = card.querySelector(".pay-marketplace");
+    if (payButton) {
+        payButton.addEventListener("click", function() {
+            payForMarketplaceOrder(order, payButton);
+        });
+    }
 
     return card;
 
 }
 
+
+async function acceptMarketplaceQuote(order, button) {
+    button.disabled = true;
+    button.textContent = "ACCEPTING...";
+    try {
+        const acceptQuote = firebase.functions().httpsCallable("acceptMarketplaceDeliveryQuote");
+        await acceptQuote({ orderId: order.id });
+        alert("Delivery quote accepted. You can now pay the confirmed order total with your wallet.");
+    } catch (error) {
+        console.error("Marketplace quote acceptance failed:", error);
+        alert(error.message || "Unable to accept this delivery quote.");
+        button.disabled = false;
+        button.textContent = "REVIEW & ACCEPT QUOTE";
+    }
+}
+
+async function payForMarketplaceOrder(order, button) {
+    const amount = Number(order.total);
+    if (!Number.isFinite(amount) || amount <= 0) {
+        alert("The confirmed order total is invalid.");
+        return;
+    }
+    button.disabled = true;
+    button.textContent = "PROCESSING...";
+    try {
+        const payWithWallet = firebase.functions().httpsCallable("payWithWallet");
+        const result = await payWithWallet({
+            paymentType: "MARKETPLACE",
+            amount,
+            reference: order.orderReference || ("DRM-" + order.id),
+            orderId: order.id,
+            item: "Marketplace Order"
+        });
+        if (!result.data || result.data.success !== true) {
+            throw new Error("Wallet payment was not confirmed.");
+        }
+        alert("Payment successful. Your order is now confirmed.");
+    } catch (error) {
+        console.error("Marketplace wallet payment failed:", error);
+        alert(error.message || "Unable to complete wallet payment.");
+        button.disabled = false;
+        button.textContent = "PAY WITH WALLET";
+    }
+}
 
 /*
 ==================================================
@@ -736,8 +795,9 @@ function openOrderDetails(
 
             <strong>
                 ${escapeHTML(
-                    order.paymentStatus ||
-                    "PAID"
+                    order.paymentStatus === "NOT_DUE"
+                        ? "AWAITING DELIVERY QUOTE"
+                        : (order.paymentStatus || "PAID")
                 )}
             </strong>
 
@@ -1094,6 +1154,9 @@ function normalizeStatus(
             "PENDING",
 
         AWAITING_PAYMENT:
+            "PENDING",,
+
+        AWAITING_CUSTOMER_QUOTE_ACCEPTANCE:
             "PENDING",
 
         ORDERED:
