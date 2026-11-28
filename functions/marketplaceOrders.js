@@ -633,7 +633,7 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
             quoteData.partnerPercentage = Number(config.partnerPercentage ?? 65);
             quoteData.platformPercentage = Number(config.platformPercentage ?? 35);
         }
-        if (!Number.isFinite(quoteData.partnerPercentage) || !Number.isFinite(quoteData.platformPercentage) || quoteData.partnerPercentage < 0 || quoteData.platformPercentage < 0 || Math.abs(quoteData.partnerPercentage + quoteData.platformPercentage - 100) > 0.0001) {
+        if (!Number.isFinite(quoteData.partnerPercentage) || !Number.isFinite(quoteData.platformPercentage) || quoteData.partnerPercentage <= 0 || quoteData.platformPercentage < 0 || Math.abs(quoteData.partnerPercentage + quoteData.platformPercentage - 100) > 0.0001) {
             throw new HttpsError("failed-precondition", "Marketplace delivery revenue split is not configured correctly.");
         }
     } else {
