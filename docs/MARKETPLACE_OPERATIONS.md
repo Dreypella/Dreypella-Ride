@@ -46,7 +46,17 @@ The Marketplace product platform fee remains 5% of vendor product price and is s
 
 ## Hub fulfilment
 
-Automatic HUB quoting is intentionally disabled until approved hub records, hub coordinates, hub capacity and first-mile vendor-to-hub responsibility/costs are configured. Administrators must use a documented MANUAL quote for a hub arrangement in the meantime. The platform never assumes vendor-to-hub transport is free.
+Administrators can register approved hubs with address, coordinates, weight capacity and volume capacity in Admin → Marketplace Hubs. A HUB quote requires an approved hub, valid vendor package measurements, and an explicit vendor-to-hub first-mile plan.
+
+For each hub order, the administrator records:
+- Who is responsible for moving parcels from vendors to the hub: VENDOR, DREYPELLA or THIRD_PARTY.
+- Who pays the confirmed first-mile cost: CUSTOMER, VENDOR or DREYPELLA.
+- A positive first-mile cost and operational notes. The system never assumes vendor-to-hub transport is free.
+- The confirmed final-mile delivery arrangement and total customer delivery fee.
+
+After customer payment, the job waits in AWAITING_HUB_INTAKE. An administrator must physically confirm that all parcels have arrived and been checked at the approved hub before the final-mile delivery partner can be assigned. The assigned partner receives the hub pickup address, not the vendors' private pickup addresses.
+
+HUB final-mile routing and fee calculation remain manual. The system records first-mile cost allocation separately from the final-mile 65/35 partner/platform split. First-mile payouts/reimbursements require manual settlement; they are recorded in the delivery settlement ledger and are not silently paid as partner earnings.
 
 ## Payments
 
