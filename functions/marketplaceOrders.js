@@ -1240,8 +1240,16 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
             if (!Number.isFinite(partnerPercentage) || !Number.isFinite(platformPercentage) || partnerPercentage < 0 || platformPercentage < 0 || Math.abs(partnerPercentage + platformPercentage - 100) > 0.0001) {
                 throw new HttpsError("failed-precondition", "Marketplace delivery settlement percentages are not configured correctly.");
             }
-            const partnerEarnings = money(deliveryFee * partnerPercentage / 100);
-            const platformEarnings = money(deliveryFee - partnerEarnings);
+            const firstMilePlan = order.deliveryQuote?.firstMilePlan || null;
+            const firstMileCost = firstMilePlan ? money(Number(firstMilePlan.cost || 0)) : 0;
+            const firstMilePayer = String(firstMilePlan?.payer || "").toUpperCase();
+            const firstMileCustomerPassThrough = firstMilePayer === "CUSTOMER" ? firstMileCost : 0;
+            const finalMileSettlementBase = money(deliveryFee - firstMileCustomerPassThrough);
+            if (finalMileSettlementBase <= 0) throw new HttpsError("failed-precondition", "The final-mile delivery amount is invalid after first-mile cost allocation.");
+            const partnerEarnings = money(finalMileSettlementBase * partnerPercentage / 100);
+            const platformGrossEarnings = money(finalMileSettlementBase - partnerEarnings);
+            const platformFirstMileExpense = firstMilePayer === "DREYPELLA" ? firstMileCost : 0;
+            const platformEarnings = money(platformGrossEarnings - platformFirstMileExpense);
             if (partnerEarnings <= 0) throw new HttpsError("failed-precondition", "The delivery partner share is invalid.");
 
             const credits = new Map();
@@ -1344,18 +1352,26 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
                 reference: order.orderReference || jobId,
                 description: "Marketplace delivery partner earnings for order " + String(order.orderReference || jobId),
                 status: "COMPLETED",
-                metadata: { orderId: jobId, partnerId: uid, deliveryFee, partnerPercentage, platformPercentage },
+                metadata: { orderId: jobId, partnerId: uid, deliveryFee, finalMileSettlementBase, partnerPercentage, platformPercentage },
                 createdAt: now
             });
             transaction.create(platformSettlementRef, {
                 orderId: jobId,
                 orderReference: order.orderReference || jobId,
                 deliveryFee,
+                firstMilePlan,
+                firstMileCost,
+                firstMilePayer: firstMilePayer || null,
+                firstMileCustomerPassThrough,
+                finalMileSettlementBase,
                 partnerId: uid,
                 partnerPercentage,
                 partnerEarnings,
                 platformPercentage,
+                platformGrossEarnings,
+                platformFirstMileExpense,
                 platformEarnings,
+                firstMileSettlementStatus: firstMilePlan ? "MANUAL_SETTLEMENT_REQUIRED" : "NOT_APPLICABLE",
                 status: "SETTLED",
                 createdAt: now,
                 updatedAt: now
