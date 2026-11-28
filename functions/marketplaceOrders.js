@@ -1805,8 +1805,8 @@ exports.refundMarketplaceOrderToWallet = onCall(async request => {
                 throw new HttpsError("failed-precondition", "Only paid Marketplace orders funded from the Dreypella wallet can be refunded through this workflow.");
             }
             const job = jobSnapshot.exists ? jobSnapshot.data() || {} : {};
-            if (["PICKED_UP", "COLLECTING", "IN_TRANSIT", "DELIVERED", "COMPLETED"].includes(String(job.status || order.deliveryStatus || "").toUpperCase())) {
-                throw new HttpsError("failed-precondition", "This order is already in transit or delivered. It cannot be automatically refunded.");
+            if (["PICKED_UP", "COLLECTING", "IN_TRANSIT", "DELIVERED", "COMPLETED"].includes(String(job.status || order.deliveryStatus || "").toUpperCase()) || (String(job.fulfilmentMethod || "").toUpperCase() === "HUB" && job.hubIntakeStatus === "CONFIRMED")) {
+                throw new HttpsError("failed-precondition", "This order has entered physical fulfilment or hub intake. Complete the return/reconciliation process before refunding it.");
             }
             const amount = money(Number(order.paidAmount || order.total || 0));
             if (amount <= 0) throw new HttpsError("failed-precondition", "The original paid amount is invalid.");
