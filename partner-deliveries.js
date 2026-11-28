@@ -504,6 +504,7 @@ function renderMarketplaceJobs(snapshot) {
             </div>
             <div class="marketplace-pickups">${pickupMarkup || `<span>Pickup details are not available. Contact Dreypella.</span>`}</div>
             <div class="marketplace-destination"><strong>Customer destination</strong><span>${escapeHtml(destinationText || "Destination details unavailable")}</span></div>
+            <div class="marketplace-destination"><strong>Customer contact</strong><span>${escapeHtml(job.customerName || "Customer")} · ${escapeHtml(job.customerPhone || "Phone unavailable")}</span></div>
             <p class="marketplace-job-help">Follow the assigned pickup sequence. Ask the customer for the six-digit delivery code only when the order has reached the destination.</p>
             ${String(job.status || "").toUpperCase() !== "DELIVERED" ? `
                 <div class="marketplace-completion">
