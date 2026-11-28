@@ -1,0 +1,285 @@
+const admin = require("firebase-admin");
+const crypto = require("crypto");
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
+
+const db = admin.firestore();
+const PLATFORM_FEE_RATE = 0.05;
+const MAX_CART_LINES = 30;
+const MAX_QUANTITY_PER_PRODUCT = 50;
+
+function cleanText(value, label, maxLength, required = true) {
+    const text = String(value ?? "").trim();
+    if (required && !text) {
+        throw new HttpsError("invalid-argument", label + " is required.");
+    }
+    if (text.length > maxLength) {
+        throw new HttpsError("invalid-argument", label + " is too long.");
+    }
+    return text;
+}
+
+function money(value) {
+    return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+}
+
+function normalizeCartItems(items) {
+    if (!Array.isArray(items) || items.length < 1 || items.length > MAX_CART_LINES) {
+        throw new HttpsError("invalid-argument", "Your cart must contain between 1 and 30 product lines.");
+    }
+
+    const quantities = new Map();
+    for (const item of items) {
+        const productId = cleanText(item?.productId, "Product ID", 150);
+        const quantity = Number(item?.quantity);
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY_PER_PRODUCT) {
+            throw new HttpsError("invalid-argument", "Each product quantity must be a whole number between 1 and 50.");
+        }
+        quantities.set(productId, (quantities.get(productId) || 0) + quantity);
+        if (quantities.get(productId) > MAX_QUANTITY_PER_PRODUCT) {
+            throw new HttpsError("invalid-argument", "A product quantity cannot exceed 50.");
+        }
+    }
+
+    return Array.from(quantities, ([productId, quantity]) => ({ productId, quantity }));
+}
+
+function getVendorName(vendor) {
+    return String(vendor.businessName || vendor.storeName || vendor.name || "Marketplace Vendor").trim();
+}
+
+exports.createMarketplaceOrderRequest = onCall(async request => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "Please sign in before placing an order.");
+    }
+
+    const uid = request.auth.uid;
+    const data = request.data || {};
+    const requestId = cleanText(data.requestId, "Checkout request ID", 100);
+    if (!/^[A-Za-z0-9_-]{8,100}$/.test(requestId)) {
+        throw new HttpsError("invalid-argument", "The checkout request ID is invalid. Please refresh and try again.");
+    }
+
+    const customerName = cleanText(data.customerName, "Full name", 120);
+    const customerPhone = cleanText(data.customerPhone, "Phone number", 30);
+    const customerEmail = cleanText(data.customerEmail, "Email address", 254).toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+        throw new HttpsError("invalid-argument", "Enter a valid email address.");
+    }
+
+    const address = data.deliveryAddress || {};
+    const deliveryAddress = {
+        address: cleanText(address.address, "Delivery address", 500),
+        city: cleanText(address.city, "Delivery city", 100),
+        state: cleanText(address.state, "Delivery state", 100),
+        country: cleanText(address.country || "Nigeria", "Delivery country", 100)
+    };
+    const customerNote = cleanText(data.customerNote || "", "Order note", 1000, false);
+
+    const cartItems = normalizeCartItems(data.items);
+    const productRefs = cartItems.map(item => db.collection("products").doc(item.productId));
+    const idempotencyRef = db.collection("marketplaceOrderRequestKeys").doc(uid + "_" + requestId);
+    const orderRef = db.collection("marketplaceOrders").doc();
+    const orderReference = "DRM-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomBytes(3).toString("hex").toUpperCase();
+
+    try {
+        return await db.runTransaction(async transaction => {
+            const previousRequest = await transaction.get(idempotencyRef);
+            if (previousRequest.exists) {
+                const previous = previousRequest.data() || {};
+                return {
+                    success: true,
+                    alreadyCreated: true,
+                    orderId: previous.orderId,
+                    orderReference: previous.orderReference,
+                    status: previous.status || "AWAITING_VENDOR_CONFIRMATION"
+                };
+            }
+
+            const productSnapshots = await Promise.all(
+                productRefs.map(ref => transaction.get(ref))
+            );
+
+            const productData = [];
+            const vendorIds = [];
+            for (let index = 0; index < productSnapshots.length; index += 1) {
+                const snapshot = productSnapshots[index];
+                if (!snapshot.exists) {
+                    throw new HttpsError("not-found", "One or more products in your cart are no longer available.");
+                }
+
+                const product = snapshot.data() || {};
+                if (String(product.status || "").toUpperCase() !== "APPROVED") {
+                    throw new HttpsError("failed-precondition", "A product in your cart is not currently approved for sale.");
+                }
+
+                const vendorId = cleanText(product.vendorId, "Product vendor", 150);
+                const vendorPrice = Number(product.vendorPrice ?? product.price);
+                const stock = Number(product.stockQuantity ?? product.stock);
+                const requested = cartItems[index].quantity;
+
+                if (!Number.isFinite(vendorPrice) || vendorPrice <= 0) {
+                    throw new HttpsError("failed-precondition", "A product has an invalid vendor price and cannot be ordered.");
+                }
+                if (!Number.isInteger(stock) || stock < requested) {
+                    throw new HttpsError("failed-precondition", "There is not enough stock for " + String(product.name || "a product") + ".");
+                }
+
+                productData.push({
+                    productId: snapshot.id,
+                    vendorId,
+                    name: cleanText(product.name || product.productName, "Product name", 180),
+                    category: cleanText(product.category || "Marketplace", "Product category", 100),
+                    quantity: requested,
+                    vendorPrice: money(vendorPrice),
+                    imageUrl: String(product.imageUrl || "").slice(0, 2000)
+                });
+                vendorIds.push(vendorId);
+            }
+
+            const uniqueVendorIds = Array.from(new Set(vendorIds));
+            if (uniqueVendorIds.length > 10) {
+                throw new HttpsError("invalid-argument", "A single order can contain products from no more than 10 vendors.");
+            }
+
+            const vendorRefs = uniqueVendorIds.map(id => db.collection("vendors").doc(id));
+            const vendorSnapshots = await Promise.all(
+                vendorRefs.map(ref => transaction.get(ref))
+            );
+            const vendors = new Map();
+
+            for (let index = 0; index < vendorSnapshots.length; index += 1) {
+                const snapshot = vendorSnapshots[index];
+                if (!snapshot.exists || String(snapshot.data()?.status || "").toUpperCase() !== "APPROVED") {
+                    throw new HttpsError("failed-precondition", "A vendor in your cart is not currently approved to receive orders.");
+                }
+                vendors.set(snapshot.id, snapshot.data() || {});
+            }
+
+            let subtotal = 0;
+            let platformFee = 0;
+            const fulfilments = new Map();
+            const orderItems = productData.map(product => {
+                const lineSubtotal = money(product.vendorPrice * product.quantity);
+                const linePlatformFee = money(lineSubtotal * PLATFORM_FEE_RATE);
+                const unitPlatformFee = money(product.vendorPrice * PLATFORM_FEE_RATE);
+                const unitCustomerPrice = money(product.vendorPrice + unitPlatformFee);
+                const lineTotalBeforeDelivery = money(lineSubtotal + linePlatformFee);
+
+                subtotal = money(subtotal + lineSubtotal);
+                platformFee = money(platformFee + linePlatformFee);
+
+                const item = {
+                    productId: product.productId,
+                    vendorId: product.vendorId,
+                    vendorName: getVendorName(vendors.get(product.vendorId)),
+                    name: product.name,
+                    category: product.category,
+                    imageUrl: product.imageUrl,
+                    quantity: product.quantity,
+                    vendorPrice: product.vendorPrice,
+                    platformFeeRate: PLATFORM_FEE_RATE,
+                    platformFee: linePlatformFee,
+                    customerPrice: unitCustomerPrice,
+                    lineSubtotal,
+                    lineTotalBeforeDelivery
+                };
+
+                if (!fulfilments.has(product.vendorId)) {
+                    fulfilments.set(product.vendorId, {
+                        vendorId: product.vendorId,
+                        vendorName: item.vendorName,
+                        items: [],
+                        subtotal: 0,
+                        platformFee: 0
+                    });
+                }
+                const fulfilment = fulfilments.get(product.vendorId);
+                fulfilment.items.push(item);
+                fulfilment.subtotal = money(fulfilment.subtotal + lineSubtotal);
+                fulfilment.platformFee = money(fulfilment.platformFee + linePlatformFee);
+                return item;
+            });
+
+            const productTotalBeforeDelivery = money(subtotal + platformFee);
+            const vendorNames = Array.from(fulfilments.values()).map(item => item.vendorName);
+            const now = admin.firestore.FieldValue.serverTimestamp();
+
+            const order = {
+                orderReference,
+                customerId: uid,
+                customerName,
+                customerPhone,
+                customerEmail,
+                vendorId: uniqueVendorIds.length === 1 ? uniqueVendorIds[0] : null,
+                vendorName: vendorNames.length === 1 ? vendorNames[0] : "Multiple vendors",
+                vendorIds: uniqueVendorIds,
+                vendorNames,
+                vendorCount: uniqueVendorIds.length,
+                items: orderItems,
+                subtotal,
+                platformFeeRate: PLATFORM_FEE_RATE,
+                platformFee,
+                vendorGross: subtotal,
+                dreypellaPlatformRevenue: platformFee,
+                productTotalBeforeDelivery,
+                deliveryFee: null,
+                total: null,
+                deliveryAddress,
+                customerNote,
+                currency: "NGN",
+                paymentMethod: null,
+                paymentStatus: "NOT_DUE",
+                status: "AWAITING_VENDOR_CONFIRMATION",
+                orderStatus: "AWAITING_VENDOR_CONFIRMATION",
+                fulfilmentStatus: "AWAITING_VENDOR_CONFIRMATION",
+                deliveryQuoteStatus: "BLOCKED_PENDING_VENDOR_CONFIRMATION",
+                createdAt: now,
+                updatedAt: now
+            };
+
+            transaction.create(orderRef, order);
+
+            for (const [vendorId, fulfilment] of fulfilments.entries()) {
+                const fulfilmentRef = orderRef.collection("vendorFulfilments").doc(vendorId);
+                transaction.create(fulfilmentRef, {
+                    orderId: orderRef.id,
+                    orderReference,
+                    vendorId,
+                    vendorName: fulfilment.vendorName,
+                    items: fulfilment.items,
+                    subtotal: fulfilment.subtotal,
+                    platformFee: fulfilment.platformFee,
+                    status: "PENDING_CONFIRMATION",
+                    readiness: "PENDING",
+                    createdAt: now,
+                    updatedAt: now
+                });
+            }
+
+            transaction.create(idempotencyRef, {
+                customerId: uid,
+                requestId,
+                orderId: orderRef.id,
+                orderReference,
+                status: "AWAITING_VENDOR_CONFIRMATION",
+                createdAt: now
+            });
+
+            return {
+                success: true,
+                alreadyCreated: false,
+                orderId: orderRef.id,
+                orderReference,
+                status: "AWAITING_VENDOR_CONFIRMATION",
+                vendorCount: uniqueVendorIds.length,
+                productTotalBeforeDelivery
+            };
+        });
+    } catch (error) {
+        if (error instanceof HttpsError) {
+            throw error;
+        }
+        console.error("Marketplace order request failed:", error);
+        throw new HttpsError("internal", "Unable to submit your order request. Please try again.");
+    }
+});
