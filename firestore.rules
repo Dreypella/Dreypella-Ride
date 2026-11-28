@@ -404,6 +404,11 @@ service cloud.firestore {
         allow create, update, delete: if false;
       }
 
+      // Delivery OTPs are server-only secrets; customers use a callable to retrieve their own code.
+      match /marketplaceDeliveryJobSecrets/{jobId} {
+        allow read, create, update, delete: if false;
+      }
+
       // Checkout idempotency records are private server data.
       match /marketplaceOrderRequestKeys/{requestKey} {
         allow read, write: if false;
