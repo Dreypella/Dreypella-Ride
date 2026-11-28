@@ -149,10 +149,19 @@ exports.createMarketplaceOrderRequest = onCall(async request => {
 
             for (let index = 0; index < vendorSnapshots.length; index += 1) {
                 const snapshot = vendorSnapshots[index];
-                if (!snapshot.exists || String(snapshot.data()?.status || "").toUpperCase() !== "APPROVED") {
-                    throw new HttpsError("failed-precondition", "A vendor in your cart is not currently approved to receive orders.");
+                const vendor = snapshot.exists ? snapshot.data() || {} : {};
+                const pickup = vendor.pickupLocation || {};
+                if (
+                    !snapshot.exists ||
+                    String(vendor.status || "").toUpperCase() !== "APPROVED" ||
+                    vendor.pickupLocationStatus !== "VERIFIED" ||
+                    !pickup.addressLine ||
+                    !Number.isFinite(Number(pickup.latitude)) ||
+                    !Number.isFinite(Number(pickup.longitude))
+                ) {
+                    throw new HttpsError("failed-precondition", "A vendor in your cart has not completed its required pickup-location setup.");
                 }
-                vendors.set(snapshot.id, snapshot.data() || {});
+                vendors.set(snapshot.id, vendor);
             }
 
             let subtotal = 0;
