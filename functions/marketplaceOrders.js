@@ -2003,6 +2003,13 @@ exports.confirmMarketplaceHubIntake = onCall(async request => {
             if (!hubSnapshot.exists || String(hubSnapshot.data()?.status || "").toUpperCase() !== "APPROVED") {
                 throw new HttpsError("failed-precondition", "The assigned hub is no longer approved.");
             }
+            const hub = hubSnapshot.data() || {};
+            const items = Array.isArray(order.items) ? order.items : [];
+            const totalWeightKg = items.reduce((sum, item) => sum + Number(item.packageWeightKg || 0) * Number(item.quantity || 0), 0);
+            const totalVolumeCm3 = items.reduce((sum, item) => sum + Number(item.packageLengthCm || 0) * Number(item.packageWidthCm || 0) * Number(item.packageHeightCm || 0) * Number(item.quantity || 0), 0);
+            if (!Number.isFinite(totalWeightKg) || totalWeightKg <= 0 || !Number.isFinite(totalVolumeCm3) || totalVolumeCm3 <= 0 || totalWeightKg > Number(hub.maxWeightKg) || totalVolumeCm3 > Number(hub.maxVolumeCm3)) {
+                throw new HttpsError("failed-precondition", "The order no longer fits the approved hub's current capacity.");
+            }
             const now = admin.firestore.FieldValue.serverTimestamp();
             transaction.update(jobRef, {
                 status: "AWAITING_PARTNER_ASSIGNMENT",
