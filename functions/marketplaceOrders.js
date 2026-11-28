@@ -1,7 +1,7 @@
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
-const { buildDirectRoute, calculateDirectDeliveryPrice } = require("./marketplaceRouting");
+const { buildDirectRoute, calculateDirectDeliveryPrice, distanceKm } = require("./marketplaceRouting");
 
 const db = admin.firestore();
 const PLATFORM_FEE_RATE = 0.05;
@@ -607,7 +607,11 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
                 const lastUpdated = location.lastUpdated;
                 const currentLat = Number(location.lat ?? location.latitude);
                 const currentLon = Number(location.lon ?? location.longitude);
-                if (!partnerSnapshot.exists || !locationSnapshot.exists || String(partner.role || "").toUpperCase() !== preflight.role || location.online !== true || location.available !== true || !lastUpdated || typeof lastUpdated.toMillis !== "function" || lastUpdated.toMillis() !== preflight.lastUpdated.toMillis() || currentLat !== preflight.origin.latitude || currentLon !== preflight.origin.longitude) {
+                const currentAge = lastUpdated && typeof lastUpdated.toMillis === "function" ? Date.now() - lastUpdated.toMillis() : Infinity;
+                const movedKm = Number.isFinite(currentLat) && Number.isFinite(currentLon)
+                    ? distanceKm({ latitude: currentLat, longitude: currentLon }, preflight.origin)
+                    : Infinity;
+                if (!partnerSnapshot.exists || !locationSnapshot.exists || String(partner.role || "").toUpperCase() !== preflight.role || location.online !== true || location.available !== true || currentAge < -10000 || currentAge > 60000 || movedKm > 0.25) {
                     throw new HttpsError("aborted", "The selected partner moved or became unavailable while the route was being priced. Refresh and quote again.");
                 }
                 if (preflight.pricingUpdatedAt && pricingSnapshot.data()?.updatedAt && typeof preflight.pricingUpdatedAt.toMillis === "function" && typeof pricingSnapshot.data().updatedAt.toMillis === "function" && preflight.pricingUpdatedAt.toMillis() !== pricingSnapshot.data().updatedAt.toMillis()) {
