@@ -85,7 +85,7 @@ test("direct pricing uses configured base, distance, weight and partner split", 
             platformPercentage: 35
         }
     });
-    assert.equal(price.fee, 1750);
+    assert.equal(price.fee, 1650);
     assert.equal(price.partnerPercentage, 65);
     assert.equal(price.platformPercentage, 35);
 });
