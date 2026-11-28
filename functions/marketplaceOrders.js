@@ -844,7 +844,7 @@ exports.getMarketplaceDeliveryOtp = onCall(async request => {
     if (order.paymentStatus !== "PAID" || !["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"].includes(String(job.status || "").toUpperCase())) {
         throw new HttpsError("failed-precondition", "The delivery code becomes available after a partner has been assigned.");
     }
-    if (!/^\\d{6}$/.test(String(secret.deliveryOtp || ""))) {
+    if (!/^\d{6}$/.test(String(secret.deliveryOtp || ""))) {
         throw new HttpsError("failed-precondition", "The delivery verification code is unavailable. Contact Dreypella.");
     }
     return { success: true, deliveryOtp: String(secret.deliveryOtp) };
@@ -858,7 +858,7 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
     const uid = request.auth.uid;
     const jobId = cleanText(request.data?.jobId, "Delivery job ID", 150);
     const otp = cleanText(request.data?.deliveryOtp, "Delivery verification code", 6);
-    if (!/^\\d{6}$/.test(otp)) {
+    if (!/^\d{6}$/.test(otp)) {
         throw new HttpsError("invalid-argument", "Enter the six-digit delivery verification code.");
     }
     const jobRef = db.collection("marketplaceDeliveryJobs").doc(jobId);
