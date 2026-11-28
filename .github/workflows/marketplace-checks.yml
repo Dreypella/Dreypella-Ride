@@ -17,6 +17,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Install Cloud Functions dependencies
+        run: npm ci --prefix functions
+      - name: Run Cloud Functions unit tests
+        run: npm --prefix functions test
       - name: Validate Cloud Functions JavaScript syntax
         run: npm --prefix functions run lint
       - name: Validate browser JavaScript syntax
