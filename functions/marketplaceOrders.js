@@ -1707,9 +1707,15 @@ exports.refundMarketplaceOrderToWallet = onCall(async request => {
             const productSnapshots = shouldRestore ? await Promise.all(productRefs.map(ref => transaction.get(ref))) : [];
             let partnerLocationRef = null;
             let partnerLocationSnapshot = null;
+            let activeDeliverySnapshot = null;
+            let activeMarketplaceSnapshot = null;
             if (job.assignedPartnerId && job.status === "PARTNER_ASSIGNED") {
                 partnerLocationRef = db.collection("partnerLocations").doc(String(job.assignedPartnerId));
-                partnerLocationSnapshot = await transaction.get(partnerLocationRef);
+                [partnerLocationSnapshot, activeDeliverySnapshot, activeMarketplaceSnapshot] = await Promise.all([
+                    transaction.get(partnerLocationRef),
+                    transaction.get(db.collection("deliveries").where("partnerId", "==", String(job.assignedPartnerId)).where("status", "in", ["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"]).limit(2)),
+                    transaction.get(db.collection("marketplaceDeliveryJobs").where("assignedPartnerId", "==", String(job.assignedPartnerId)))
+                ]);
             }
             const now = admin.firestore.FieldValue.serverTimestamp();
 
@@ -1777,8 +1783,11 @@ exports.refundMarketplaceOrderToWallet = onCall(async request => {
             if (secretSnapshot.exists) transaction.delete(secretRef);
             if (partnerLocationRef && partnerLocationSnapshot?.exists) {
                 const location = partnerLocationSnapshot.data() || {};
+                const hasOtherActiveDelivery = !activeDeliverySnapshot.empty || activeMarketplaceSnapshot.docs.some(doc =>
+                    doc.id !== orderId && ["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"].includes(String(doc.data()?.status || "").toUpperCase())
+                );
                 transaction.update(partnerLocationRef, {
-                    available: location.online === true,
+                    available: location.online === true && !hasOtherActiveDelivery,
                     assignedJobId: null,
                     updatedAt: now
                 });
