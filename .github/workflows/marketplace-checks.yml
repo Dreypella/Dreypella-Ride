@@ -1,0 +1,50 @@
+name: Marketplace and Functions Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - build/marketplace-secure-checkout
+
+jobs:
+  syntax-and-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate Cloud Functions JavaScript syntax
+        run: npm --prefix functions run lint
+      - name: Validate Functions package manifest
+        run: node -e "JSON.parse(require('fs').readFileSync('functions/package.json', 'utf8'))"
+      - name: Verify Marketplace server exports and rules
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const source = fs.readFileSync('functions/marketplaceOrders.js', 'utf8');
+          const wallet = fs.readFileSync('functions/walletPayments.js', 'utf8');
+          const rules = fs.readFileSync('firestore.rules', 'utf8');
+          const required = [
+            'createMarketplaceOrderRequest',
+            'saveMarketplaceProduct',
+            'approveMarketplaceProduct',
+            'updateMarketplaceVendorReadiness',
+            'createMarketplaceDeliveryQuote',
+            'acceptMarketplaceDeliveryQuote',
+            'assignMarketplaceDeliveryPartner',
+            'completeMarketplaceDeliveryJob',
+            'updateMarketplaceVendorStatus',
+            'rejectMarketplaceProduct'
+          ];
+          for (const name of required) {
+            if (!source.includes('exports.' + name)) throw new Error('Missing callable: ' + name);
+          }
+          if (!wallet.includes('paymentType === "MARKETPLACE"')) throw new Error('Marketplace wallet payment path is missing');
+          if (!rules.includes('match /marketplaceOrders/{orderId}')) throw new Error('Marketplace order security rules are missing');
+          if (!rules.includes('allow create, update, delete: if false;')) throw new Error('Server-only Marketplace writes are not enforced');
+          console.log('Marketplace callable, wallet, and rules checks passed.');
+          NODE
