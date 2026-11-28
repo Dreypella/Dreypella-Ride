@@ -270,38 +270,17 @@ async function loadVendor(user) {
 
     }
     else {
-
-        /*
-            If your vendor document
-            uses another structure, the
-            authenticated user's basic
-            information is still used.
-        */
-
-        currentVendor = {
-
-            userId:
-                user.uid,
-
-            storeName:
-                user.displayName ||
-                "Dreypella Vendor",
-
-            email:
-                user.email ||
-                "",
-
-            status:
-                "PENDING"
-
-        };
-
+        const profileSnapshot = await db.collection("users").doc(user.uid).get();
+        const profile = profileSnapshot.exists ? profileSnapshot.data() || {} : {};
+        if (String(profile.role || "").toUpperCase() === "VENDOR" && profile.partnerAgreementAccepted === true && String(profile.agreementRole || "").toUpperCase() === "VENDOR") {
+            window.location.href = "vendor-application.html";
+        } else {
+            window.location.href = "customer-dashboard.html";
+        }
+        return;
     }
 
-
-    renderVendor(
-        user
-    );
+    renderVendor(user);
 
 }
 
