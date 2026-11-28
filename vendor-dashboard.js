@@ -801,13 +801,8 @@ function calculateRevenue(
             */
 
             const customerTotal =
-                Number(
-                    order.subtotal ||
-                    order.vendorGross ||
-                    order.totalAmount ||
-                    order.customerTotal ||
-                    0
-                ) + Number(order.platformFee || 0);
+                Number(order.subtotal || order.vendorGross || 0) +
+                Number(order.platformFee || 0);
 
 
             /*
@@ -992,7 +987,7 @@ function createOrderRow(order) {
     const row = document.createElement("div");
     row.className = "order-row";
     const reference = order.orderReference || order.bookingReference || order.orderId || order.id.substring(0, 8);
-    const customer = order.customerName || "Customer";
+    const customer = order.customerName || "Marketplace customer";
     const status = String(order.status || "PENDING_CONFIRMATION").toUpperCase();
     const amount = Number(order.subtotal || order.vendorGross || order.vendorAmount || order.vendorTotal || 0);
     row.innerHTML =
