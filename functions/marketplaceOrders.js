@@ -558,6 +558,8 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
             notes,
             partnerId,
             partnerRole: role,
+            partnerPercentage: price.partnerPercentage,
+            platformPercentage: price.platformPercentage,
             fee: price.fee,
             routePlan: {
                 ...routePlan,
@@ -1132,8 +1134,8 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
             const deliveryFee = money(Number(order.deliveryFee || 0));
             if (deliveryFee <= 0) throw new HttpsError("failed-precondition", "The paid delivery fee is invalid.");
             const pricing = pricingSnapshot.exists ? pricingSnapshot.data() || {} : {};
-            const partnerPercentage = Number(order.deliveryQuote?.routePlan?.partnerPercentage ?? pricing.partnerPercentage ?? 65);
-            const platformPercentage = Number(order.deliveryQuote?.routePlan?.platformPercentage ?? pricing.platformPercentage ?? 35);
+            const partnerPercentage = Number(order.deliveryQuote?.partnerPercentage ?? order.deliveryQuote?.routePlan?.partnerPercentage ?? pricing.partnerPercentage ?? 65);
+            const platformPercentage = Number(order.deliveryQuote?.platformPercentage ?? order.deliveryQuote?.routePlan?.platformPercentage ?? pricing.platformPercentage ?? 35);
             if (!Number.isFinite(partnerPercentage) || !Number.isFinite(platformPercentage) || partnerPercentage < 0 || platformPercentage < 0 || Math.abs(partnerPercentage + platformPercentage - 100) > 0.0001) {
                 throw new HttpsError("failed-precondition", "Marketplace delivery settlement percentages are not configured correctly.");
             }
