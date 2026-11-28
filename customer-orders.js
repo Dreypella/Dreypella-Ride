@@ -117,7 +117,7 @@ function startOrderListener(
     unsubscribeOrders =
         db
             .collection(
-                "orders"
+                "marketplaceOrders"
             )
 
             .where(
@@ -284,7 +284,7 @@ function renderOrders() {
                 function(order) {
 
                     return normalizeStatus(
-                        order.status
+                        order.orderStatus || order.status
                     ) ===
                     currentFilter;
 
@@ -365,7 +365,7 @@ function createOrderCard(
 
     const status =
         normalizeStatus(
-            order.status
+            order.orderStatus || order.status
         );
 
 
@@ -483,7 +483,9 @@ function createOrderCard(
             <span
                 class="status ${statusClass(status)}"
             >
-                ${formatStatus(status)}
+                ${order.deliveryQuoteStatus === "QUOTE_REQUIRED"
+                    ? "AWAITING DELIVERY QUOTE"
+                    : formatStatus(status)}
             </span>
 
         </div>
@@ -750,7 +752,7 @@ function openOrderDetails(
 
                         <strong>
                             ${escapeHTML(
-                                order.deliveryAddress
+                                formatDeliveryAddress(order.deliveryAddress)
                             )}
                         </strong>
 
@@ -922,6 +924,12 @@ function openOrderDetails(
 
 }
 
+
+function formatDeliveryAddress(value) {
+    if (!value) return "";
+    if (typeof value === "string") return value;
+    return [value.address, value.landmark, value.city, value.state].filter(Boolean).join(", ");
+}
 
 /*
 ==================================================
