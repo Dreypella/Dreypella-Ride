@@ -1223,3 +1223,5 @@ body {
     }
 
 }
+
+.marketplace-job-help{color:#667085;font-size:13px;line-height:1.55;margin:8px 0 14px}.marketplace-pickups{display:grid;gap:10px;margin:14px 0}.marketplace-pickup{display:grid;gap:4px;padding:12px;border:1px solid #E4E7EC;border-radius:10px;background:#F8FAFC}.marketplace-pickup strong,.marketplace-destination strong{color:#081B5A;font-size:13px}.marketplace-pickup span,.marketplace-destination span{font-size:13px;line-height:1.5;color:#344054}.marketplace-pickup small{font-size:11px;color:#667085}.marketplace-destination{display:grid;gap:5px;padding:12px;border-left:3px solid #E31B23;background:#FFF7F7;border-radius:8px}.marketplace-job-card{margin-bottom:12px}
