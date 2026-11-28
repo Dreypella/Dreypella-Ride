@@ -498,6 +498,16 @@ function renderVendors() {
                         ""
                     }
 
+                    ${status === "PENDING" ? `
+                        <button
+                            class="action-button reject"
+                            data-action="reject-vendor"
+                            data-id="${vendor.id}"
+                        >
+                            REJECT
+                        </button>
+                    ` : ""}
+
                 </div>
 
             `;
@@ -1852,6 +1862,11 @@ document.addEventListener(
 
         }
 
+
+        if (action === "reject-vendor") {
+            if (!window.confirm("Reject this vendor application? Published products will be deactivated.")) return;
+            await updateVendorStatus(id, "REJECTED");
+        }
 
         if (
             action ===
