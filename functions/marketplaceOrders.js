@@ -719,6 +719,19 @@ exports.saveVendorPickupLocation = onCall(async request => {
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
     });
 
+    await db.collection("wallets").doc(uid).set({
+        userId: uid,
+        walletType: "VENDOR",
+        currency: "NGN",
+        availableBalance: 0,
+        pendingWithdrawal: 0,
+        lifetimeEarned: 0,
+        totalEarnings: 0,
+        withdrawableBalance: 0,
+        status: "ACTIVE",
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+
     return { success: true, pickupLocationStatus: "VERIFIED" };
 });
 
