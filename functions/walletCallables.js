@@ -1,6 +1,6 @@
 const functions = require("firebase-functions");
 const { getCustomerTransactions } = require("./customerWallet");
-const { initializeWalletFunding } = require("./walletFunding");
+const { initializeWalletFunding, verifyWalletFunding } = require("./walletFunding");
 const { requestWalletWithdrawal } = require("./walletWithdrawals");
 const { verifyBankAccount } = require("./bankFunctions");
 
@@ -22,6 +22,7 @@ function wrapCallable(handler, fallbackMessage) {
 module.exports = {
     getCustomerTransactions: wrapCallable(getCustomerTransactions, "Unable to load wallet transactions."),
     initializeWalletFunding: wrapCallable(initializeWalletFunding, "Unable to initialize wallet funding."),
+    verifyWalletFunding: wrapCallable(verifyWalletFunding, "Unable to verify wallet funding."),
     requestWalletWithdrawal: wrapCallable(requestWalletWithdrawal, "Unable to request wallet withdrawal."),
     verifyBankAccount: wrapCallable(async (data) => {
         const bankCode = String(data.bankCode || "").trim();
