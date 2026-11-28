@@ -14,6 +14,7 @@ let availableDeliveries = [];
 let activeDeliveryId = null;
 
 let unsubscribeAssigned = null;
+let unsubscribeMarketplaceJobs = null;
 
 let unsubscribeActive = null;
 
@@ -45,6 +46,8 @@ const completeDeliveryFunction =
     firebase.functions().httpsCallable(
         "completeDelivery"
     );
+
+const marketplaceJobList = document.getElementById("marketplaceJobList");
 
 const availableDeliveryList =
     document.getElementById(
@@ -294,12 +297,19 @@ function loadDeliveries() {
                 },
                 function(error) {
                     console.error(error);
-
-                    showMessage(
-                        "Unable to load assigned deliveries."
-                    );
+                    showMessage("Unable to load assigned deliveries.");
                 }
             );
+
+    if (unsubscribeMarketplaceJobs) {
+        unsubscribeMarketplaceJobs();
+    }
+    unsubscribeMarketplaceJobs = db.collection("marketplaceDeliveryJobs")
+        .where("assignedPartnerId", "==", currentUser.uid)
+        .onSnapshot(snapshot => renderMarketplaceJobs(snapshot), error => {
+            console.error("Marketplace jobs listener failed:", error);
+            marketplaceJobList.innerHTML = `<div class="loading">Unable to load assigned Marketplace jobs.</div>`;
+        });
 }
 
 async function refreshAvailableDeliveries() {
@@ -446,6 +456,38 @@ function renderDeliveries(
 
 }
 
+
+function renderMarketplaceJobs(snapshot) {
+    marketplaceJobList.innerHTML = "";
+    if (snapshot.empty) {
+        marketplaceJobList.innerHTML = `<div class="loading">No assigned Marketplace orders.</div>`;
+        return;
+    }
+
+    snapshot.forEach(doc => {
+        const job = doc.data() || {};
+        const card = document.createElement("article");
+        card.className = "delivery-card marketplace-job-card";
+        const pickups = Array.isArray(job.pickups) ? job.pickups : [];
+        const pickupMarkup = pickups.map((pickup, index) => {
+            const address = [pickup.addressLine, pickup.landmark, pickup.city, pickup.state, pickup.country].filter(Boolean).join(", ");
+            const contact = [pickup.contactName, pickup.contactPhone].filter(Boolean).join(" · ");
+            return `<div class="marketplace-pickup"><strong>${index + 1}. ${escapeHtml(pickup.vendorName || "Vendor pickup")}</strong><span>${escapeHtml(address)}</span><small>${escapeHtml(contact)}</small>${pickup.instructions ? `<small>${escapeHtml(pickup.instructions)}</small>` : ""}</div>`;
+        }).join("");
+        const destination = job.destination || {};
+        const destinationText = [destination.address, destination.city, destination.state, destination.country].filter(Boolean).join(", ");
+        card.innerHTML = `
+            <div class="delivery-card-top">
+                <div><h3>${escapeHtml(job.orderReference || job.orderId || doc.id)}</h3><p>Multi-vendor Marketplace order · ${Number(job.vendorCount || pickups.length)} pickup(s)</p></div>
+                <span class="status-badge">${escapeHtml(String(job.status || "ASSIGNED").replace(/_/g, " "))}</span>
+            </div>
+            <div class="marketplace-pickups">${pickupMarkup || `<span>Pickup details are not available. Contact Dreypella.</span>`}</div>
+            <div class="marketplace-destination"><strong>Customer destination</strong><span>${escapeHtml(destinationText || "Destination details unavailable")}</span></div>
+            <p class="marketplace-job-help">Follow the assigned pickup sequence and contact Dreypella if a pickup cannot be completed. Delivery proof and completion confirmation are handled through the Marketplace dispatch workflow.</p>
+        `;
+        marketplaceJobList.appendChild(card);
+    });
+}
 
 /*
     CREATE DELIVERY CARD
