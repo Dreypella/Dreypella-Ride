@@ -19,6 +19,11 @@ jobs:
           node-version: 20
       - name: Install Cloud Functions dependencies
         run: npm ci --prefix functions
+      - name: Audit production Functions dependencies
+        continue-on-error: true
+        run: |
+          npm --prefix functions audit --omit=dev --json > /tmp/functions-audit.json || true
+          node -e "const a = require('/tmp/functions-audit.json'); console.log(JSON.stringify({metadata:a.metadata?.vulnerabilities, vulnerabilities:Object.entries(a.vulnerabilities || {}).map(([name,v]) => ({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}))}, null, 2));"
       - name: Run Cloud Functions unit tests
         run: npm --prefix functions test
       - name: Validate Cloud Functions JavaScript syntax
