@@ -66,8 +66,7 @@
         </h1>
 
         <p>
-            Review your items, enter your delivery details
-            and complete your payment.
+            Review your items and delivery details. Payment follows vendor confirmation and your delivery quote acceptance.
         </p>
 
     </section>
@@ -259,7 +258,15 @@
 
                     </div>
 
-
+                    <div class="form-group">
+                        <label for="deliveryLatitude">Delivery coordinates (required for automatic Direct delivery)</label>
+                        <div class="form-row">
+                            <input type="number" id="deliveryLatitude" min="-90" max="90" step="any" placeholder="Latitude">
+                            <input type="number" id="deliveryLongitude" min="-180" max="180" step="any" placeholder="Longitude">
+                        </div>
+                        <button type="button" id="useDeliveryLocation" class="secondary-button">USE CURRENT LOCATION</button>
+                        <small id="deliveryLocationHint">If you cannot provide coordinates, Dreypella can still arrange a manual delivery quote.</small>
+                    </div>
 
                     <div class="form-group">
 
@@ -286,88 +293,23 @@
 
 
             <!-- PAYMENT -->
-
             <section class="checkout-card">
-
                 <div class="card-heading">
-
                     <div>
-
-                        <span class="section-label">
-                            PAYMENT
-                        </span>
-
-                        <h2>
-                            Payment Method
-                        </h2>
-
+                        <span class="section-label">PAYMENT</span>
+                        <h2>Payment comes after the quote</h2>
                     </div>
-
                 </div>
-
-
-
-                <div class="payment-options">
-
-
-                    <label class="payment-option">
-
-                        <input
-                            type="radio"
-                            name="paymentMethod"
-                            value="PAYSTACK"
-                            checked
-                        >
-
-                        <div>
-
-                            <strong>
-                                Pay Online
-                            </strong>
-
-                            <span>
-                                Pay securely with Paystack
-                            </span>
-
-                        </div>
-
-                    </label>
-
-
-
-                    <label class="payment-option">
-
-                        <input
-                            type="radio"
-                            name="paymentMethod"
-                            value="WALLET"
-                        >
-
-                        <div>
-
-                            <strong>
-                                Dreypella Wallet
-                            </strong>
-
-                            <span>
-                                Pay using your wallet balance
-                            </span>
-
-                        </div>
-
-                    </label>
-
-
-                </div>
-
+                <p>
+                    No payment is taken when you submit this request. Each vendor must first confirm that the items are available.
+                    Dreypella will then confirm the delivery method and delivery fee. You will be asked to pay only after you review
+                    and accept the complete order total.
+                </p>
             </section>
-
 
         </div>
 
-
-
-        <!-- =========================
+            <!-- =========================
              RIGHT SIDE
         ========================== -->
 
@@ -404,7 +346,7 @@
                     </span>
 
                     <strong id="deliveryFee">
-                        ₦0
+                        Quote required
                     </strong>
 
                 </div>
@@ -444,7 +386,7 @@
                     </span>
 
                     <strong id="grandTotal">
-                        ₦0
+                        Awaiting quote
                     </strong>
 
                 </div>
@@ -457,14 +399,13 @@
                     id="placeOrderButton"
                     class="place-order-button"
                 >
-                    PLACE ORDER
+                    REQUEST ORDER &amp; DELIVERY QUOTE
                 </button>
 
 
 
                 <p class="secure-note">
-                    🔒 Your order information is securely
-                    processed by Dreypella.
+                    No payment is taken until vendors confirm and you accept the final delivery quote.
                 </p>
 
 

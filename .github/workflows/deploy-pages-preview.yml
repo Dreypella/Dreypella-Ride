@@ -1,0 +1,60 @@
+name: Publish Dreypella Ride preview to GitHub Pages
+
+on:
+  push:
+    branches:
+      - build/marketplace-secure-checkout
+    paths-ignore:
+      - 'functions/**'
+      - 'firestore.rules'
+      - 'firestore.indexes.json'
+      - 'firebase.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the preview branch
+        uses: actions/checkout@v4
+      - name: Assemble static website
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              functions/*|.github/*|.gitignore|firebase.json|firestore.rules|firestore.indexes.json|*.bak|*.bak.*|*.backup|*.before-*|*.local|node_modules/*|checkout-test.js|support-step26-status.txt)
+                continue
+                ;;
+            esac
+            mkdir -p "_site/$(dirname "$file")"
+            cp "$file" "_site/$file"
+          done < <(git ls-files -z)
+          touch _site/.nojekyll
+          test -f _site/index.html
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload static website artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

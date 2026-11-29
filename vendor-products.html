@@ -204,7 +204,11 @@
             </option>
 
             <option value="ACTIVE">
-                Active
+                Active / Approved
+            </option>
+
+            <option value="PENDING">
+                Pending Review
             </option>
 
             <option value="INACTIVE">
@@ -462,6 +466,18 @@
 
 
 
+            <!-- VENDOR PACKAGE DETAILS -->
+            <div class="package-details">
+                <h3>Package details (entered by vendor)</h3>
+                <p>Enter the packed item measurements where applicable. Customers do not enter or change these details. Incomplete package details will require a manual delivery quote.</p>
+                <div class="two-columns">
+                    <div><label>Package weight (kg)</label><input type="number" id="packageWeightKg" min="0.01" step="0.01" placeholder="e.g. 1.5"></div>
+                    <div><label>Package length (cm)</label><input type="number" id="packageLengthCm" min="0.1" step="0.1" placeholder="e.g. 25"></div>
+                    <div><label>Package width (cm)</label><input type="number" id="packageWidthCm" min="0.1" step="0.1" placeholder="e.g. 18"></div>
+                    <div><label>Package height (cm)</label><input type="number" id="packageHeightCm" min="0.1" step="0.1" placeholder="e.g. 10"></div>
+                </div>
+            </div>
+
             <!-- OPTIONAL VARIANTS -->
 
             <label>
@@ -503,16 +519,14 @@
             </label>
 
             <select id="productStatus">
-
-                <option value="ACTIVE">
-                    Active
-                </option>
-
-                <option value="INACTIVE">
-                    Inactive
-                </option>
-
+                <option value="PENDING">Pending admin review</option>
+                <option value="APPROVED" disabled>Approved by Dreypella</option>
+                <option value="REJECTED" disabled>Rejected by Dreypella</option>
+                <option value="INACTIVE">Inactive</option>
             </select>
+            <small>
+                New products require Dreypella approval before appearing in the public Marketplace.
+            </small>
 
 
 
@@ -545,6 +559,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
 
 <script src="firebase-config.js"></script>
 

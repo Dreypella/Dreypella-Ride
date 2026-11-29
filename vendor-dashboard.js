@@ -270,38 +270,17 @@ async function loadVendor(user) {
 
     }
     else {
-
-        /*
-            If your vendor document
-            uses another structure, the
-            authenticated user's basic
-            information is still used.
-        */
-
-        currentVendor = {
-
-            userId:
-                user.uid,
-
-            storeName:
-                user.displayName ||
-                "Dreypella Vendor",
-
-            email:
-                user.email ||
-                "",
-
-            status:
-                "PENDING"
-
-        };
-
+        const profileSnapshot = await db.collection("users").doc(user.uid).get();
+        const profile = profileSnapshot.exists ? profileSnapshot.data() || {} : {};
+        if (String(profile.role || "").toUpperCase() === "VENDOR" && profile.partnerAgreementAccepted === true && String(profile.agreementRole || "").toUpperCase() === "VENDOR") {
+            window.location.href = "vendor-application.html";
+        } else {
+            window.location.href = "customer-dashboard.html";
+        }
+        return;
     }
 
-
-    renderVendor(
-        user
-    );
+    renderVendor(user);
 
 }
 
@@ -642,7 +621,7 @@ function startOrderListener() {
 
     unsubscribeOrders =
         db
-            .collection("orders")
+            .collectionGroup("vendorFulfilments")
             .where(
                 "vendorId",
                 "==",
@@ -801,11 +780,8 @@ function calculateRevenue(
             */
 
             const customerTotal =
-                Number(
-                    order.totalAmount ||
-                    order.customerTotal ||
-                    0
-                );
+                Number(order.subtotal || order.vendorGross || 0) +
+                Number(order.platformFee || 0);
 
 
             /*
@@ -827,6 +803,8 @@ function calculateRevenue(
 
             let vendorAmount =
                 Number(
+                    order.subtotal ||
+                    order.vendorGross ||
                     order.vendorAmount ||
                     order.vendorTotal ||
                     0
@@ -984,95 +962,72 @@ function renderRecentOrders(
    ORDER ROW
 ========================================= */
 
-function createOrderRow(
-    order
-) {
+function createOrderRow(order) {
+    const row = document.createElement("div");
+    row.className = "order-row";
+    const reference = order.orderReference || order.bookingReference || order.orderId || order.id.substring(0, 8);
+    const customer = order.customerName || "Marketplace customer";
+    const status = String(order.status || "PENDING_CONFIRMATION").toUpperCase();
+    const amount = Number(order.subtotal || order.vendorGross || order.vendorAmount || order.vendorTotal || 0);
+    row.innerHTML =
+        "<strong>" + escapeHTML(reference) + "</strong>" +
+        "<span>" + escapeHTML(customer) + "</span>" +
+        "<strong>₦" + formatMoney(amount) + "</strong>" +
+        '<span class="order-status">' + escapeHTML(status) + "</span>";
 
-    const row =
-        document.createElement(
-            "div"
-        );
+    if (status === "PENDING_CONFIRMATION") {
+        const actions = document.createElement("div");
+        actions.className = "vendor-fulfilment-actions";
 
+        const readyButton = document.createElement("button");
+        readyButton.type = "button";
+        readyButton.className = "action-button";
+        readyButton.textContent = "CONFIRM READY";
+        readyButton.addEventListener("click", function() {
+            updateMarketplaceVendorReadiness(order, "READY", readyButton);
+        });
 
-    row.className =
-        "order-row";
+        const unavailableButton = document.createElement("button");
+        unavailableButton.type = "button";
+        unavailableButton.className = "action-button secondary";
+        unavailableButton.textContent = "CANNOT FULFIL";
+        unavailableButton.addEventListener("click", function() {
+            if (window.confirm("Confirm that you cannot fulfil the items in this order?")) {
+                updateMarketplaceVendorReadiness(order, "UNAVAILABLE", unavailableButton);
+            }
+        });
 
-
-    const reference =
-        order.orderReference ||
-        order.bookingReference ||
-        order.id.substring(
-            0,
-            8
-        );
-
-
-    const customer =
-        order.customerName ||
-        "Customer";
-
-
-    const status =
-        String(
-            order.status ||
-            "PENDING"
-        ).toUpperCase();
-
-
-    const amount =
-        Number(
-            order.vendorAmount ||
-            order.vendorTotal ||
-            0
-        );
-
-
-    row.innerHTML = `
-
-        <strong>
-
-            ${escapeHTML(
-                reference
-            )}
-
-        </strong>
-
-
-        <span>
-
-            ${escapeHTML(
-                customer
-            )}
-
-        </span>
-
-
-        <strong>
-
-            ₦${formatMoney(
-                amount
-            )}
-
-        </strong>
-
-
-        <span
-            class="order-status"
-        >
-
-            ${escapeHTML(
-                status
-            )}
-
-        </span>
-
-    `;
-
-
+        actions.appendChild(readyButton);
+        actions.appendChild(unavailableButton);
+        row.appendChild(actions);
+    }
     return row;
-
 }
 
+async function updateMarketplaceVendorReadiness(order, readiness, button) {
+    if (!order.orderId) {
+        showDashboardMessage("The order reference is missing. Refresh and try again.", "error");
+        return;
+    }
+    button.disabled = true;
+    const originalText = button.textContent;
+    button.textContent = "SAVING...";
+    try {
+        const updateReadiness = firebase.functions().httpsCallable("updateMarketplaceVendorReadiness");
+        await updateReadiness({ orderId: order.orderId, readiness });
+        showDashboardMessage(
+            readiness === "READY"
+                ? "Your fulfilment readiness has been confirmed."
+                : "The order has been marked as unavailable. Dreypella will review it.",
+            "success"
+        );
+    } catch (error) {
+        console.error("Vendor fulfilment update failed:", error);
+        showDashboardMessage(error.message || "Unable to update this order.", "error");
+        button.disabled = false;
+        button.textContent = originalText;
+    }
+}
 
 /* =========================================
    MOBILE MENU

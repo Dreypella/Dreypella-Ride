@@ -66,6 +66,7 @@ async function updatePartnerLocation(data, context) {
     if (!online) {
         await locationRef.set({
             partnerId: uid,
+            partnerName: String(partner.name || partner.fullName || "Delivery Partner"),
             role: partner.role,
             online: false,
             available: false,
@@ -93,11 +94,20 @@ async function updatePartnerLocation(data, context) {
         .limit(1)
         .get();
 
+    const activeMarketplaceSnapshot = await db.collection("marketplaceDeliveryJobs")
+        .where("assignedPartnerId", "==", uid)
+        .get();
+
+    const activeMarketplaceDeliveryStatuses = new Set(["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"]);
     const hasActiveDelivery = !activeSnapshot.empty;
-    const effectiveAvailable = available && !hasActiveDelivery;
+    const hasActiveMarketplaceDelivery = activeMarketplaceSnapshot.docs.some(doc =>
+        activeMarketplaceDeliveryStatuses.has(String(doc.data()?.status || "").toUpperCase())
+    );
+    const effectiveAvailable = available && !hasActiveDelivery && !hasActiveMarketplaceDelivery;
 
     await locationRef.set({
         partnerId: uid,
+        partnerName: String(partner.name || partner.fullName || "Delivery Partner"),
         role: partner.role,
         online: true,
         available: effectiveAvailable,

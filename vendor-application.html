@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vendor Application | Dreypella Ride</title>
+<link rel="stylesheet" href="style.css">
+<style>
+:root{--navy:#081B5A;--red:#E31B23;--muted:#68738a;--line:#e4e8f0}
+body{margin:0;background:#f5f7fa;color:#15203b;font-family:Arial,sans-serif}
+header{background:var(--navy);color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center}
+header strong{font-size:20px;letter-spacing:.04em}header a{color:white;text-decoration:none}
+main{max-width:780px;margin:36px auto;padding:0 18px 48px}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:28px;box-shadow:0 8px 30px rgba(8,27,90,.06)}
+.eyebrow{color:var(--red);font-weight:700;font-size:12px;letter-spacing:.12em}
+h1{margin:10px 0 8px;color:var(--navy)}p{color:var(--muted);line-height:1.6}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.field{display:flex;flex-direction:column;gap:7px;margin:12px 0}.wide{grid-column:1/-1}
+label{font-size:13px;font-weight:700}input,select,textarea{width:100%;box-sizing:border-box;border:1px solid #ccd4e2;border-radius:9px;padding:12px;font:inherit;background:white}textarea{min-height:110px;resize:vertical}
+button{background:var(--red);color:white;border:0;border-radius:9px;padding:14px 20px;font-weight:700;cursor:pointer;width:100%;margin-top:12px}button:disabled{opacity:.6;cursor:wait}
+#applicationMessage{display:none;padding:12px;border-radius:9px;margin:14px 0;line-height:1.5}#applicationMessage.show{display:block}.success{background:#e8f7ee;color:#17683a}.error{background:#fff0f0;color:#b4232a}
+.note{background:#f5f7fa;padding:12px;border-radius:9px;font-size:13px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.panel{padding:20px}}
+</style>
+</head>
+<body>
+<header><strong>DREYPELLA <span style="color:#E31B23">RIDE</span></strong><a href="vendor-dashboard.html">Vendor Dashboard</a></header>
+<main>
+<section class="panel">
+<span class="eyebrow">MARKETPLACE PARTNER ONBOARDING</span>
+<h1>Apply to become a Dreypella vendor</h1>
+<p>Tell us about your store or business. An administrator will review your application. You can add your private pickup location and products after approval.</p>
+<div id="applicationMessage" role="status" aria-live="polite"></div>
+<form id="vendorApplicationForm">
+<div class="grid">
+<div class="field wide"><label for="businessName">Business / Store Name</label><input id="businessName" maxlength="150" required></div>
+<div class="field"><label for="category">Business Category</label><select id="category" required><option value="">Select category</option><option value="FOOD">Food</option><option value="FASHION">Fashion</option><option value="ELECTRONICS">Electronics</option><option value="GROCERIES">Groceries</option><option value="BEAUTY">Beauty / Cosmetics</option><option value="ACCESSORIES">Accessories</option><option value="SERVICES">Services</option><option value="OTHER">Other</option></select></div>
+<div class="field"><label for="phone">Business Phone</label><input id="phone" type="tel" maxlength="30" required></div>
+<div class="field"><label for="email">Business Email</label><input id="email" type="email" maxlength="254" required></div>
+<div class="field"><label for="country">Country</label><input id="country" value="Nigeria" required></div>
+<div class="field wide"><label for="addressLine">Business Address</label><input id="addressLine" maxlength="250" required></div>
+<div class="field"><label for="city">City</label><input id="city" maxlength="100" required></div>
+<div class="field"><label for="state">State</label><input id="state" maxlength="100" required></div>
+<div class="field wide"><label for="description">Describe your business and products</label><textarea id="description" maxlength="1500" required></textarea></div>
+</div>
+<div class="note">Submitting this form does not publish your products. Your vendor account must be approved first. Pickup address and coordinates are collected separately after approval.</div>
+<button id="submitApplication" type="submit">SUBMIT VENDOR APPLICATION</button>
+</form>
+</section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="vendor-application.js"></script>
+</body>
+</html>

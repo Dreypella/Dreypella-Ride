@@ -117,7 +117,7 @@ function startOrderListener(
     unsubscribeOrders =
         db
             .collection(
-                "orders"
+                "marketplaceOrders"
             )
 
             .where(
@@ -498,6 +498,8 @@ function createOrderCard(
 
         </div>
 
+        ${order.deliveryStatus ? `<div class="order-vendor">Delivery: <strong>${escapeHTML(String(order.deliveryStatus).replace(/_/g, " "))}</strong></div>` : ""}
+
 
         <div class="order-items">
 
@@ -532,11 +534,30 @@ function createOrderCard(
                 </span>
 
                 <strong>
-                    ₦${formatMoney(total)}
+                    ${total === null ? "Awaiting quote" : "₦" + formatMoney(total)}
                 </strong>
 
             </div>
 
+
+            ${order.deliveryQuoteStatus === "PENDING_CUSTOMER_ACCEPTANCE" ? `
+                <button class="view-order accept-quote" type="button">
+                    REVIEW &amp; ACCEPT QUOTE
+                </button>
+            ` : ""}
+
+            ${order.orderStatus === "AWAITING_PAYMENT" && order.paymentStatus !== "PAID" ? `
+                <button class="view-order pay-marketplace" type="button">
+                    PAY WITH WALLET
+                </button>
+                <a class="view-order fund-wallet-link" href="customer-wallet.html">FUND WALLET WITH PAYSTACK</a>
+            ` : ""}
+
+            ${String(order.deliveryStatus || "").toUpperCase() === "IN_TRANSIT" ? `
+                <button class="view-order show-delivery-code" type="button">
+                    SHOW DELIVERY CODE
+                </button>
+            ` : ""}
 
             <button
                 class="view-order"
@@ -550,26 +571,98 @@ function createOrderCard(
     `;
 
 
-    card
-        .querySelector(
-            ".view-order"
-        )
-        .addEventListener(
-            "click",
-            function() {
+    card.querySelector(".view-order:not(.accept-quote):not(.pay-marketplace):not(.show-delivery-code)")
+        .addEventListener("click", function() {
+            openOrderDetails(order);
+        });
 
-                openOrderDetails(
-                    order
-                );
+    const acceptQuoteButton = card.querySelector(".accept-quote");
+    if (acceptQuoteButton) {
+        acceptQuoteButton.addEventListener("click", function() {
+            acceptMarketplaceQuote(order, acceptQuoteButton);
+        });
+    }
 
-            }
-        );
+    const payButton = card.querySelector(".pay-marketplace");
+    if (payButton) {
+        payButton.addEventListener("click", function() {
+            payForMarketplaceOrder(order, payButton);
+        });
+    }
 
+    const deliveryCodeButton = card.querySelector(".show-delivery-code");
+    if (deliveryCodeButton) {
+        deliveryCodeButton.addEventListener("click", function() {
+            showMarketplaceDeliveryCode(order, deliveryCodeButton);
+        });
+    }
 
     return card;
 
 }
 
+
+async function showMarketplaceDeliveryCode(order, button) {
+    button.disabled = true;
+    button.textContent = "LOADING CODE...";
+    try {
+        const getCode = firebase.functions().httpsCallable("getMarketplaceDeliveryOtp");
+        const result = await getCode({ orderId: order.id });
+        const code = String(result.data?.deliveryOtp || "");
+        if (!/^\d{6}$/.test(code)) throw new Error("The delivery code is not available yet.");
+        alert("Your delivery verification code is " + code + ". Share it with your assigned delivery partner only when the order has arrived.");
+    } catch (error) {
+        console.error("Marketplace delivery code retrieval failed:", error);
+        alert(error.message || "Unable to retrieve your delivery code.");
+    } finally {
+        button.disabled = false;
+        button.textContent = "SHOW DELIVERY CODE";
+    }
+}
+
+async function acceptMarketplaceQuote(order, button) {
+    button.disabled = true;
+    button.textContent = "ACCEPTING...";
+    try {
+        const acceptQuote = firebase.functions().httpsCallable("acceptMarketplaceDeliveryQuote");
+        await acceptQuote({ orderId: order.id });
+        alert("Delivery quote accepted. You can now pay the confirmed order total with your wallet.");
+    } catch (error) {
+        console.error("Marketplace quote acceptance failed:", error);
+        alert(error.message || "Unable to accept this delivery quote.");
+        button.disabled = false;
+        button.textContent = "REVIEW & ACCEPT QUOTE";
+    }
+}
+
+async function payForMarketplaceOrder(order, button) {
+    const amount = Number(order.total);
+    if (!Number.isFinite(amount) || amount <= 0) {
+        alert("The confirmed order total is invalid.");
+        return;
+    }
+    button.disabled = true;
+    button.textContent = "PROCESSING...";
+    try {
+        const payWithWallet = firebase.functions().httpsCallable("payWithWallet");
+        const result = await payWithWallet({
+            paymentType: "MARKETPLACE",
+            amount,
+            reference: order.orderReference || ("DRM-" + order.id),
+            orderId: order.id,
+            item: "Marketplace Order"
+        });
+        if (!result.data || result.data.success !== true) {
+            throw new Error("Wallet payment was not confirmed.");
+        }
+        alert("Payment successful. Your order is now confirmed.");
+    } catch (error) {
+        console.error("Marketplace wallet payment failed:", error);
+        alert(error.message || "Unable to complete wallet payment.");
+        button.disabled = false;
+        button.textContent = "PAY WITH WALLET";
+    }
+}
 
 /*
 ==================================================
@@ -600,6 +693,12 @@ function openOrderDetails(
         getOrderTotal(
             order
         );
+
+    const deliveryAddressText = typeof order.deliveryAddress === "string"
+        ? order.deliveryAddress
+        : [order.deliveryAddress?.address, order.deliveryAddress?.city, order.deliveryAddress?.state, order.deliveryAddress?.country]
+            .filter(Boolean)
+            .join(", ");
 
 
     const vendorName =
@@ -722,6 +821,63 @@ function openOrderDetails(
         </div>
 
 
+        ${order.deliveryQuote ? `
+            <div class="detail-row">
+                <span>Fulfilment method</span>
+                <strong>${escapeHTML(order.deliveryQuote.fulfilmentMethod || "MANUAL")}</strong>
+            </div>
+            ${order.deliveryQuote.hub ? `
+                <div class="detail-row">
+                    <span>Consolidation hub</span>
+                    <strong>${escapeHTML(order.deliveryQuote.hub.name || "Marketplace Hub")}</strong>
+                </div>
+                <div class="detail-row">
+                    <span>Hub intake status</span>
+                    <strong>${escapeHTML(order.hubIntakeStatus || "PENDING")}</strong>
+                </div>
+                ${order.deliveryQuote.firstMilePlan ? `
+                    <div class="detail-row">
+                        <span>Vendor-to-hub responsibility</span>
+                        <strong>${escapeHTML(order.deliveryQuote.firstMilePlan.responsibility || "")}</strong>
+                    </div>
+                    <div class="detail-row">
+                        <span>First-mile cost payer</span>
+                        <strong>${escapeHTML(order.deliveryQuote.firstMilePlan.payer || "")}</strong>
+                    </div>
+                    <div class="detail-row">
+                        <span>Recorded first-mile cost</span>
+                        <strong>₦${Number(order.deliveryQuote.firstMilePlan.cost || 0).toLocaleString("en-NG")}</strong>
+                    </div>
+                ` : ""}
+            ` : ""}
+            ${order.deliveryQuote.routePlan ? `
+                <div class="detail-row">
+                    <span>Optimized road distance</span>
+                    <strong>${Number(order.deliveryQuote.routePlan.distanceKm || 0).toFixed(2)} km</strong>
+                </div>
+                <div class="detail-row">
+                    <span>Estimated travel time</span>
+                    <strong>${Math.round(Number(order.deliveryQuote.routePlan.durationMinutes || 0))} minutes</strong>
+                </div>
+                <div class="detail-row">
+                    <span>Vendor pickup sequence</span>
+                    <strong>${(order.deliveryQuote.routePlan.orderedVendorNames || []).map(escapeHTML).join(" → ")}</strong>
+                </div>
+                <div class="detail-row">
+                    <span>Package weight</span>
+                    <strong>${Number(order.deliveryQuote.routePlan.packageWeightKg || 0).toFixed(2)} kg</strong>
+                </div>
+            ` : ""}
+            ${order.deliveryQuote.notes ? `
+                <div class="detail-row">
+                    <span>Delivery quote notes</span>
+                    <strong>${escapeHTML(order.deliveryQuote.notes)}</strong>
+                </div>
+            ` : ""}
+        ` : ""}
+
+        ${order.deliveryStatus ? `<div class="detail-row"><span>Delivery status</span><strong>${escapeHTML(String(order.deliveryStatus).replace(/_/g, " "))}</strong></div>` : ""}
+
         <div class="detail-row">
 
             <span>
@@ -730,13 +886,21 @@ function openOrderDetails(
 
             <strong>
                 ${escapeHTML(
-                    order.paymentStatus ||
-                    "PAID"
+                    order.paymentStatus === "NOT_DUE"
+                        ? "AWAITING DELIVERY QUOTE"
+                        : (order.paymentStatus || "PAID")
                 )}
             </strong>
 
         </div>
 
+        ${order.paymentStatus === "REFUNDED" ? `
+            <div class="detail-row">
+                <span>Refunded to Dreypella wallet</span>
+                <strong>₦${Number(order.refundAmount || 0).toLocaleString("en-NG")}</strong>
+            </div>
+            ${order.refundReason ? `<div class="detail-row"><span>Refund reason</span><strong>${escapeHTML(order.refundReason)}</strong></div>` : ""}
+        ` : ""}
 
         ${
             order.deliveryAddress
@@ -750,7 +914,7 @@ function openOrderDetails(
 
                         <strong>
                             ${escapeHTML(
-                                order.deliveryAddress
+                                deliveryAddressText
                             )}
                         </strong>
 
@@ -889,7 +1053,7 @@ function openOrderDetails(
             </span>
 
             <strong>
-                ₦${formatMoney(total)}
+                ${total === null ? "Awaiting quote" : "₦" + formatMoney(total)}
             </strong>
 
         </div>
@@ -1081,6 +1245,18 @@ function normalizeStatus(
         PENDING_PAYMENT:
             "PENDING",
 
+        AWAITING_VENDOR_CONFIRMATION:
+            "PENDING",
+
+        AWAITING_DELIVERY_QUOTE:
+            "PENDING",
+
+        AWAITING_PAYMENT:
+            "PENDING",
+
+        AWAITING_CUSTOMER_QUOTE_ACCEPTANCE:
+            "PENDING",
+
         ORDERED:
             "PENDING",
 
@@ -1198,92 +1374,26 @@ ORDER TOTAL
 */
 
 
-function getOrderTotal(
-    order
-) {
-
-    /*
-     * The customer-facing total
-     * should be used first.
-     *
-     * This prevents exposing the
-     * vendor's internal revenue split.
-     */
-
-
-    if (
-        order.total !== undefined &&
-        order.total !== null
-    ) {
-
-        return Number(
-            order.total
-        );
-
+function getOrderTotal(order) {
+    if (order.total !== undefined && order.total !== null) {
+        return Number(order.total);
     }
-
-
-    if (
-        order.customerTotal !== undefined &&
-        order.customerTotal !== null
-    ) {
-
-        return Number(
-            order.customerTotal
-        );
-
+    if (order.customerTotal !== undefined && order.customerTotal !== null) {
+        return Number(order.customerTotal);
     }
-
-
-    if (
-        order.totalAmount !== undefined &&
-        order.totalAmount !== null
-    ) {
-
-        return Number(
-            order.totalAmount
-        );
-
+    if (order.totalAmount !== undefined && order.totalAmount !== null) {
+        return Number(order.totalAmount);
     }
-
-
-    const items =
-        Array.isArray(
-            order.items
-        )
-            ? order.items
-            : [];
-
-
-    return items.reduce(
-        function(total, item) {
-
-            const price =
-                Number(
-                    item.customerPrice ||
-                    item.price ||
-                    0
-                );
-
-
-            const quantity =
-                Number(
-                    item.quantity ||
-                    1
-                );
-
-
-            return (
-                total +
-                price * quantity
-            );
-
-        },
-        0
-    );
-
+    if (order.deliveryQuoteStatus && order.deliveryQuoteStatus !== "ACCEPTED") {
+        return null;
+    }
+    const items = Array.isArray(order.items) ? order.items : [];
+    return items.reduce(function(total, item) {
+        const price = Number(item.customerPrice || item.price || 0);
+        const quantity = Number(item.quantity || 1);
+        return total + price * quantity;
+    }, 0);
 }
-
 
 /*
 ==================================================

@@ -685,6 +685,12 @@ async function loadPricing() {
             pricing.extraWeightPerKg
         );
 
+        setInput("mediumPackageVolumeCm3", pricing.mediumPackageVolumeCm3);
+        setInput("largePackageVolumeCm3", pricing.largePackageVolumeCm3);
+        setInput("walkerMaxWeightKg", pricing.walkerMaxWeightKg);
+        setInput("riderMaxWeightKg", pricing.riderMaxWeightKg);
+        setInput("driverMaxWeightKg", pricing.driverMaxWeightKg);
+
 
         setInput(
             "partnerPercentage",
@@ -763,6 +769,12 @@ async function savePricing() {
         extraWeightPerKg:
             numberInput("extraWeightPerKg"),
 
+        mediumPackageVolumeCm3: numberInput("mediumPackageVolumeCm3"),
+        largePackageVolumeCm3: numberInput("largePackageVolumeCm3"),
+        walkerMaxWeightKg: numberInput("walkerMaxWeightKg"),
+        riderMaxWeightKg: numberInput("riderMaxWeightKg"),
+        driverMaxWeightKg: numberInput("driverMaxWeightKg"),
+
         partnerPercentage:
             numberInput("partnerPercentage"),
 
@@ -787,10 +799,11 @@ async function savePricing() {
 
 
     if (
-        pricing.partnerPercentage +
-        pricing.platformPercentage
-        !==
-        100
+        !Number.isFinite(pricing.partnerPercentage) ||
+        !Number.isFinite(pricing.platformPercentage) ||
+        pricing.partnerPercentage <= 0 ||
+        pricing.platformPercentage < 0 ||
+        Math.abs(pricing.partnerPercentage + pricing.platformPercentage - 100) > 0.0001
     ) {
 
         message.textContent =
@@ -810,6 +823,18 @@ async function savePricing() {
         pricing.riderDifferencePercentage,
         pricing.vehicleDifferencePercentage
     ];
+
+    if (
+        !Number.isFinite(pricing.mediumPackageVolumeCm3) || pricing.mediumPackageVolumeCm3 <= 0 ||
+        !Number.isFinite(pricing.largePackageVolumeCm3) || pricing.largePackageVolumeCm3 < pricing.mediumPackageVolumeCm3 ||
+        !Number.isFinite(pricing.walkerMaxWeightKg) || pricing.walkerMaxWeightKg <= 0 ||
+        !Number.isFinite(pricing.riderMaxWeightKg) || pricing.riderMaxWeightKg <= 0 ||
+        !Number.isFinite(pricing.driverMaxWeightKg) || pricing.driverMaxWeightKg <= 0
+    ) {
+        message.textContent = "Enter positive package volume thresholds and carrying capacities. Large volume must be at least the medium threshold.";
+        message.style.color = "#E31B23";
+        return;
+    }
 
     if (
         methodPercentages.some(
@@ -856,6 +881,13 @@ async function savePricing() {
                 pricing.largePackageFee,
             extraWeightPerKg:
                 pricing.extraWeightPerKg,
+            mediumPackageVolumeCm3: pricing.mediumPackageVolumeCm3,
+            largePackageVolumeCm3: pricing.largePackageVolumeCm3,
+            walkerMaxWeightKg: pricing.walkerMaxWeightKg,
+            riderMaxWeightKg: pricing.riderMaxWeightKg,
+            driverMaxWeightKg: pricing.driverMaxWeightKg,
+            partnerPercentage: pricing.partnerPercentage,
+            platformPercentage: pricing.platformPercentage,
             updatedAt:
                 pricing.updatedAt,
             updatedBy:

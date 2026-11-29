@@ -116,9 +116,12 @@ const vendorPrice =
     );
 
 const stockQuantity =
-    document.getElementById(
-        "stockQuantity"
-    );
+    document.getElementById("stockQuantity");
+
+const packageWeightKg = document.getElementById("packageWeightKg");
+const packageLengthCm = document.getElementById("packageLengthCm");
+const packageWidthCm = document.getElementById("packageWidthCm");
+const packageHeightCm = document.getElementById("packageHeightCm");
 
 const productVariants =
     document.getElementById(
@@ -289,9 +292,8 @@ function updateSummary() {
         allProducts.filter(
             function(product) {
 
-                return (
-                    product.status ===
-                    "ACTIVE"
+                return ["ACTIVE", "APPROVED"].includes(
+                    String(product.status || "").toUpperCase()
                 );
 
             }
@@ -395,8 +397,7 @@ function renderProducts() {
                 ) {
 
                     matchesStatus =
-                        product.status ===
-                        "ACTIVE" &&
+                        ["ACTIVE", "APPROVED"].includes(String(product.status || "").toUpperCase()) &&
                         Number(
                             product.stockQuantity ||
                             0
@@ -405,15 +406,12 @@ function renderProducts() {
                 }
 
 
-                if (
-                    status ===
-                    "INACTIVE"
-                ) {
+                if (status === "PENDING") {
+                    matchesStatus = String(product.status || "").toUpperCase() === "PENDING";
+                }
 
-                    matchesStatus =
-                        product.status ===
-                        "INACTIVE";
-
+                if (status === "INACTIVE") {
+                    matchesStatus = ["INACTIVE", "REJECTED"].includes(String(product.status || "").toUpperCase());
                 }
 
 
@@ -555,17 +553,17 @@ function createProductCard(
             "OUT OF STOCK";
 
     }
-    else if (
-        product.status !==
-        "ACTIVE"
-    ) {
-
-        statusClass =
-            "inactive";
-
-        statusText =
-            "INACTIVE";
-
+    else if (String(product.status || "").toUpperCase() === "PENDING") {
+        statusClass = "pending";
+        statusText = "PENDING REVIEW";
+    }
+    else if (String(product.status || "").toUpperCase() === "REJECTED") {
+        statusClass = "inactive";
+        statusText = "REJECTED";
+    }
+    else if (!["ACTIVE", "APPROVED"].includes(String(product.status || "").toUpperCase())) {
+        statusClass = "inactive";
+        statusText = "INACTIVE";
     }
 
 
@@ -687,7 +685,7 @@ function createProductCard(
                     type="button"
                     class="delete"
                 >
-                    DELETE
+                    DEACTIVATE
                 </button>
 
             </div>
@@ -805,9 +803,12 @@ function openEditProduct(
         "";
 
 
-    stockQuantity.value =
-        product.stockQuantity ||
-        0;
+    stockQuantity.value = product.stockQuantity ?? 0;
+
+    packageWeightKg.value = product.packageWeightKg ?? "";
+    packageLengthCm.value = product.packageLengthCm ?? "";
+    packageWidthCm.value = product.packageWidthCm ?? "";
+    packageHeightCm.value = product.packageHeightCm ?? "";
 
 
     productVariants.value =
@@ -1018,12 +1019,12 @@ async function saveProduct(
 
 
     if (
-        price < 0 ||
+        price <= 0 ||
         !Number.isFinite(price)
     ) {
 
         showFormMessage(
-            "Please enter a valid product price.",
+            "Please enter a product price greater than zero.",
             "error"
         );
 
@@ -1047,90 +1048,26 @@ async function saveProduct(
     }
 
 
-    const platformFee =
-        Number(
-            (
-                price *
-                PLATFORM_FEE_RATE
-            ).toFixed(2)
-        );
+    const variantsText = productVariants.value.trim();
+    const variants = variantsText
+        ? variantsText.split(",").map(item => item.trim()).filter(Boolean)
+        : [];
 
-
-    const customerPrice =
-        Number(
-            (
-                price +
-                platformFee
-            ).toFixed(2)
-        );
-
-
-    const variantsText =
-        productVariants.value.trim();
-
-
-    const variants =
-        variantsText
-            ? variantsText
-                .split(",")
-                .map(
-                    function(item) {
-
-                        return item.trim();
-
-                    }
-                )
-                .filter(Boolean)
-            : [];
-
-
-    const productData = {
-
-        name:
-            name,
-
-        category:
-            category,
-
-        description:
-            description,
-
-        vendorId:
-            user.uid,
-
-        vendorPrice:
-            price,
-
-        platformFeeRate:
-            5,
-
-        platformFee:
-            platformFee,
-
-        customerPrice:
-            customerPrice,
-
-        stockQuantity:
-            stock,
-
-        variants:
-            variants,
-
-        imageUrl:
-            productImage.value.trim() ||
-            "",
-
-        status:
-            productStatus.value,
-
-        updatedAt:
-            firebase.firestore
-                .FieldValue
-                .serverTimestamp()
-
+    const productPayload = {
+        productId: productId.value || "",
+        name,
+        category,
+        description,
+        vendorPrice: price,
+        stockQuantity: stock,
+        packageWeightKg: packageWeightKg.value.trim(),
+        packageLengthCm: packageLengthCm.value.trim(),
+        packageWidthCm: packageWidthCm.value.trim(),
+        packageHeightCm: packageHeightCm.value.trim(),
+        variants,
+        imageUrl: productImage.value.trim() || "",
+        status: productId.value && productStatus.value === "INACTIVE" ? "INACTIVE" : "PENDING"
     };
-
-
     saveProductButton.disabled =
         true;
 
@@ -1140,56 +1077,14 @@ async function saveProduct(
 
 
     try {
-
-        if (
-            productId.value
-        ) {
-
-            /*
-             * UPDATE
-             */
-
-            await db
-                .collection("products")
-                .doc(
-                    productId.value
-                )
-                .update(
-                    productData
-                );
-
-
-            showFormMessage(
-                "Product updated successfully.",
-                "success"
-            );
-
-        }
-        else {
-
-            /*
-             * CREATE
-             */
-
-            productData.createdAt =
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp();
-
-
-            await db
-                .collection("products")
-                .add(
-                    productData
-                );
-
-
-            showFormMessage(
-                "Product added successfully.",
-                "success"
-            );
-
-        }
+        const saveMarketplaceProduct = firebase.functions().httpsCallable("saveMarketplaceProduct");
+        const result = await saveMarketplaceProduct(productPayload);
+        showFormMessage(
+            result.data?.status === "INACTIVE"
+                ? "Product saved as inactive."
+                : (productId.value ? "Product updated and sent for admin review." : "Product submitted for admin review."),
+            "success"
+        );
 
 
         await loadProducts();
@@ -1246,7 +1141,7 @@ async function deleteProduct(
 
     const confirmed =
         window.confirm(
-            "Are you sure you want to delete this product?"
+            "Deactivate this product? It will be hidden from customers, while existing order records remain intact."
         );
 
 
@@ -1259,14 +1154,11 @@ async function deleteProduct(
 
     try {
 
-        await db
-            .collection("products")
-            .doc(id)
-            .delete();
-
+        const deactivateProduct = firebase.functions().httpsCallable("deactivateMarketplaceProduct");
+        await deactivateProduct({ productId: id });
 
         showMessage(
-            "Product deleted successfully.",
+            "Product deactivated successfully. Its order history has been preserved.",
             "success"
         );
 
@@ -1283,7 +1175,7 @@ async function deleteProduct(
 
 
         showMessage(
-            "Unable to delete product.",
+            "Unable to deactivate product.",
             "error"
         );
 

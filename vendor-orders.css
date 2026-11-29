@@ -1435,3 +1435,4 @@ body {
     }
 
 }
+.status-pending_confirmation{background:#FFF7E6;color:#D97706}.status-ready{background:#E8F7EE;color:#16803C}.status-unavailable{background:#FDECEC;color:#B42318}.status-delivered{background:#E8F7EE;color:#16803C}.order-actions .unavailable-action{border-color:#B42318;color:#B42318}

@@ -1375,3 +1375,31 @@ a {
     }
 
 }
+
+.vendor-fulfilment-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.vendor-fulfilment-actions .action-button {
+    min-height: 38px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: #081B5A;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.vendor-fulfilment-actions .action-button.secondary {
+    background: #FDECEC;
+    color: #B42318;
+}
+
+.vendor-fulfilment-actions .action-button:disabled {
+    opacity: .6;
+    cursor: wait;
+}

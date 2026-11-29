@@ -8,6 +8,8 @@ const adminWallet = require("./adminWallet");
 const adminWithdrawals = require("./adminWithdrawals");
 const adminRides = require("./adminRides");
 const rideExpiryCleanup = require("./rideExpiryCleanup");
+const marketplaceOrders = require("./marketplaceOrders");
+const marketplaceOrderCleanup = require("./marketplaceOrderCleanup");
 
 module.exports = {
     ...walletFunctions,
@@ -15,5 +17,7 @@ module.exports = {
     ...adminWallet,
     ...adminWithdrawals,
     ...adminRides,
-    ...rideExpiryCleanup
+    ...rideExpiryCleanup,
+    ...marketplaceOrders,
+    ...marketplaceOrderCleanup
 };

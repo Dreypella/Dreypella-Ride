@@ -1,1562 +1,184 @@
-/*
-=========================================================
-DREYPELLA RIDE
-VENDOR ORDER MANAGEMENT
-=========================================================
-
-Handles:
-
-- Vendor authentication
-- Realtime vendor orders
-- New orders
-- Accept / reject orders
-- Processing orders
-- Ready for pickup
-- Out for delivery
-- Completed orders
-- Cancelled orders
-- Order details
-- 5% platform fee
-- Vendor net earnings
-=========================================================
-*/
-
-
-/* =====================================================
-   FIREBASE
-===================================================== */
-
+/* Dreypella Ride - Vendor Marketplace Fulfilments */
 const auth = firebase.auth();
 const db = firebase.firestore();
-
-
-/* =====================================================
-   VENDOR STATE
-===================================================== */
-
-let currentVendor = null;
+let currentVendorId = null;
 let unsubscribeOrders = null;
-let currentOrderId = null;
+let currentFulfilment = null;
+let allFulfilments = [];
 
+const ordersContainer = document.getElementById("vendorOrders");
+const orderMessage = document.getElementById("orderMessage");
+const orderModal = document.getElementById("orderModal");
+const closeModalButton = document.getElementById("closeModal");
+const refreshButton = document.getElementById("refreshOrders");
+const filterSelect = document.getElementById("orderFilter");
+const modalReference = document.getElementById("modalOrderReference");
+const modalCustomerName = document.getElementById("modalCustomerName");
+const modalCustomerPhone = document.getElementById("modalCustomerPhone");
+const modalDeliveryAddress = document.getElementById("modalDeliveryAddress");
+const modalProducts = document.getElementById("modalProducts");
+const modalCustomerTotal = document.getElementById("modalCustomerTotal");
+const modalPlatformFee = document.getElementById("modalPlatformFee");
+const modalVendorEarnings = document.getElementById("modalVendorEarnings");
+const modalStatus = document.getElementById("modalStatus");
+const modalUpdateButton = document.getElementById("updateOrderStatus");
 
-/* =====================================================
-   PLATFORM FEE
-===================================================== */
-
-const PLATFORM_FEE_PERCENT = 5;
-
-
-/* =====================================================
-   PAGE ELEMENTS
-===================================================== */
-
-const ordersContainer =
-    document.getElementById("ordersContainer");
-
-const orderMessage =
-    document.getElementById("orderMessage");
-
-const orderModal =
-    document.getElementById("orderModal");
-
-const orderModalContent =
-    document.getElementById("orderModalContent");
-
-const closeOrderModal =
-    document.getElementById("closeOrderModal");
-
-
-/* =====================================================
-   AUTHENTICATION
-===================================================== */
-
-auth.onAuthStateChanged(
-    async function(user) {
-
-        if (!user) {
-
-            showMessage(
-                "Please login as a vendor."
-            );
-
-            setTimeout(
-                function() {
-
-                    window.location.href =
-                        "login.html";
-
-                },
-                1200
-            );
-
+auth.onAuthStateChanged(async user => {
+    if (!user) { window.location.href = "login.html"; return; }
+    currentVendorId = user.uid;
+    try {
+        const vendorDoc = await db.collection("vendors").doc(user.uid).get();
+        if (!vendorDoc.exists || String(vendorDoc.data()?.status || "").toUpperCase() !== "APPROVED") {
+            showMessage("An approved vendor account is required to view Marketplace fulfilments.");
+            ordersContainer.innerHTML = `<div class="empty-state">Your vendor account is not approved yet.</div>`;
             return;
-
         }
-
-
-        currentVendor = user;
-
-
         startVendorOrders();
-
+    } catch (error) {
+        console.error("Vendor order startup failed:", error);
+        showMessage(error.message || "Unable to load your Marketplace orders.");
     }
-);
-
-
-/* =====================================================
-   START REALTIME ORDERS
-===================================================== */
+});
 
 function startVendorOrders() {
-
-    if (!currentVendor) {
-
-        return;
-
-    }
-
-
-    if (unsubscribeOrders) {
-
-        unsubscribeOrders();
-
-    }
-
-
-    unsubscribeOrders =
-        db
-            .collection("marketplaceOrders")
-
-            .where(
-                "vendorId",
-                "==",
-                currentVendor.uid
-            )
-
-            .orderBy(
-                "createdAt",
-                "desc"
-            )
-
-            .onSnapshot(
-
-                function(snapshot) {
-
-                    const orders = [];
-
-
-                    snapshot.forEach(
-                        function(doc) {
-
-                            orders.push({
-
-                                id:
-                                    doc.id,
-
-                                ...doc.data()
-
-                            });
-
-                        }
-                    );
-
-
-                    renderOrders(
-                        orders
-                    );
-
-                },
-
-                function(error) {
-
-                    console.error(
-                        "Vendor order listener error:",
-                        error
-                    );
-
-
-                    /*
-                     * Some Firestore projects may
-                     * require a composite index for
-                     * vendorId + createdAt.
-                     *
-                     * Retry without orderBy.
-                     */
-
-                    startSimpleOrderListener();
-
-                }
-
-            );
-
-}
-
-
-/* =====================================================
-   FALLBACK ORDER LISTENER
-===================================================== */
-
-function startSimpleOrderListener() {
-
-    if (!currentVendor) {
-
-        return;
-
-    }
-
-
-    if (unsubscribeOrders) {
-
-        unsubscribeOrders();
-
-    }
-
-
-    unsubscribeOrders =
-        db
-            .collection("marketplaceOrders")
-
-            .where(
-                "vendorId",
-                "==",
-                currentVendor.uid
-            )
-
-            .onSnapshot(
-
-                function(snapshot) {
-
-                    const orders = [];
-
-
-                    snapshot.forEach(
-                        function(doc) {
-
-                            orders.push({
-
-                                id:
-                                    doc.id,
-
-                                ...doc.data()
-
-                            });
-
-                        }
-                    );
-
-
-                    orders.sort(
-                        function(a, b) {
-
-                            return getMillis(
-                                b.createdAt
-                            )
-                            -
-                            getMillis(
-                                a.createdAt
-                            );
-
-                        }
-                    );
-
-
-                    renderOrders(
-                        orders
-                    );
-
-                },
-
-                function(error) {
-
-                    console.error(
-                        "Unable to load vendor orders:",
-                        error
-                    );
-
-
-                    showMessage(
-                        "Unable to load your orders."
-                    );
-
-                }
-
-            );
-
-}
-
-
-/* =====================================================
-   RENDER ORDERS
-===================================================== */
-
-function renderOrders(
-    orders
-) {
-
-    if (!ordersContainer) {
-
-        return;
-
-    }
-
-
-    ordersContainer.innerHTML = "";
-
-
-    if (orders.length === 0) {
-
-        ordersContainer.innerHTML = `
-
-            <div class="empty-orders">
-
-                <h3>
-                    No orders yet
-                </h3>
-
-                <p>
-                    Customer orders will appear here
-                    when they purchase your products.
-                </p>
-
-            </div>
-
-        `;
-
-        return;
-
-    }
-
-
-    orders.forEach(
-        function(order) {
-
-            const card =
-                createOrderCard(
-                    order
-                );
-
-
-            ordersContainer.appendChild(
-                card
-            );
-
-        }
-    );
-
-}
-
-
-/* =====================================================
-   CREATE ORDER CARD
-===================================================== */
-
-function createOrderCard(
-    order
-) {
-
-    const card =
-        document.createElement(
-            "div"
-        );
-
-
-    card.className =
-        "vendor-order-card";
-
-
-    const customerName =
-        escapeHTML(
-            order.customerName ||
-            "Customer"
-        );
-
-
-    const status =
-        order.status ||
-        "PENDING";
-
-
-    const total =
-        Number(
-            order.customerTotal ||
-            order.totalAmount ||
-            0
-        );
-
-
-    const platformFee =
-        calculatePlatformFee(
-            total
-        );
-
-
-    const vendorNet =
-        calculateVendorNet(
-            total
-        );
-
-
-    card.innerHTML = `
-
-        <div class="order-card-top">
-
-            <div>
-
-                <span class="order-label">
-                    ORDER
-                </span>
-
-                <h3>
-                    ${escapeHTML(
-                        order.orderReference ||
-                        order.id
-                    )}
-                </h3>
-
-            </div>
-
-
-            <span class="
-                order-status
-                status-${status.toLowerCase()}
-            ">
-
-                ${formatStatus(status)}
-
-            </span>
-
-        </div>
-
-
-        <div class="order-customer">
-
-            <strong>
-                ${customerName}
-            </strong>
-
-            <span>
-                ${escapeHTML(
-                    order.customerPhone ||
-                    "Phone unavailable"
-                )}
-            </span>
-
-        </div>
-
-
-        <div class="order-summary">
-
-            <div>
-
-                <span>
-                    Items
-                </span>
-
-                <strong>
-                    ${getItemCount(order)}
-                </strong>
-
-            </div>
-
-
-            <div>
-
-                <span>
-                    Customer Total
-                </span>
-
-                <strong>
-                    ₦${formatMoney(total)}
-                </strong>
-
-            </div>
-
-
-            <div>
-
-                <span>
-                    Your Earnings
-                </span>
-
-                <strong>
-                    ₦${formatMoney(vendorNet)}
-                </strong>
-
-            </div>
-
-        </div>
-
-
-        <div class="order-card-actions">
-
-            <button
-                type="button"
-                class="view-order"
-            >
-
-                VIEW ORDER
-
-            </button>
-
-
-            ${getPrimaryAction(
-                order
-            )}
-
-        </div>
-
-    `;
-
-
-    const viewButton =
-        card.querySelector(
-            ".view-order"
-        );
-
-
-    viewButton.addEventListener(
-        "click",
-        function() {
-
-            openOrderDetails(
-                order
-            );
-
-        }
-    );
-
-
-    const actionButton =
-        card.querySelector(
-            ".order-primary-action"
-        );
-
-
-    if (actionButton) {
-
-        actionButton.addEventListener(
-            "click",
-            function() {
-
-                updateOrderStatus(
-                    order.id,
-                    getNextStatus(
-                        order.status
-                    )
-                );
-
-            }
-        );
-
-    }
-
-
-    const rejectButton =
-        card.querySelector(
-            ".reject-order"
-        );
-
-
-    if (rejectButton) {
-
-        rejectButton.addEventListener(
-            "click",
-            function() {
-
-                rejectOrder(
-                    order.id
-                );
-
-            }
-        );
-
-    }
-
-
-    return card;
-
-}
-
-
-/* =====================================================
-   PRIMARY ACTION
-===================================================== */
-
-function getPrimaryAction(
-    order
-) {
-
-    const status =
-        order.status ||
-        "PENDING";
-
-
-    switch (status) {
-
-        case "PENDING":
-
-            return `
-
-                <button
-                    type="button"
-                    class="order-primary-action"
-                >
-
-                    ACCEPT ORDER
-
-                </button>
-
-                <button
-                    type="button"
-                    class="reject-order"
-                >
-
-                    REJECT
-
-                </button>
-
-            `;
-
-
-        case "ACCEPTED":
-
-            return `
-
-                <button
-                    type="button"
-                    class="order-primary-action"
-                >
-
-                    START PROCESSING
-
-                </button>
-
-            `;
-
-
-        case "PROCESSING":
-
-            return `
-
-                <button
-                    type="button"
-                    class="order-primary-action"
-                >
-
-                    READY FOR PICKUP
-
-                </button>
-
-            `;
-
-
-        case "READY_FOR_PICKUP":
-
-            return `
-
-                <button
-                    type="button"
-                    class="order-primary-action"
-                >
-
-                    MARK OUT FOR DELIVERY
-
-                </button>
-
-            `;
-
-
-        case "OUT_FOR_DELIVERY":
-
-            return `
-
-                <button
-                    type="button"
-                    class="order-primary-action"
-                >
-
-                    COMPLETE ORDER
-
-                </button>
-
-            `;
-
-
-        default:
-
-            return "";
-
-    }
-
-}
-
-
-/* =====================================================
-   NEXT STATUS
-===================================================== */
-
-function getNextStatus(
-    status
-) {
-
-    switch (status) {
-
-        case "PENDING":
-            return "ACCEPTED";
-
-        case "ACCEPTED":
-            return "PROCESSING";
-
-        case "PROCESSING":
-            return "READY_FOR_PICKUP";
-
-        case "READY_FOR_PICKUP":
-            return "OUT_FOR_DELIVERY";
-
-        case "OUT_FOR_DELIVERY":
-            return "COMPLETED";
-
-        default:
-            return null;
-
-    }
-
-}
-
-
-/* =====================================================
-   UPDATE ORDER STATUS
-===================================================== */
-
-async function updateOrderStatus(
-    orderId,
-    newStatus
-) {
-
-    if (!orderId || !newStatus) {
-
-        return;
-
-    }
-
-
-    try {
-
-        const orderReference =
-            db
-                .collection(
-                    "marketplaceOrders"
-                )
-                .doc(
-                    orderId
-                );
-
-
-        await orderReference.update({
-
-            status:
-                newStatus,
-
-            updatedAt:
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp(),
-
-            statusHistory:
-                firebase.firestore
-                    .FieldValue
-                    .arrayUnion({
-
-                        status:
-                            newStatus,
-
-                        changedBy:
-                            currentVendor.uid,
-
-                        changedAt:
-                            new Date()
-
-                    })
-
+    if (unsubscribeOrders) unsubscribeOrders();
+    ordersContainer.innerHTML = `<div class="loading-state"><p>Loading Marketplace fulfilments...</p></div>`;
+    unsubscribeOrders = db.collectionGroup("vendorFulfilments")
+        .where("vendorId", "==", currentVendorId)
+        .onSnapshot(snapshot => {
+            allFulfilments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            allFulfilments.sort((a, b) => getMillis(b.createdAt) - getMillis(a.createdAt));
+            renderOrders();
+        }, error => {
+            console.error("Vendor fulfilments listener failed:", error);
+            showMessage(error.message || "Unable to load your Marketplace orders.");
+            ordersContainer.innerHTML = `<div class="empty-state">Unable to load your orders.</div>`;
         });
-
-
-        showMessage(
-            "Order updated successfully."
-        );
-
-
-    }
-    catch(error) {
-
-        console.error(
-            "Order status update error:",
-            error
-        );
-
-
-        showMessage(
-            "Unable to update this order."
-        );
-
-    }
-
 }
 
-
-/* =====================================================
-   REJECT ORDER
-===================================================== */
-
-async function rejectOrder(
-    orderId
-) {
-
-    const confirmed =
-        window.confirm(
-            "Are you sure you want to reject this order?"
-        );
-
-
-    if (!confirmed) {
-
+function renderOrders() {
+    const filter = filterSelect.value;
+    const filtered = allFulfilments.filter(item => filter === "ALL" || statusMatchesFilter(item.status, filter));
+    updateSummary(allFulfilments);
+    ordersContainer.innerHTML = "";
+    if (!filtered.length) {
+        ordersContainer.innerHTML = `<div class="empty-state"><strong>No orders found</strong><p>New customer orders will appear here.</p></div>`;
         return;
-
     }
-
-
-    try {
-
-        await db
-            .collection(
-                "marketplaceOrders"
-            )
-            .doc(
-                orderId
-            )
-            .update({
-
-                status:
-                    "CANCELLED",
-
-                cancellationReason:
-                    "Rejected by vendor",
-
-                cancelledBy:
-                    "VENDOR",
-
-                updatedAt:
-                    firebase.firestore
-                        .FieldValue
-                        .serverTimestamp(),
-
-                statusHistory:
-                    firebase.firestore
-                        .FieldValue
-                        .arrayUnion({
-
-                            status:
-                                "CANCELLED",
-
-                            changedBy:
-                                currentVendor.uid,
-
-                            changedAt:
-                                new Date()
-
-                        })
-
-            });
-
-
-        showMessage(
-            "Order rejected."
-        );
-
-    }
-    catch(error) {
-
-        console.error(
-            "Reject order error:",
-            error
-        );
-
-
-        showMessage(
-            "Unable to reject order."
-        );
-
-    }
-
+    filtered.forEach(item => ordersContainer.appendChild(createOrderCard(item)));
 }
 
+function statusMatchesFilter(status, filter) {
+    const value = String(status || "").toUpperCase();
+    if (filter === "PENDING") return value === "PENDING_CONFIRMATION";
+    if (filter === "ACCEPTED" || filter === "PREPARING" || filter === "READY_FOR_PICKUP") return value === "READY";
+    if (filter === "COMPLETED") return value === "DELIVERED";
+    if (filter === "CANCELLED") return ["CANCELLED", "UNAVAILABLE"].includes(value);
+    return value === filter;
+}
 
-/* =====================================================
-   ORDER DETAILS
-===================================================== */
+function updateSummary(items) {
+    document.getElementById("totalOrders").textContent = items.length;
+    document.getElementById("pendingOrders").textContent = items.filter(x => x.status === "PENDING_CONFIRMATION").length;
+    document.getElementById("preparingOrders").textContent = items.filter(x => x.status === "READY").length;
+    document.getElementById("completedOrders").textContent = items.filter(x => x.status === "DELIVERED").length;
+}
 
-function openOrderDetails(
-    order
-) {
-
-    if (!orderModal) {
-
-        return;
-
-    }
-
-
-    currentOrderId =
-        order.id;
-
-
-    const customerTotal =
-        Number(
-            order.customerTotal ||
-            order.totalAmount ||
-            0
-        );
-
-
-    /*
-     * IMPORTANT:
-     *
-     * The 5% fee is calculated
-     * automatically.
-     */
-
-    const platformFee =
-        calculatePlatformFee(
-            customerTotal
-        );
-
-
-    const vendorNet =
-        calculateVendorNet(
-            customerTotal
-        );
-
-
-    orderModalContent.innerHTML = `
-
-        <div class="order-details">
-
-            <div class="order-details-header">
-
-                <span>
-                    ORDER REFERENCE
-                </span>
-
-                <strong>
-                    ${escapeHTML(
-                        order.orderReference ||
-                        order.id
-                    )}
-                </strong>
-
-            </div>
-
-
-            <div class="order-detail-section">
-
-                <h3>
-                    Customer
-                </h3>
-
-                <p>
-                    ${escapeHTML(
-                        order.customerName ||
-                        "Customer"
-                    )}
-                </p>
-
-                <p>
-                    ${escapeHTML(
-                        order.customerPhone ||
-                        "Phone unavailable"
-                    )}
-                </p>
-
-            </div>
-
-
-            <div class="order-detail-section">
-
-                <h3>
-                    Delivery Address
-                </h3>
-
-                <p>
-                    ${escapeHTML(
-                        getDeliveryAddress(
-                            order
-                        )
-                    )}
-                </p>
-
-            </div>
-
-
-            <div class="order-detail-section">
-
-                <h3>
-                    Products
-                </h3>
-
-                ${renderOrderItems(
-                    order.items
-                )}
-
-            </div>
-
-
-            <div class="order-financials">
-
-                <div>
-
-                    <span>
-                        Customer Paid
-                    </span>
-
-                    <strong>
-                        ₦${formatMoney(
-                            customerTotal
-                        )}
-                    </strong>
-
-                </div>
-
-
-                <div>
-
-                    <span>
-                        Platform Charge (5%)
-                    </span>
-
-                    <strong>
-                        ₦${formatMoney(
-                            platformFee
-                        )}
-                    </strong>
-
-                </div>
-
-
-                <div class="vendor-total">
-
-                    <span>
-                        Vendor Earnings
-                    </span>
-
-                    <strong>
-                        ₦${formatMoney(
-                            vendorNet
-                        )}
-                    </strong>
-
-                </div>
-
-            </div>
-
-
-            <div class="order-detail-section">
-
-                <h3>
-                    Status
-                </h3>
-
-                <strong>
-                    ${formatStatus(
-                        order.status
-                    )}
-                </strong>
-
-            </div>
-
+function createOrderCard(item) {
+    const card = document.createElement("article");
+    card.className = "order-item";
+    const subtotal = Number(item.subtotal || 0);
+    const platformFee = Number(item.platformFee || 0);
+    const status = String(item.status || "PENDING_CONFIRMATION").toUpperCase();
+    const actions = status === "PENDING_CONFIRMATION"
+        ? `<button type="button" class="view-order ready-action">CONFIRM READY</button><button type="button" class="view-order unavailable-action">CANNOT FULFIL</button>`
+        : "";
+    card.innerHTML = `
+        <div class="order-top">
+            <div><div class="order-reference">${escapeHTML(item.orderReference || item.orderId || item.id)}</div><div class="order-date">${formatDate(item.createdAt)}</div></div>
+            <span class="order-status status-${status.toLowerCase()}">${escapeHTML(status.replace(/_/g, " "))}</span>
         </div>
-
+        <div class="order-body">
+            <div class="order-info"><span>Customer</span><strong>${escapeHTML(item.customerName || "Marketplace customer")}</strong></div>
+            <div class="order-info"><span>Items</span><strong>${getItemCount(item)}</strong></div>
+            <div class="order-info"><span>Your product earnings</span><strong>₦${formatMoney(subtotal)}</strong></div>
+        </div>
+        <div class="order-actions"><button type="button" class="view-order details-action">VIEW ORDER</button>${actions}</div>
     `;
-
-
-    orderModal.classList.remove(
-        "hidden"
-    );
-
+    card.querySelector(".details-action").addEventListener("click", () => openOrderDetails(item));
+    const readyButton = card.querySelector(".ready-action");
+    if (readyButton) readyButton.addEventListener("click", () => updateReadiness(item, "READY", readyButton));
+    const unavailableButton = card.querySelector(".unavailable-action");
+    if (unavailableButton) unavailableButton.addEventListener("click", () => {
+        if (window.confirm("Confirm that your store cannot fulfil this order? Dreypella will review the order and restore reserved stock.")) updateReadiness(item, "UNAVAILABLE", unavailableButton);
+    });
+    return card;
 }
 
+function openOrderDetails(item) {
+    currentFulfilment = item;
+    const subtotal = Number(item.subtotal || 0);
+    const platformFee = Number(item.platformFee || 0);
+    modalReference.textContent = item.orderReference || item.orderId || item.id;
+    modalCustomerName.textContent = item.customerName || "Marketplace customer";
+    modalCustomerPhone.textContent = "Customer contact is coordinated through Dreypella";
+    modalDeliveryAddress.textContent = "Delivery details are managed by Dreypella after all vendors confirm readiness.";
+    modalProducts.innerHTML = (Array.isArray(item.items) ? item.items : []).map(product => {
+        const quantity = Number(product.quantity || 1);
+        const price = Number(product.vendorPrice || 0);
+        return `<div class="modal-product"><div><strong>${escapeHTML(product.name || "Product")}</strong><span>Qty: ${quantity}</span></div><strong>₦${formatMoney(price * quantity)}</strong></div>`;
+    }).join("") || `<p>No product lines were found.</p>`;
+    modalCustomerTotal.textContent = "₦" + formatMoney(subtotal + platformFee);
+    modalPlatformFee.textContent = "₦" + formatMoney(platformFee);
+    modalVendorEarnings.textContent = "₦" + formatMoney(subtotal);
+    modalStatus.value = item.status || "PENDING_CONFIRMATION";
+    modalStatus.disabled = true;
+    modalUpdateButton.style.display = item.status === "PENDING_CONFIRMATION" ? "block" : "none";
+    modalUpdateButton.textContent = "CONFIRM READY";
+    orderModal.classList.remove("hidden");
+}
 
-/* =====================================================
-   ORDER ITEMS
-===================================================== */
-
-function renderOrderItems(
-    items
-) {
-
-    if (
-        !Array.isArray(items) ||
-        items.length === 0
-    ) {
-
-        return `
-
-            <p>
-                Product information unavailable.
-            </p>
-
-        `;
-
+async function updateReadiness(item, readiness, button) {
+    if (!item.orderId) { showMessage("The Marketplace order reference is missing."); return; }
+    button.disabled = true;
+    const original = button.textContent;
+    button.textContent = "SAVING...";
+    try {
+        const callable = firebase.functions().httpsCallable("updateMarketplaceVendorReadiness");
+        await callable({ orderId: item.orderId, readiness });
+        showMessage(readiness === "READY" ? "Your store has confirmed the items are ready." : "You marked this order as unavailable. Dreypella will review it.", true);
+        if (currentFulfilment && currentFulfilment.orderId === item.orderId) closeOrderModal();
+    } catch (error) {
+        console.error("Vendor readiness update failed:", error);
+        showMessage(error.message || "Unable to update this order.");
+        button.disabled = false;
+        button.textContent = original;
     }
-
-
-    return items.map(
-        function(item) {
-
-            const quantity =
-                Number(
-                    item.quantity || 1
-                );
-
-
-            const price =
-                Number(
-                    item.price || 0
-                );
-
-
-            return `
-
-                <div class="order-product">
-
-                    <strong>
-                        ${escapeHTML(
-                            item.name ||
-                            "Product"
-                        )}
-                    </strong>
-
-                    <span>
-                        ${quantity}
-                        ×
-                        ₦${formatMoney(price)}
-                    </span>
-
-                </div>
-
-            `;
-
-        }
-    ).join("");
-
 }
 
+modalUpdateButton.addEventListener("click", () => {
+    if (currentFulfilment) updateReadiness(currentFulfilment, "READY", modalUpdateButton);
+});
 
-/* =====================================================
-   DELIVERY ADDRESS
-===================================================== */
+function closeOrderModal() { orderModal.classList.add("hidden"); currentFulfilment = null; }
+closeModalButton.addEventListener("click", closeOrderModal);
+orderModal.querySelector(".modal-overlay").addEventListener("click", closeOrderModal);
+refreshButton.addEventListener("click", startVendorOrders);
+filterSelect.addEventListener("change", renderOrders);
 
-function getDeliveryAddress(
-    order
-) {
-
-    if (
-        order.deliveryAddress
-    ) {
-
-        if (
-            typeof order.deliveryAddress ===
-            "string"
-        ) {
-
-            return order.deliveryAddress;
-
-        }
-
-
-        return [
-
-            order.deliveryAddress.address,
-
-            order.deliveryAddress.city,
-
-            order.deliveryAddress.state
-
-        ]
-
-        .filter(Boolean)
-
-        .join(", ");
-
-    }
-
-
-    return (
-        order.address ||
-        "Delivery address unavailable"
-    );
-
+function getItemCount(item) {
+    return (Array.isArray(item.items) ? item.items : []).reduce((sum, product) => sum + Number(product.quantity || 0), 0);
+}
+function formatMoney(value) { return Number(value || 0).toLocaleString("en-NG", { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+function getMillis(value) { return value && typeof value.toMillis === "function" ? value.toMillis() : (value ? new Date(value).getTime() : 0); }
+function formatDate(value) { const millis = getMillis(value); return Number.isFinite(millis) && millis > 0 ? new Date(millis).toLocaleString("en-NG") : "Date unavailable"; }
+function escapeHTML(value) { return String(value ?? "").replace(/[&<>"\x27]/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "\x27": "&#39;" }[character])); }
+function showMessage(text, success = false) {
+    orderMessage.textContent = text;
+    orderMessage.className = "order-message show";
+    orderMessage.style.background = success ? "#E8F7EE" : "#FFF3F3";
+    orderMessage.style.color = success ? "#16803C" : "#E31B23";
+    setTimeout(() => { orderMessage.className = "order-message"; }, 5000);
 }
 
-
-/* =====================================================
-   PLATFORM FEE
-===================================================== */
-
-function calculatePlatformFee(
-    amount
-) {
-
-    const value =
-        Number(
-            amount || 0
-        );
-
-
-    return (
-        value *
-        PLATFORM_FEE_PERCENT /
-        100
-    );
-
-}
-
-
-/* =====================================================
-   VENDOR NET
-===================================================== */
-
-function calculateVendorNet(
-    amount
-) {
-
-    const value =
-        Number(
-            amount || 0
-        );
-
-
-    const fee =
-        calculatePlatformFee(
-            value
-        );
-
-
-    return (
-        value -
-        fee
-    );
-
-}
-
-
-/* =====================================================
-   FORMAT STATUS
-===================================================== */
-
-function formatStatus(
-    status
-) {
-
-    const statuses = {
-
-        PENDING:
-            "New Order",
-
-        ACCEPTED:
-            "Accepted",
-
-        PROCESSING:
-            "Processing",
-
-        READY_FOR_PICKUP:
-            "Ready for Pickup",
-
-        OUT_FOR_DELIVERY:
-            "Out for Delivery",
-
-        COMPLETED:
-            "Completed",
-
-        CANCELLED:
-            "Cancelled"
-
-    };
-
-
-    return (
-        statuses[status] ||
-        "Processing"
-    );
-
-}
-
-
-/* =====================================================
-   ITEM COUNT
-===================================================== */
-
-function getItemCount(
-    order
-) {
-
-    if (
-        !Array.isArray(
-            order.items
-        )
-    ) {
-
-        return 0;
-
-    }
-
-
-    return order.items.reduce(
-        function(total, item) {
-
-            return (
-                total +
-                Number(
-                    item.quantity || 1
-                )
-            );
-
-        },
-        0
-    );
-
-}
-
-
-/* =====================================================
-   MONEY
-===================================================== */
-
-function formatMoney(
-    amount
-) {
-
-    return Number(
-        amount || 0
-    ).toLocaleString(
-        "en-NG",
-        {
-
-            minimumFractionDigits:
-                0,
-
-            maximumFractionDigits:
-                2
-
-        }
-    );
-
-}
-
-
-/* =====================================================
-   TIMESTAMP
-===================================================== */
-
-function getMillis(
-    timestamp
-) {
-
-    if (
-        !timestamp
-    ) {
-
-        return 0;
-
-    }
-
-
-    if (
-        timestamp.toMillis
-    ) {
-
-        return timestamp.toMillis();
-
-    }
-
-
-    if (
-        timestamp.toDate
-    ) {
-
-        return timestamp
-            .toDate()
-            .getTime();
-
-    }
-
-
-    const date =
-        new Date(
-            timestamp
-        );
-
-
-    return isNaN(
-        date.getTime()
-    )
-        ? 0
-        : date.getTime();
-
-}
-
-
-/* =====================================================
-   MESSAGE
-===================================================== */
-
-function showMessage(
-    message
-) {
-
-    if (!orderMessage) {
-
-        return;
-
-    }
-
-
-    orderMessage.textContent =
-        message;
-
-
-    orderMessage.className =
-        "order-message";
-
-
-    setTimeout(
-        function() {
-
-            orderMessage.textContent =
-                "";
-
-        },
-        3500
-    );
-
-}
-
-
-/* =====================================================
-   CLOSE MODAL
-===================================================== */
-
-if (closeOrderModal) {
-
-    closeOrderModal.addEventListener(
-        "click",
-        function() {
-
-            orderModal.classList.add(
-                "hidden"
-            );
-
-            currentOrderId =
-                null;
-
-        }
-    );
-
-}
-
-
-/* =====================================================
-   CLOSE WHEN CLICKING OUTSIDE
-===================================================== */
-
-if (orderModal) {
-
-    orderModal.addEventListener(
-        "click",
-        function(event) {
-
-            if (
-                event.target ===
-                orderModal
-            ) {
-
-                orderModal.classList.add(
-                    "hidden"
-                );
-
-                currentOrderId =
-                    null;
-
-            }
-
-        }
-    );
-
-}
-
-
-/* =====================================================
-   HTML SECURITY
-===================================================== */
-
-function escapeHTML(
-    value
-) {
-
-    if (
-        value === undefined ||
-        value === null
-    ) {
-
-        return "";
-
-    }
-
-
-    return String(value)
-
-        .replace(
-            /&/g,
-            "&amp;"
-        )
-
-        .replace(
-            /</g,
-            "&lt;"
-        )
-
-        .replace(
-            />/g,
-            "&gt;"
-        )
-
-        .replace(
-            /"/g,
-            "&quot;"
-        )
-
-        .replace(
-            /'/g,
-            "&#039;"
-        );
-
-}
-
-
-/* =====================================================
-   CLEANUP
-===================================================== */
-
-window.addEventListener(
-    "beforeunload",
-    function() {
-
-        if (
-            unsubscribeOrders
-        ) {
-
-            unsubscribeOrders();
-
-        }
-
-    }
-);
+window.addEventListener("beforeunload", () => { if (unsubscribeOrders) unsubscribeOrders(); });

@@ -147,6 +147,10 @@ let productsCache = [];
 
 let ordersCache = [];
 
+let deliveryJobsCache = [];
+
+let deliveryPartnersCache = [];
+
 let categoriesCache = [];
 
 
@@ -239,6 +243,10 @@ function initializeAdminMarketplace() {
     loadProducts();
 
     loadOrders();
+
+    loadDeliveryJobs();
+
+    loadAvailableDeliveryPartners();
 
     loadCategories();
 
@@ -490,6 +498,16 @@ function renderVendors() {
                         ""
                     }
 
+                    ${status === "PENDING" ? `
+                        <button
+                            class="action-button reject"
+                            data-action="reject-vendor"
+                            data-id="${vendor.id}"
+                        >
+                            REJECT
+                        </button>
+                    ` : ""}
+
                 </div>
 
             `;
@@ -512,44 +530,15 @@ function renderVendors() {
 */
 
 
-async function updateVendorStatus(
-    vendorId,
-    status
-) {
-
+async function updateVendorStatus(vendorId, status) {
     try {
-
-        await db
-            .collection("vendors")
-            .doc(vendorId)
-            .update({
-
-                status:
-                    status,
-
-                updatedAt:
-                    firebase.firestore
-                        .FieldValue
-                        .serverTimestamp()
-
-            });
-
-
+        const updateStatus = firebase.functions().httpsCallable("updateMarketplaceVendorStatus");
+        await updateStatus({ vendorId, status });
+        alert("Vendor status updated to " + status + ".");
+    } catch (error) {
+        console.error("Vendor status error:", error);
+        alert(error.message || "Unable to update vendor.");
     }
-    catch(error) {
-
-        console.error(
-            "Vendor status error:",
-            error
-        );
-
-
-        alert(
-            "Unable to update vendor."
-        );
-
-    }
-
 }
 
 
@@ -651,7 +640,7 @@ function renderProducts() {
                 ) {
 
                     return Number(
-                        product.stock || 0
+                        product.stockQuantity ?? product.stock ?? 0
                     ) <= 0;
 
                 }
@@ -719,7 +708,7 @@ function renderProducts() {
 
             const stock =
                 Number(
-                    product.stock || 0
+                    product.stockQuantity ?? product.stock ?? 0
                 );
 
 
@@ -860,10 +849,10 @@ function renderProducts() {
                         `
                         <button
                             class="action-button reject"
-                            data-action="reject-product"
+                            data-action="${status === "APPROVED" ? "deactivate-product" : "reject-product"}"
                             data-id="${product.id}"
                         >
-                            REJECT
+                            ${status === "APPROVED" ? "DEACTIVATE" : "REJECT"}
                         </button>
                         `
 
@@ -894,102 +883,55 @@ function renderProducts() {
 */
 
 
-async function updateProductStatus(
-    productId,
-    status
-) {
-
+async function updateProductStatus(productId, status) {
     try {
-
-        const product =
-            productsCache.find(
-                function(item) {
-
-                    return (
-                        item.id ===
-                        productId
-                    );
-
-                }
-            );
-
-
-        const updates = {
-
-            status:
-                status,
-
-            updatedAt:
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp()
-
-        };
-
-
-        /*
-            When product is approved,
-            automatically preserve the
-            5% pricing structure.
-        */
-
-
-        if (
-            product
-        ) {
-
-            const vendorPrice =
-                Number(
-                    product.vendorPrice ??
-                    product.price ??
-                    0
-                );
-
-
-            const fee =
-                calculatePlatformFee(
-                    vendorPrice
-                );
-
-
-            updates.platformFeePercent =
-                PLATFORM_FEE_PERCENT;
-
-
-            updates.platformFee =
-                fee;
-
-
-            updates.customerPrice =
-                vendorPrice + fee;
-
+        if (status === "APPROVED") {
+            const approveProduct = firebase.functions().httpsCallable("approveMarketplaceProduct");
+            await approveProduct({ productId });
+        } else if (status === "INACTIVE") {
+            const reason = window.prompt("Reason for deactivating this published product (optional):", "");
+            if (reason === null) return;
+            const deactivateProduct = firebase.functions().httpsCallable("deactivateMarketplaceProductAdmin");
+            await deactivateProduct({ productId, reason });
+        } else {
+            const reason = window.prompt("Reason for rejecting this product (optional):", "");
+            if (reason === null) return;
+            const rejectProduct = firebase.functions().httpsCallable("rejectMarketplaceProduct");
+            await rejectProduct({ productId, reason });
         }
-
-
-        await db
-            .collection("products")
-            .doc(productId)
-            .update(
-                updates
-            );
-
+        alert(status === "APPROVED" ? "Product approved and published." : status === "INACTIVE" ? "Product deactivated." : "Product rejected.");
+    } catch (error) {
+        console.error("Product status error:", error);
+        alert(error.message || "Unable to update product status.");
     }
-    catch(error) {
-
-        console.error(
-            "Product status error:",
-            error
-        );
-
-
-        alert(
-            "Unable to update product."
-        );
-
-    }
-
 }
 
+function loadAvailableDeliveryPartners() {
+    db.collection("partnerLocations")
+        .where("online", "==", true)
+        .onSnapshot(snapshot => {
+            const now = Date.now();
+            deliveryPartnersCache = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(partner => {
+                if (partner.available !== true || !partner.lastUpdated || typeof partner.lastUpdated.toMillis !== "function") return false;
+                const age = now - partner.lastUpdated.toMillis();
+                return age >= -10000 && age <= 60000;
+            });
+        }, error => {
+            console.error("Available delivery partners load failed:", error);
+            deliveryPartnersCache = [];
+        });
+}
+
+function loadDeliveryJobs() {
+    db.collection("marketplaceDeliveryJobs")
+        .orderBy("createdAt", "desc")
+        .onSnapshot(snapshot => {
+            deliveryJobsCache = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            renderOrders();
+        }, error => {
+            console.error("Marketplace delivery jobs load failed:", error);
+        });
+}
 
 /*
     =========================================
@@ -1110,13 +1052,16 @@ function renderOrders() {
     orders.forEach(
         function(order) {
 
-            const customerTotal =
-                Number(
-                    order.totalAmount ??
-                    order.customerTotal ??
-                    order.amount ??
-                    0
-                );
+            const customerTotal = Number(
+                order.total ??
+                order.productTotalBeforeDelivery ??
+                order.totalAmount ??
+                order.customerTotal ??
+                order.amount ??
+                0
+            );
+
+            const deliveryJob = deliveryJobsCache.find(job => job.orderId === order.id) || null;
 
 
             /*
@@ -1127,27 +1072,17 @@ function renderOrders() {
             */
 
 
-            const fee =
-                Number(
-                    order.platformFee ??
-                    (
-                        customerTotal *
-                        (
-                            PLATFORM_FEE_PERCENT /
-                            105
-                        )
-                    )
-                );
+            const fee = Number(
+                order.platformFee ??
+                (customerTotal * (PLATFORM_FEE_PERCENT / 105))
+            );
 
 
-            const vendorAmount =
-                Number(
-                    order.vendorAmount ??
-                    (
-                        customerTotal -
-                        fee
-                    )
-                );
+            const vendorAmount = Number(
+                order.vendorGross ??
+                order.vendorAmount ??
+                (customerTotal - fee)
+            );
 
 
             const status =
@@ -1209,17 +1144,19 @@ function renderOrders() {
 
                     </p>
 
+                    ${deliveryJob ? `
+                        <p>Delivery Job: <strong>${escapeHTML(deliveryJob.status || "PENDING")}</strong></p>
+                        ${deliveryJob.assignedPartnerId ? `<p>Assigned Partner: <strong>${escapeHTML(deliveryJob.assignedPartnerName || deliveryJob.assignedPartnerId)}</strong></p>` : ""}
+                    ` : ""}
+
 
                     <p>
-
-                        Customer Paid:
-
+                        ${order.paymentStatus === "PAID" ? "Customer Paid:" : "Order Total:"}
                         <strong>
-                            ₦${formatMoney(
-                                customerTotal
-                            )}
+                            ${order.total === null || order.total === undefined
+                                ? "Awaiting delivery quote"
+                                : "₦" + formatMoney(customerTotal)}
                         </strong>
-
                     </p>
 
 
@@ -1273,20 +1210,278 @@ function renderOrders() {
                         VIEW
                     </button>
 
+                    ${order.deliveryQuoteStatus === "READY_FOR_QUOTE" || (order.deliveryQuoteStatus === "PENDING_CUSTOMER_ACCEPTANCE" && order.deliveryQuote?.expiresAt && new Date(order.deliveryQuote.expiresAt.toDate ? order.deliveryQuote.expiresAt.toDate() : order.deliveryQuote.expiresAt).getTime() <= Date.now()) || (order.deliveryQuoteStatus === "ACCEPTED" && order.orderStatus === "AWAITING_PAYMENT" && order.paymentStatus !== "PAID") ? `
+                        <button
+                            class="action-button"
+                            data-action="quote-order"
+                            data-id="${order.id}"
+                        >
+                            SET DELIVERY QUOTE
+                        </button>
+                    ` : ""}
+
+                    ${deliveryJob && deliveryJob.status === "AWAITING_HUB_INTAKE" ? `
+                        <button class="action-button" data-action="confirm-hub-intake" data-id="${order.id}">
+                            CONFIRM HUB INTAKE
+                        </button>
+                    ` : ""}
+
+                    ${deliveryJob && deliveryJob.status === "AWAITING_PARTNER_ASSIGNMENT" ? `
+                        <button class="action-button" data-action="assign-partner" data-id="${order.id}">
+                            ASSIGN DELIVERY PARTNER
+                        </button>
+                    ` : ""}
+
+                    ${order.paymentStatus !== "PAID" && !["CANCELLED", "VENDOR_UNAVAILABLE"].includes(String(order.orderStatus || "").toUpperCase()) ? `
+                        <button class="action-button reject" data-action="cancel-order" data-id="${order.id}">
+                            CANCEL ORDER
+                        </button>
+                    ` : ""}
+
+                    ${order.paymentStatus === "PAID" && !["REFUNDED", "COMPLETED", "DELIVERED"].includes(String(order.orderStatus || "").toUpperCase()) && (!deliveryJob || (!["PICKED_UP", "COLLECTING", "IN_TRANSIT", "DELIVERED", "COMPLETED"].includes(String(deliveryJob.status || "").toUpperCase()) && !(String(deliveryJob.fulfilmentMethod || "").toUpperCase() === "HUB" && deliveryJob.hubIntakeStatus === "CONFIRMED"))) ? `
+                        <button class="action-button reject" data-action="refund-order" data-id="${order.id}">
+                            REFUND TO WALLET
+                        </button>
+                    ` : ""}
+
                 </div>
 
             `;
 
 
-            orderList.appendChild(
-                card
-            );
+            orderList.appendChild(card);
+
+            const quoteButton = card.querySelector('[data-action="quote-order"]');
+            if (quoteButton) {
+                quoteButton.addEventListener("click", function() {
+                    issueMarketplaceDeliveryQuote(order, quoteButton);
+                });
+            }
+
+            const cancelButton = card.querySelector('[data-action="cancel-order"]');
+            if (cancelButton) {
+                cancelButton.addEventListener("click", function() {
+                    cancelMarketplaceOrder(order, cancelButton);
+                });
+            }
+
+            const assignButton = card.querySelector('[data-action="assign-partner"]');
+            if (assignButton && deliveryJob) {
+                assignButton.addEventListener("click", function() {
+                    assignMarketplaceDeliveryPartner(deliveryJob, assignButton);
+                });
+            }
 
         }
     );
 
 }
 
+
+async function assignMarketplaceDeliveryPartner(job, button) {
+    const availableList = deliveryPartnersCache.map(partner =>
+        (partner.partnerName || "Delivery Partner") + " | " + (partner.role || "PARTNER") + " | UID: " + partner.id
+    ).join("\n");
+    if (!availableList) {
+        alert("No online delivery partners with fresh GPS and available status were found. Ask a partner to go online and update their location.");
+        return;
+    }
+    const partnerId = window.prompt("Choose an online, available partner by entering their UID. The server rechecks role and GPS freshness before assignment:\n\n" + availableList);
+    if (!partnerId || !partnerId.trim()) return;
+    button.disabled = true;
+    button.textContent = "ASSIGNING...";
+    try {
+        const assignPartner = firebase.functions().httpsCallable("assignMarketplaceDeliveryPartner");
+        await assignPartner({ jobId: job.id, partnerId: partnerId.trim() });
+        alert("Delivery partner assigned. The partner can now access the pickup and delivery details for this job.");
+    } catch (error) {
+        console.error("Marketplace delivery partner assignment failed:", error);
+        alert(error.message || "Unable to assign this delivery partner.");
+        button.disabled = false;
+        button.textContent = "ASSIGN DELIVERY PARTNER";
+    }
+}
+
+async function confirmMarketplaceHubIntake(orderId, button) {
+    const intakeNotes = window.prompt("Confirm that every vendor parcel has been physically received, counted and checked at the approved hub. Add intake notes:", "All vendor parcels received and checked.");
+    if (intakeNotes === null || !intakeNotes.trim()) return;
+    button.disabled = true;
+    button.textContent = "CONFIRMING...";
+    try {
+        const confirmIntake = firebase.functions().httpsCallable("confirmMarketplaceHubIntake");
+        await confirmIntake({ orderId, intakeNotes: intakeNotes.trim() });
+        alert("Hub intake confirmed. The order is now ready for final-mile partner assignment.");
+    } catch (error) {
+        console.error("Marketplace hub intake confirmation failed:", error);
+        alert(error.message || "Unable to confirm hub intake.");
+        button.disabled = false;
+        button.textContent = "CONFIRM HUB INTAKE";
+    }
+}
+
+async function refundMarketplaceOrder(order, button) {
+    const reason = window.prompt("Reason for refunding this paid Marketplace order to the customer's Dreypella wallet:", "Order cancelled before dispatch");
+    if (reason === null || !reason.trim()) return;
+    if (!window.confirm("Refund ₦" + Number(order.paidAmount || order.total || 0).toLocaleString("en-NG") + " to the customer's wallet and cancel this order?")) return;
+    button.disabled = true;
+    button.textContent = "REFUNDING...";
+    try {
+        const refund = firebase.functions().httpsCallable("refundMarketplaceOrderToWallet");
+        const result = await refund({ orderId: order.id, reason: reason.trim() });
+        alert("Refund completed. Amount: ₦" + Number(result.data?.amount || order.paidAmount || order.total || 0).toLocaleString("en-NG"));
+    } catch (error) {
+        console.error("Marketplace refund failed:", error);
+        alert(error.message || "Unable to refund this order.");
+        button.disabled = false;
+        button.textContent = "REFUND TO WALLET";
+    }
+}
+
+async function cancelMarketplaceOrder(order, button) {
+    const reason = window.prompt("Reason for cancelling this unpaid Marketplace order:", "Vendor unable to fulfil or order withdrawn");
+    if (reason === null) return;
+    button.disabled = true;
+    button.textContent = "CANCELLING...";
+    try {
+        const cancelOrder = firebase.functions().httpsCallable("cancelMarketplaceOrder");
+        await cancelOrder({ orderId: order.id, reason });
+        alert("Marketplace order cancelled. Reserved stock has been restored where applicable.");
+    } catch (error) {
+        console.error("Marketplace order cancellation failed:", error);
+        alert(error.message || "Unable to cancel this order.");
+        button.disabled = false;
+        button.textContent = "CANCEL ORDER";
+    }
+}
+
+async function issueMarketplaceDeliveryQuote(order, button) {
+    const choice = window.prompt(
+        "Choose fulfilment:\n1 = DIRECT (optimized route and automatic pricing)\n2 = HUB (approved hub, documented first-mile cost, manual final-mile fee)\n3 = MANUAL (admin-confirmed arrangement)\n\nEnter 1, 2 or 3:",
+        "1"
+    );
+    if (choice === null) return;
+    const fulfilmentMethod = String(choice).trim() === "1" ? "DIRECT" : String(choice).trim() === "2" ? "HUB" : String(choice).trim() === "3" ? "MANUAL" : "";
+    if (!fulfilmentMethod) {
+        alert("Choose 1 for Direct, 2 for Hub or 3 for Manual.");
+        return;
+    }
+
+    let partnerId = null;
+    let hubId = null;
+    let deliveryFee = null;
+    let firstMileResponsibility = null;
+    let firstMilePayer = null;
+    let firstMileCost = null;
+    let firstMileNotes = null;
+
+    if (fulfilmentMethod === "DIRECT") {
+        const eligible = (deliveryPartnersCache || []).filter(partner =>
+            partner.available === true && partner.online === true &&
+            partner.lastUpdated && typeof partner.lastUpdated.toMillis === "function"
+        );
+        if (!eligible.length) {
+            alert("No online partner with fresh GPS is currently available. Refresh partner locations or issue a manual quote.");
+            return;
+        }
+        const choices = eligible.map(partner =>
+            String(partner.id) + " — " + String(partner.name || partner.displayName || partner.role || "Partner") +
+            " (" + String(partner.role || "PARTNER") + ")"
+        ).join("\n");
+        partnerId = window.prompt("Enter the exact partner ID from this fresh list:\n\n" + choices, eligible[0].id);
+        if (partnerId === null || !eligible.some(partner => partner.id === partnerId.trim())) {
+            alert("Select an available partner ID from the list.");
+            return;
+        }
+    }
+
+    if (fulfilmentMethod === "HUB") {
+        try {
+            const hubsSnapshot = await db.collection("marketplaceHubs").where("status", "==", "APPROVED").get();
+            const hubs = hubsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            if (!hubs.length) {
+                alert("No approved Marketplace hubs are registered. Add a hub in Marketplace Hub Management first.");
+                return;
+            }
+            const hubChoices = hubs.map(hub => hub.id + " — " + String(hub.name || "Hub") + " (" + String(hub.city || "") + ")").join("\n");
+            hubId = window.prompt("Choose the approved hub by entering its exact ID:\n\n" + hubChoices, hubs[0].id);
+            if (hubId === null || !hubs.some(hub => hub.id === hubId.trim())) {
+                alert("Select an approved hub from the list.");
+                return;
+            }
+        } catch (error) {
+            alert(error.message || "Unable to load approved hubs.");
+            return;
+        }
+
+        firstMileResponsibility = window.prompt("Who is responsible for transporting vendor parcels to the hub? Enter VENDOR, DREYPELLA or THIRD_PARTY:", "VENDOR");
+        if (firstMileResponsibility === null) return;
+        firstMileResponsibility = firstMileResponsibility.trim().toUpperCase();
+        firstMilePayer = window.prompt("Who pays the recorded first-mile cost? Enter CUSTOMER, VENDOR or DREYPELLA:", "CUSTOMER");
+        if (firstMilePayer === null) return;
+        firstMilePayer = firstMilePayer.trim().toUpperCase();
+        const firstMileCostInput = window.prompt("Enter the confirmed vendor-to-hub first-mile cost in NGN. It cannot be assumed free:");
+        if (firstMileCostInput === null) return;
+        firstMileCost = Number(String(firstMileCostInput).replace(/[₦,\\s]/g, ""));
+        if (!Number.isFinite(firstMileCost) || firstMileCost <= 0) {
+            alert("A confirmed positive first-mile cost is required.");
+            return;
+        }
+        firstMileNotes = window.prompt("Record the vendor-to-hub transport arrangement, responsible party and cost evidence:");
+        if (firstMileNotes === null || !firstMileNotes.trim()) return;
+    }
+
+    if (fulfilmentMethod !== "DIRECT") {
+        const feeInput = window.prompt("Enter the confirmed total delivery fee in NGN, including any first-mile cost paid by the customer. Do not invent or enter zero.");
+        if (feeInput === null) return;
+        deliveryFee = Number(String(feeInput).replace(/[₦,\\s]/g, ""));
+        if (!Number.isFinite(deliveryFee) || deliveryFee <= 0) {
+            alert("Enter a valid delivery fee greater than zero.");
+            return;
+        }
+    }
+
+    const notes = window.prompt(
+        fulfilmentMethod === "DIRECT"
+            ? "Add operational instructions for this optimized direct route:"
+            : fulfilmentMethod === "HUB"
+                ? "Record the confirmed hub-to-customer final-mile arrangement and fee basis:"
+                : "Record the confirmed delivery arrangement, partner/hub details, and how the delivery fee was established:",
+        ""
+    );
+    if (notes === null || !notes.trim()) {
+        alert("Delivery instructions or a documented delivery arrangement is required.");
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "CALCULATING QUOTE...";
+    try {
+        const createQuote = firebase.functions().httpsCallable("createMarketplaceDeliveryQuote");
+        const result = await createQuote({
+            orderId: order.id,
+            deliveryFee,
+            fulfilmentMethod,
+            partnerId,
+            hubId,
+            firstMileResponsibility,
+            firstMilePayer,
+            firstMileCost,
+            firstMileNotes,
+            notes
+        });
+        const route = result.data?.routePlan;
+        if (fulfilmentMethod === "DIRECT") {
+            alert("Direct delivery quote calculated from the selected partner's live GPS origin.\nRoad distance: " + Number(route?.distanceKm || 0).toFixed(2) + " km\nEstimated travel: " + Math.round(route?.durationMinutes || 0) + " minutes\nPickup order: " + (route?.orderedVendorNames || []).join(" → ") + "\nCustomer total: ₦" + Number(result.data?.total || 0).toLocaleString("en-NG"));
+        } else {
+            alert((fulfilmentMethod === "HUB" ? "Hub quote saved. Vendor-to-hub responsibility and first-mile cost are recorded. Hub intake must be confirmed before assigning the final-mile partner." : "Manual delivery quote saved.") + "\nCustomer total: ₦" + Number(result.data?.total || 0).toLocaleString("en-NG"));
+        }
+    } catch (error) {
+        console.error("Marketplace delivery quote failed:", error);
+        alert(error.message || "Unable to save the delivery quote.");
+        button.disabled = false;
+        button.textContent = "SET DELIVERY QUOTE";
+    }
+}
 
 /*
     =========================================
@@ -1764,6 +1959,11 @@ document.addEventListener(
         }
 
 
+        if (action === "reject-vendor") {
+            if (!window.confirm("Reject this vendor application? Published products will be deactivated.")) return;
+            await updateVendorStatus(id, "REJECTED");
+        }
+
         if (
             action ===
             "approve-product"
@@ -1789,6 +1989,10 @@ document.addEventListener(
 
         }
 
+
+        if (action === "deactivate-product") {
+            await updateProductStatus(id, "INACTIVE");
+        }
 
         if (
             action ===
@@ -1847,6 +2051,17 @@ document.addEventListener(
 
         }
 
+
+        if (action === "refund-order") {
+            const order = ordersCache.find(item => item.id === id);
+            const button = event.target.closest('[data-action="refund-order"]');
+            if (order && button) await refundMarketplaceOrder(order, button);
+        }
+
+        if (action === "confirm-hub-intake") {
+            const button = event.target.closest('[data-action="confirm-hub-intake"]');
+            if (button) await confirmMarketplaceHubIntake(id, button);
+        }
 
         if (
             action ===

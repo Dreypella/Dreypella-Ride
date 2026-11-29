@@ -305,18 +305,8 @@ function sortProductsList() {
         filteredProducts.sort(
             function(a, b) {
 
-                return Number(
-                    a.customerPrice ??
-                    a.vendorPrice ??
-                    a.price ??
-                    0
-                ) -
-                Number(
-                    b.customerPrice ??
-                    b.vendorPrice ??
-                    b.price ??
-                    0
-                );
+                return calculateCustomerPrice(Number(a.vendorPrice ?? a.price ?? 0)) -
+                calculateCustomerPrice(Number(b.vendorPrice ?? b.price ?? 0));
 
             }
         );
@@ -331,18 +321,8 @@ function sortProductsList() {
         filteredProducts.sort(
             function(a, b) {
 
-                return Number(
-                    b.customerPrice ??
-                    b.vendorPrice ??
-                    b.price ??
-                    0
-                ) -
-                Number(
-                    a.customerPrice ??
-                    a.vendorPrice ??
-                    a.price ??
-                    0
-                );
+                return calculateCustomerPrice(Number(b.vendorPrice ?? b.price ?? 0)) -
+                calculateCustomerPrice(Number(a.vendorPrice ?? a.price ?? 0));
 
             }
         );
@@ -430,13 +410,7 @@ function createProductCard(product) {
             0
         );
 
-    const customerPrice =
-        Number(
-            product.customerPrice ??
-            calculateCustomerPrice(
-                vendorPrice
-            )
-        );
+    const customerPrice = calculateCustomerPrice(vendorPrice);
 
 
     card.className =

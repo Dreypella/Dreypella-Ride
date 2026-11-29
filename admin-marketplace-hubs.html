@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marketplace Hubs | Dreypella Admin</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body{background:#f4f6fa;color:#18233c;font-family:Arial,sans-serif;margin:0}
+header{background:#081B5A;color:white;padding:18px 4%;display:flex;justify-content:space-between;align-items:center}
+header a{color:white;text-decoration:none}
+main{max-width:1150px;margin:28px auto;padding:0 18px 50px}
+.grid{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:22px}
+.panel{background:white;border:1px solid #e1e6ef;border-radius:14px;padding:22px;box-shadow:0 8px 26px rgba(8,27,90,.05)}
+h1,h2{color:#081B5A;margin-top:0}p{color:#68738a;line-height:1.5}
+.field{display:flex;flex-direction:column;gap:6px;margin:12px 0}label{font-weight:700;font-size:13px}
+input{padding:11px;border:1px solid #ccd4e2;border-radius:8px;width:100%;box-sizing:border-box}
+button{border:0;border-radius:8px;padding:11px 14px;background:#E31B23;color:white;font-weight:700;cursor:pointer}
+button.secondary{background:#081B5A}button:disabled{opacity:.6;cursor:wait}
+#hubMessage{display:none;padding:12px;border-radius:8px;margin:10px 0}#hubMessage.show{display:block}.success{background:#e9f7ef;color:#17683a}.error{background:#fff0f0;color:#b4232a}
+.hub{border:1px solid #e4e8f0;border-radius:10px;padding:14px;margin:12px 0}.hub h3{margin:0 0 6px;color:#081B5A}.hub small{color:#68738a}.actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.actions button{font-size:12px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><strong>DREYPELLA RIDE — MARKETPLACE HUBS</strong><a href="admin-marketplace.html">Back to Marketplace Management</a></header>
+<main>
+<h1>Marketplace Hub Management</h1>
+<p>Register approved consolidation hubs, their verified location, and their package handling capacity. A hub quote still requires a documented vendor-to-hub first-mile arrangement and confirmed cost for each order.</p>
+<div class="grid">
+<section class="panel">
+<h2 id="formTitle">Add a hub</h2>
+<div id="hubMessage" role="status" aria-live="polite"></div>
+<form id="hubForm">
+<input type="hidden" id="hubId">
+<div class="field"><label for="hubName">Hub name</label><input id="hubName" required maxlength="150"></div>
+<div class="field"><label for="hubAddress">Street address</label><input id="hubAddress" required maxlength="250"></div>
+<div class="field"><label for="hubCity">City</label><input id="hubCity" required maxlength="100"></div>
+<div class="field"><label for="hubState">State</label><input id="hubState" required maxlength="100"></div>
+<div class="field"><label for="hubCountry">Country</label><input id="hubCountry" value="Nigeria" required maxlength="100"></div>
+<div class="field"><label for="hubLatitude">Latitude</label><input id="hubLatitude" type="number" min="-90" max="90" step="any" required></div>
+<div class="field"><label for="hubLongitude">Longitude</label><input id="hubLongitude" type="number" min="-180" max="180" step="any" required></div>
+<div class="field"><label for="hubMaxWeight">Maximum package weight (kg)</label><input id="hubMaxWeight" type="number" min="0.1" step="any" required></div>
+<div class="field"><label for="hubMaxVolume">Maximum combined package volume (cm³)</label><input id="hubMaxVolume" type="number" min="1" step="any" required></div>
+<div class="field"><label for="hubContactName">Hub contact name</label><input id="hubContactName" maxlength="120"></div>
+<div class="field"><label for="hubContactPhone">Hub contact phone</label><input id="hubContactPhone" maxlength="30"></div>
+<button id="saveHub" type="submit">SAVE APPROVED HUB</button>
+<button id="resetHub" class="secondary" type="button" style="margin-top:8px;width:100%">CLEAR FORM</button>
+</form>
+</section>
+<section class="panel">
+<h2>Registered hubs</h2>
+<div id="hubList">Loading hubs...</div>
+</section>
+</div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="admin-marketplace-hubs.js"></script>
+</body>
+</html>

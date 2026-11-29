@@ -1,4 +1,6 @@
 const admin = require("firebase-admin");
+const crypto = require("crypto");
+const { distanceKm } = require("./marketplaceRouting");
 
 const {
 
@@ -73,9 +75,18 @@ async function payWithWallet(data, context) {
         const existing = await transaction.get(transactionRef);
 
         if (existing.exists) {
+            const prior = existing.data() || {};
+            if (
+                prior.userId !== uid ||
+                prior.orderId !== orderId ||
+                String(prior.paymentType || "").toUpperCase() !== paymentType ||
+                money(prior.amount || 0) !== amount
+            ) {
+                throw new Error("This payment reference has already been used for a different transaction. Refresh your order and try again.");
+            }
             return {
                 alreadyProcessed: true,
-                data: existing.data()
+                data: prior
             };
         }
 
@@ -116,6 +127,9 @@ async function payWithWallet(data, context) {
         */
         let expectedAmount = 0;
         let priceLabel = "payment";
+        let marketplaceDeliveryJob = null;
+        let marketplacePartnerLocationRef = null;
+        let marketplacePartnerLocationUpdate = null;
 
         if (paymentType === "RIDE") {
             expectedAmount = money(record.totalFare || 0);
@@ -126,8 +140,174 @@ async function payWithWallet(data, context) {
             priceLabel = "delivery price";
         }
         else if (paymentType === "MARKETPLACE") {
+            if (
+                record.deliveryQuoteStatus !== "ACCEPTED" ||
+                record.orderStatus !== "AWAITING_PAYMENT"
+            ) {
+                throw new Error(
+                    "This Marketplace order is not ready for payment. Review and accept the final delivery quote first."
+                );
+            }
+            const quoteExpiry = record.deliveryQuote?.expiresAt;
+            if (!quoteExpiry || typeof quoteExpiry.toMillis !== "function" || quoteExpiry.toMillis() <= Date.now()) {
+                throw new Error("The accepted delivery quote has expired. Contact Dreypella for a refreshed quote.");
+            }
             expectedAmount = money(record.total || 0);
             priceLabel = "marketplace order total";
+
+            const vendorIds = Array.isArray(record.vendorIds)
+                ? Array.from(new Set(record.vendorIds.map(value => String(value || "").trim()).filter(Boolean)))
+                : [];
+            if (!vendorIds.length || vendorIds.length > 10) {
+                throw new Error("Marketplace vendor information is invalid. Contact Dreypella before paying.");
+            }
+            const vendorRefs = vendorIds.map(vendorId => db.collection("vendors").doc(vendorId));
+            const vendorSnapshots = await Promise.all(vendorRefs.map(ref => transaction.get(ref)));
+            for (const vendorSnapshot of vendorSnapshots) {
+                const vendor = vendorSnapshot.exists ? vendorSnapshot.data() || {} : {};
+                const pickup = vendor.pickupLocation || {};
+                if (
+                    !vendorSnapshot.exists ||
+                    String(vendor.status || "").toUpperCase() !== "APPROVED" ||
+                    vendor.pickupLocationStatus !== "VERIFIED" ||
+                    !pickup.addressLine ||
+                    !Number.isFinite(Number(pickup.latitude)) ||
+                    !Number.isFinite(Number(pickup.longitude))
+                ) {
+                    throw new Error("A vendor pickup location is missing or invalid. Contact Dreypella before paying.");
+                }
+            }
+
+            const deliveryJobRef = db.collection("marketplaceDeliveryJobs").doc(orderId);
+            const deliveryJobSecretRef = db.collection("marketplaceDeliveryJobSecrets").doc(orderId);
+            const [deliveryJobSnapshot, deliveryJobSecretSnapshot] = await Promise.all([
+                transaction.get(deliveryJobRef),
+                transaction.get(deliveryJobSecretRef)
+            ]);
+            if (deliveryJobSnapshot.exists || deliveryJobSecretSnapshot.exists) {
+                throw new Error("A delivery job already exists for this order. Contact Dreypella before retrying payment.");
+            }
+
+            const quote = record.deliveryQuote || {};
+            const isDirect = String(quote.fulfilmentMethod || "").toUpperCase() === "DIRECT";
+            const isHub = String(quote.fulfilmentMethod || "").toUpperCase() === "HUB";
+            let directAssignment = null;
+            if (isHub) {
+                const hubId = String(quote.hub?.hubId || "");
+                const firstMile = quote.firstMilePlan || {};
+                if (!hubId || !Number.isFinite(Number(firstMile.cost)) || Number(firstMile.cost) <= 0 || !firstMile.responsibility || !firstMile.payer || !firstMile.notes) {
+                    throw new Error("The approved hub or documented first-mile cost plan is missing. Request a refreshed quote.");
+                }
+                const hubSnapshot = await transaction.get(db.collection("marketplaceHubs").doc(hubId));
+                const hub = hubSnapshot.exists ? hubSnapshot.data() || {} : {};
+                const totalWeightKg = (record.items || []).reduce((sum, item) => sum + Number(item.packageWeightKg || 0) * Number(item.quantity || 0), 0);
+                const totalVolumeCm3 = (record.items || []).reduce((sum, item) => sum + Number(item.packageLengthCm || 0) * Number(item.packageWidthCm || 0) * Number(item.packageHeightCm || 0) * Number(item.quantity || 0), 0);
+                const quotedHub = quote.hub || {};
+                const hubChanged = String(hub.name || "") !== String(quotedHub.name || "") ||
+                    String(hub.addressLine || "") !== String(quotedHub.addressLine || "") ||
+                    Number(hub.latitude) !== Number(quotedHub.latitude) ||
+                    Number(hub.longitude) !== Number(quotedHub.longitude);
+                if (!hubSnapshot.exists || String(hub.status || "").toUpperCase() !== "APPROVED" || hubChanged || !Number.isFinite(totalWeightKg) || totalWeightKg <= 0 || !Number.isFinite(totalVolumeCm3) || totalVolumeCm3 <= 0 || totalWeightKg > Number(hub.maxWeightKg) || totalVolumeCm3 > Number(hub.maxVolumeCm3)) {
+                    throw new Error("The selected hub is no longer approved, has changed location or cannot handle this order. Request a refreshed quote.");
+                }
+            }
+            if (isDirect) {
+                const partnerId = String(quote.partnerId || "").trim();
+                const routePlan = quote.routePlan || {};
+                const routeVendorIds = Array.isArray(routePlan.orderedVendorIds) ? routePlan.orderedVendorIds.map(id => String(id)) : [];
+                if (!partnerId || !routePlan.origin || !routePlan.originCapturedAt || routeVendorIds.length !== vendorIds.length || new Set(routeVendorIds).size !== vendorIds.length || routeVendorIds.some(id => !vendorIds.includes(id))) {
+                    throw new Error("The direct delivery quote is missing its assigned partner or contains an invalid pickup route. Request a refreshed quote.");
+                }
+                const partnerRef = db.collection("users").doc(partnerId);
+                const locationRef = db.collection("partnerLocations").doc(partnerId);
+                const [partnerSnapshot, locationSnapshot] = await Promise.all([
+                    transaction.get(partnerRef),
+                    transaction.get(locationRef)
+                ]);
+                const partner = partnerSnapshot.exists ? partnerSnapshot.data() || {} : {};
+                const location = locationSnapshot.exists ? locationSnapshot.data() || {} : {};
+                const originTime = routePlan.originCapturedAt;
+                const locationTime = location.lastUpdated;
+                const role = String(partner.role || "").toUpperCase();
+                if (!partnerSnapshot.exists || !locationSnapshot.exists || !["WALKER", "RIDER", "DRIVER"].includes(role) || role !== String(quote.partnerRole || "").toUpperCase() || partner.suspended === true || partner.disabled === true || (partner.accountStatus && String(partner.accountStatus).toUpperCase() !== "ACTIVE")) {
+                    throw new Error("The selected direct delivery partner is no longer eligible. Request a new quote.");
+                }
+                const locationAge = locationTime && typeof locationTime.toMillis === "function" ? Date.now() - locationTime.toMillis() : Infinity;
+                const movementKm = Number.isFinite(Number(location.lat ?? location.latitude)) && Number.isFinite(Number(location.lon ?? location.longitude))
+                    ? distanceKm({ latitude: Number(location.lat ?? location.latitude), longitude: Number(location.lon ?? location.longitude) }, routePlan.origin)
+                    : Infinity;
+                if (location.online !== true || location.available !== true || !originTime || typeof originTime.toMillis !== "function" || !locationTime || typeof locationTime.toMillis !== "function" || locationAge < -10000 || locationAge > 60000 || movementKm > 0.25) {
+                    throw new Error("The selected partner moved or is no longer available. Contact Dreypella for a refreshed delivery quote.");
+                }
+                const vendorById = new Map(vendorIds.map((id, index) => [id, vendorSnapshots[index].data() || {}]));
+                const pickups = routePlan.orderedVendorIds.map(id => {
+                    const vendor = vendorById.get(String(id));
+                    if (!vendor) throw new Error("The direct route contains an unknown vendor pickup.");
+                    const pickup = vendor.pickupLocation || {};
+                    if (vendor.pickupLocationStatus !== "VERIFIED" || !pickup.addressLine || !Number.isFinite(Number(pickup.latitude)) || !Number.isFinite(Number(pickup.longitude))) {
+                        throw new Error("A vendor pickup profile changed after the quote was issued.");
+                    }
+                    return {
+                        vendorId: String(id),
+                        vendorName: String(vendor.businessName || vendor.storeName || vendor.name || "Marketplace Vendor"),
+                        addressLine: pickup.addressLine,
+                        landmark: pickup.landmark || "",
+                        city: pickup.city || "",
+                        state: pickup.state || "",
+                        country: pickup.country || "Nigeria",
+                        latitude: Number(pickup.latitude),
+                        longitude: Number(pickup.longitude),
+                        contactName: pickup.contactName || "",
+                        contactPhone: pickup.contactPhone || "",
+                        instructions: pickup.instructions || ""
+                    };
+                });
+                directAssignment = { partnerId, partner, locationRef, location, pickups, routePlan };
+                marketplacePartnerLocationRef = locationRef;
+                marketplacePartnerLocationUpdate = {
+                    available: false,
+                    assignedJobId: orderId,
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                };
+            }
+
+            const deliveryOtp = String(crypto.randomInt(100000, 1000000));
+            const deliveryOtpHash = crypto.createHash("sha256").update(deliveryOtp).digest("hex");
+            marketplaceDeliveryJob = {
+                ref: deliveryJobRef,
+                secretRef: deliveryJobSecretRef,
+                secretData: { deliveryOtpHash, deliveryOtp, attempts: 0, createdAt: admin.firestore.FieldValue.serverTimestamp() },
+                data: {
+                    orderId,
+                    orderReference: record.orderReference || reference,
+                    customerId: uid,
+                    customerName: record.customerName || "Customer",
+                    customerPhone: record.customerPhone || "",
+                    vendorIds,
+                    vendorCount: vendorIds.length,
+                    destination: record.deliveryAddress || {},
+                    fulfilmentMethod: quote.fulfilmentMethod || "MANUAL",
+                    deliveryNotes: quote.notes || "",
+                    deliveryFee: money(record.deliveryFee || 0),
+                    status: directAssignment
+                        ? "PARTNER_ASSIGNED"
+                        : String(quote.fulfilmentMethod || "").toUpperCase() === "HUB"
+                            ? "AWAITING_HUB_INTAKE"
+                            : "AWAITING_PARTNER_ASSIGNMENT",
+                    hub: quote.hub || null,
+                    firstMilePlan: quote.firstMilePlan || null,
+                    hubIntakeStatus: String(quote.fulfilmentMethod || "").toUpperCase() === "HUB" ? "PENDING" : null,
+                    assignedPartnerId: directAssignment?.partnerId || null,
+                    assignedPartnerName: directAssignment ? String(directAssignment.partner.name || directAssignment.partner.displayName || "Delivery Partner") : null,
+                    assignedPartnerRole: directAssignment ? String(directAssignment.partner.role || "").toUpperCase() : null,
+                    assignedPartnerLocation: directAssignment ? { latitude: Number(directAssignment.location.lat ?? directAssignment.location.latitude), longitude: Number(directAssignment.location.lon ?? directAssignment.location.longitude), capturedAt: directAssignment.location.lastUpdated } : null,
+                    pickups: directAssignment ? directAssignment.pickups : [],
+                    routePlan: directAssignment ? directAssignment.routePlan : null,
+                    routePlanStatus: directAssignment ? "OPTIMIZED" : "PENDING",
+                    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                }
+            };
         }
 
         if (expectedAmount <= 0) {
@@ -655,9 +835,27 @@ async function payWithWallet(data, context) {
         }
         else {
             paymentUpdate.orderStatus = "CONFIRMED";
+            paymentUpdate.status = "CONFIRMED";
+            paymentUpdate.fulfilmentStatus = marketplaceDeliveryJob?.data?.status === "AWAITING_HUB_INTAKE" ? "AWAITING_HUB_INTAKE" : "AWAITING_DISPATCH";
+            paymentUpdate.deliveryStatus = marketplaceDeliveryJob?.data?.status || "AWAITING_PARTNER_ASSIGNMENT";
+            if (marketplaceDeliveryJob?.data?.assignedPartnerId) {
+                paymentUpdate.deliveryPartnerId = marketplaceDeliveryJob.data.assignedPartnerId;
+                paymentUpdate.deliveryPartnerName = marketplaceDeliveryJob.data.assignedPartnerName;
+            }
+            if (marketplaceDeliveryJob?.data?.fulfilmentMethod === "HUB") {
+                paymentUpdate.hubIntakeStatus = "PENDING";
+            }
         }
 
         transaction.update(recordRef, paymentUpdate);
+
+        if (marketplaceDeliveryJob) {
+            transaction.create(marketplaceDeliveryJob.ref, marketplaceDeliveryJob.data);
+            transaction.create(marketplaceDeliveryJob.secretRef, marketplaceDeliveryJob.secretData);
+            if (marketplacePartnerLocationRef && marketplacePartnerLocationUpdate) {
+                transaction.update(marketplacePartnerLocationRef, marketplacePartnerLocationUpdate);
+            }
+        }
 
         return {
             alreadyProcessed: false,

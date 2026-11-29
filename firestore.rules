@@ -90,6 +90,17 @@ service cloud.firestore {
         );
     }
 
+    function isMarketplaceAdmin() {
+      return isAdmin()
+        || (
+          request.auth != null
+          && exists(
+            /databases/$(database)/documents/admins/$(request.auth.uid)
+          )
+        );
+    }
+
+
 
     // =====================================================
     // TEMPORARY FALLBACK
@@ -227,7 +238,24 @@ service cloud.firestore {
       // =====================================================
 
       match /vendors/{vendorId} {
-        allow read, create, update, delete: if isAdmin();
+        // Vendor profile and pickup details remain private to the vendor and admins.
+        allow read: if request.auth != null
+          && (request.auth.uid == vendorId || isMarketplaceAdmin());
+        allow create, update, delete: if isMarketplaceAdmin();
+      }
+
+      // =====================================================
+      // MARKETPLACE PRODUCTS
+      // =====================================================
+
+      match /products/{productId} {
+        // Approved products are public. Vendors can read their own submissions.
+        allow read: if resource.data.status == "APPROVED"
+          || (request.auth != null
+            && (resource.data.vendorId == request.auth.uid || isMarketplaceAdmin()));
+
+        // All product writes go through trusted callables or administrator actions.
+        allow create, update, delete: if isMarketplaceAdmin();
       }
 
 
@@ -280,10 +308,28 @@ service cloud.firestore {
         // Existing profiles cannot be overwritten from the client.
         allow create: if request.auth != null
           && request.auth.uid == userId
-          && request.resource.data.uid == request.auth.uid;
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.role in ["CUSTOMER", "AMBASSADOR", "VENDOR", "WALKER", "RIDER", "DRIVER"]
+          && request.resource.data.accountStatus == "ACTIVE";
 
+        // Users may update ordinary profile/presence fields only.
+        // Role, account state, verification and partner-agreement authority
+        // remain immutable from the client and must be changed by trusted code.
         allow update: if request.auth != null
-          && request.auth.uid == userId;
+          && request.auth.uid == userId
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.accountStatus == resource.data.accountStatus
+          && request.resource.data.verificationStatus == resource.data.verificationStatus
+          && request.resource.data.emailVerified == resource.data.emailVerified
+          && request.resource.data.phoneVerified == resource.data.phoneVerified
+          && request.resource.data.partnerAgreementAccepted == resource.data.partnerAgreementAccepted
+          && request.resource.data.partnerAgreementVersion == resource.data.partnerAgreementVersion
+          && request.resource.data.agreementRole == resource.data.agreementRole
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            "name", "fullName", "phone", "phoneNumber", "photoURL", "photoUrl",
+            "profilePhoto", "avatarUrl", "address", "fcmToken", "fcmTokens",
+            "lastActiveAt", "updatedAt"
+          ]);
 
         allow delete: if false;
       }
@@ -297,7 +343,20 @@ service cloud.firestore {
         // Registration may create the user's initial wallet.
         allow create: if request.auth != null
           && request.auth.uid == userId
-          && request.resource.data.userId == request.auth.uid;
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.currency == "NGN"
+          && request.resource.data.status == "ACTIVE"
+          && request.resource.data.availableBalance == 0
+          && request.resource.data.pendingBalance == 0
+          && request.resource.data.pendingWithdrawal == 0
+          && request.resource.data.totalEarnings == 0
+          && request.resource.data.totalSpent == 0
+          && request.resource.data.withdrawableBalance == 0
+          && request.resource.data.keys().hasOnly([
+            "userId", "availableBalance", "pendingBalance", "pendingWithdrawal",
+            "totalEarnings", "totalSpent", "withdrawableBalance", "currency",
+            "status", "createdAt", "updatedAt"
+          ]);
 
         // Wallet balances must not be changed directly by clients.
         allow update, delete: if false;
@@ -316,6 +375,82 @@ service cloud.firestore {
           );
 
         allow update, delete: if isAdmin();
+      }
+
+
+      // =====================================================
+      // MARKETPLACE ORDERS
+      // =====================================================
+
+      match /marketplaceOrders/{orderId} {
+        // Customers can read only their own orders. Marketplace admins
+        // can review all orders. All writes are server-controlled.
+        allow read: if request.auth != null
+          && (
+            resource.data.customerId == request.auth.uid
+            || isMarketplaceAdmin()
+          );
+        allow create, update, delete: if false;
+
+        match /vendorFulfilments/{vendorId} {
+          allow read: if request.auth != null
+            && (
+              isMarketplaceAdmin()
+              || vendorId == request.auth.uid
+              || resource.data.vendorId == request.auth.uid
+              || get(/databases/$(database)/documents/marketplaceOrders/$(orderId)).data.customerId == request.auth.uid
+            );
+          allow create, update, delete: if false;
+        }
+      }
+
+      // Partner GPS is private to the partner and Marketplace administrators.
+      match /partnerLocations/{partnerId} {
+        allow read: if request.auth != null
+          && (request.auth.uid == partnerId || isMarketplaceAdmin());
+        allow create, update, delete: if false;
+      }
+
+      // A single server-created delivery job belongs to each paid Marketplace order.
+      // Pickup coordinates stay in private vendor records, not in this job document.
+      match /marketplaceDeliveryJobs/{jobId} {
+        allow read: if request.auth != null
+          && (isMarketplaceAdmin() || resource.data.assignedPartnerId == request.auth.uid);
+        allow create, update, delete: if false;
+      }
+
+      // Delivery OTPs are server-only secrets; customers use a callable to retrieve their own code.
+      match /marketplaceDeliveryJobSecrets/{jobId} {
+        allow read, create, update, delete: if false;
+      }
+
+      // Checkout idempotency records are private server data.
+      match /marketplaceOrderRequestKeys/{requestKey} {
+        allow read, write: if false;
+      }
+
+      // Marketplace payment attempts and settlement ledgers are server-only.
+      match /marketplacePaymentAttempts/{reference} {
+        allow read, write: if false;
+      }
+
+      match /marketplacePaymentTransactions/{reference} {
+        allow read, write: if false;
+      }
+
+      match /marketplaceDeliverySettlements/{orderId} {
+        allow read: if isMarketplaceAdmin();
+        allow create, update, delete: if false;
+      }
+
+      match /marketplaceRefunds/{orderId} {
+        allow read: if isMarketplaceAdmin();
+        allow create, update, delete: if false;
+      }
+
+      match /marketplaceHubs/{hubId} {
+        allow read: if isMarketplaceAdmin();
+        allow create, update, delete: if false;
       }
 
   }
