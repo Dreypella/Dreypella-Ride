@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   consolidation-checks:
-    name: Consolidation unit and export checks
+    name: Consolidation unit, emulator, and export checks
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -36,3 +36,6 @@ jobs:
 
       - name: Verify callable exports
         run: node consolidation-smoke-test.js
+
+      - name: Run Firestore Emulator integration tests
+        run: npx --yes firebase-tools emulators:exec --only firestore --project demo-dreypella-test "node functions/consolidation-integration-test.js"
