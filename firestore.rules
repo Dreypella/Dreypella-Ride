@@ -280,10 +280,44 @@ service cloud.firestore {
         // Existing profiles cannot be overwritten from the client.
         allow create: if request.auth != null
           && request.auth.uid == userId
-          && request.resource.data.uid == request.auth.uid;
+          && request.resource.data.uid == request.auth.uid
+          // Public registration may create customer and partner profiles,
+          // but administrator roles must only be assigned through trusted
+          // server-side administration.
+          && request.resource.data.role in [
+            "CUSTOMER",
+            "AMBASSADOR",
+            "VENDOR",
+            "WALKER",
+            "RIDER",
+            "DRIVER"
+          ];
 
+        // Users may update ordinary profile details, but cannot change
+        // authorization, account standing, verification, agreement, or
+        // audit fields used by trusted application workflows.
         allow update: if request.auth != null
-          && request.auth.uid == userId;
+          && request.auth.uid == userId
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasNone([
+            "role",
+            "accountStatus",
+            "verificationStatus",
+            "emailVerified",
+            "phoneVerified",
+            "profileCompleted",
+            "partnerAgreementAccepted",
+            "partnerAgreementVersion",
+            "partnerAgreementAcceptedAt",
+            "agreementRole",
+            "termsAccepted",
+            "termsVersion",
+            "termsAcceptedAt",
+            "privacyAccepted",
+            "privacyVersion",
+            "privacyAcceptedAt",
+            "createdAt"
+          ]);
 
         allow delete: if false;
       }
