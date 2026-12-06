@@ -1,0 +1,38 @@
+name: Ride Consolidation Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "functions/**"
+      - "consolidation-smoke-test.js"
+      - ".github/workflows/ride-consolidation-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  consolidation-checks:
+    name: Consolidation unit and export checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Install Functions dependencies
+        run: npm ci
+        working-directory: functions
+
+      - name: Run consolidation logic tests
+        run: node functions/rideConsolidation.test.js
+
+      - name: Verify callable exports
+        run: node consolidation-smoke-test.js
