@@ -1220,7 +1220,8 @@ tripForm.addEventListener(
 
             resetTripGroups();
 
-            loadTrips();
+            await loadTrips();
+            await loadRequests();
 
         } catch (error) {
 
