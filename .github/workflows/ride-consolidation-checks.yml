@@ -6,6 +6,9 @@ on:
       - main
     paths:
       - "functions/**"
+      - "firestore.rules"
+      - "firebase.json"
+      - "firestore.indexes.json"
       - "consolidation-smoke-test.js"
       - ".github/workflows/ride-consolidation-checks.yml"
 
