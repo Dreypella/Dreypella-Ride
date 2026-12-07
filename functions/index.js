@@ -11,6 +11,7 @@ const adminWithdrawals = require("./adminWithdrawals");
 const adminRides = require("./adminRides");
 const rideExpiryCleanup = require("./rideExpiryCleanup");
 const rideConsolidation = require("./rideConsolidation");
+const marketplaceOrders = require("./marketplaceOrders");
 
 // Adapt the existing data/context handlers to the Firebase Functions v2
 // callable request contract while preserving their tested business logic.
@@ -30,6 +31,7 @@ module.exports = {
     ...adminWithdrawals,
     ...adminRides,
     ...rideExpiryCleanup,
+    ...marketplaceOrders,
     findConsolidationCandidates: createConsolidationCallable(
         rideConsolidation.findConsolidationCandidates
     ),
