@@ -151,6 +151,37 @@ async function payWithWallet(data, context) {
         const wallet = walletSnapshot.data();
         const balance = money(wallet.availableBalance || 0);
 
+        // Reserve marketplace stock in the same transaction as payment.
+        // This prevents two successful wallet payments from overselling stock.
+        const marketplaceStock = [];
+        if (paymentType === "MARKETPLACE") {
+            if (record.status !== "PENDING_PAYMENT" || record.paymentStatus !== "UNPAID") {
+                throw new Error("This marketplace order is no longer awaiting payment.");
+            }
+            if (!Array.isArray(record.items) || record.items.length < 1) {
+                throw new Error("Marketplace order items are invalid.");
+            }
+            for (const entry of record.items) {
+                const productId = String(entry.productId || "").trim();
+                const quantity = Number(entry.quantity);
+                if (!productId || !Number.isInteger(quantity) || quantity < 1) {
+                    throw new Error("Marketplace order quantity is invalid.");
+                }
+                const productRef = db.collection("products").doc(productId);
+                const productSnapshot = await transaction.get(productRef);
+                if (!productSnapshot.exists) {
+                    throw new Error("A marketplace product is no longer available.");
+                }
+                const product = productSnapshot.data();
+                const stock = Number(product.stockQuantity ?? product.stock ?? 0);
+                if (product.status !== "APPROVED" || product.vendorId !== record.vendorId ||
+                    !Number.isInteger(stock) || stock < quantity) {
+                    throw new Error("A marketplace product is out of stock or unavailable.");
+                }
+                marketplaceStock.push({ productRef, stock, quantity });
+            }
+        }
+
         if (balance < amount) {
             const shortfall =
                 money(amount - balance);
@@ -654,7 +685,14 @@ async function payWithWallet(data, context) {
             paymentUpdate.status = "PAYMENT_CONFIRMED";
         }
         else {
-            paymentUpdate.orderStatus = "CONFIRMED";
+            paymentUpdate.status = "PENDING";
+            paymentUpdate.orderStatus = "PENDING";
+            for (const entry of marketplaceStock) {
+                transaction.update(entry.productRef, {
+                    stockQuantity: entry.stock - entry.quantity,
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                });
+            }
         }
 
         transaction.update(recordRef, paymentUpdate);
