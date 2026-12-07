@@ -289,10 +289,7 @@ function updateSummary() {
         allProducts.filter(
             function(product) {
 
-                return (
-                    product.status ===
-                    "ACTIVE"
-                );
+                return ["ACTIVE", "APPROVED"].includes(product.status);
 
             }
         ).length;
@@ -395,12 +392,8 @@ function renderProducts() {
                 ) {
 
                     matchesStatus =
-                        product.status ===
-                        "ACTIVE" &&
-                        Number(
-                            product.stockQuantity ||
-                            0
-                        ) > 0;
+                        ["ACTIVE", "APPROVED"].includes(product.status) &&
+                        Number(product.stockQuantity || 0) > 0;
 
                 }
 
@@ -555,10 +548,7 @@ function createProductCard(
             "OUT OF STOCK";
 
     }
-    else if (
-        product.status !==
-        "ACTIVE"
-    ) {
+    else if (!["ACTIVE", "APPROVED"].includes(product.status)) {
 
         statusClass =
             "inactive";
@@ -1120,8 +1110,16 @@ async function saveProduct(
             productImage.value.trim() ||
             "",
 
-        status:
-            productStatus.value,
+        status: (function () {
+            const existingProduct = productId.value
+                ? allProducts.find(item => item.id === productId.value)
+                : null;
+            if (!existingProduct) return "PENDING_REVIEW";
+            if (!["APPROVED", "INACTIVE"].includes(existingProduct.status)) {
+                return existingProduct.status || "PENDING_REVIEW";
+            }
+            return productStatus.value === "INACTIVE" ? "INACTIVE" : "APPROVED";
+        })(),
 
         updatedAt:
             firebase.firestore
@@ -1185,7 +1183,7 @@ async function saveProduct(
 
 
             showFormMessage(
-                "Product added successfully.",
+                "Product submitted for administrator review. It will appear in the marketplace after approval.",
                 "success"
             );
 
