@@ -22,6 +22,11 @@ const ROLE_METHODS = {
     DRIVER: "VEHICLE"
 };
 
+const {
+    isPaymentEligible,
+    isPartnerMethodEligible
+} = require("./deliveryAssignmentLogic");
+
 function normalizeNumber(value) {
     const number = Number(value);
     return Number.isFinite(number) ? number : null;
@@ -96,29 +101,6 @@ function isOperablePartner(partner) {
     return true;
 }
 
-function isPaymentEligible(delivery) {
-    if (!delivery) {
-        return false;
-    }
-
-    const payer = String(delivery.payer || "").toUpperCase();
-
-    if (payer === "SENDER") {
-        return (
-            delivery.paymentStatus === "PAID" &&
-            delivery.status === "PAYMENT_CONFIRMED"
-        );
-    }
-
-    if (payer === "RECEIVER") {
-        return (
-            delivery.deliveryType === "LOCAL" &&
-            delivery.paymentMethod === "POD"
-        );
-    }
-
-    return false;
-}
 
 async function acceptDelivery(data, context) {
     if (!context || !context.auth || !context.auth.uid) {
@@ -160,6 +142,10 @@ async function acceptDelivery(data, context) {
 
     if (!isOperablePartner(partner)) {
         throw new Error("Your partner account is not currently eligible to accept deliveries.");
+    }
+
+    if (!isPartnerMethodEligible(partner.role, delivery.method)) {
+        throw new Error("This delivery method does not match your partner account.");
     }
 
     if (location.online !== true || location.available !== true) {
@@ -256,6 +242,10 @@ async function acceptDelivery(data, context) {
 
         if (!isPaymentEligible(freshDelivery)) {
             throw new Error("This delivery is not eligible for assignment.");
+        }
+
+        if (!isPartnerMethodEligible(partner.role, freshDelivery.method)) {
+            throw new Error("This delivery method does not match your partner account.");
         }
 
         if (String(freshDelivery.payer || "").toUpperCase() === "SENDER" && freshDelivery.status !== "PAYMENT_CONFIRMED") {
