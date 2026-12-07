@@ -31,7 +31,18 @@ module.exports = {
     ...adminWithdrawals,
     ...adminRides,
     ...rideExpiryCleanup,
-    ...marketplaceOrders,
+    createMarketplaceOrder: onCall(request =>
+        marketplaceOrders.createMarketplaceOrder(
+            request.data || {},
+            { auth: request.auth }
+        )
+    ),
+    updateMarketplaceOrderStatus: onCall(request =>
+        marketplaceOrders.updateMarketplaceOrderStatus(
+            request.data || {},
+            { auth: request.auth }
+        )
+    ),
     findConsolidationCandidates: createConsolidationCallable(
         rideConsolidation.findConsolidationCandidates
     ),
