@@ -538,12 +538,16 @@ function createOrderCard(
             </div>
 
 
-            <button
-                class="view-order"
-                type="button"
-            >
-                VIEW ORDER
-            </button>
+            <div class="order-actions">
+                <button class="view-order" type="button">
+                    VIEW ORDER
+                </button>
+                ${status === "PENDING" ? `
+                    <button class="cancel-order" type="button">
+                        CANCEL ORDER
+                    </button>
+                ` : ""}
+            </div>
 
         </div>
 
@@ -551,23 +555,49 @@ function createOrderCard(
 
 
     card
-        .querySelector(
-            ".view-order"
-        )
-        .addEventListener(
-            "click",
-            function() {
+        .querySelector(".view-order")
+        .addEventListener("click", function() {
+            openOrderDetails(order);
+        });
 
-                openOrderDetails(
-                    order
-                );
-
-            }
-        );
-
+    const cancelButton = card.querySelector(".cancel-order");
+    if (cancelButton) {
+        cancelButton.addEventListener("click", function() {
+            cancelMarketplaceOrder(order.id);
+        });
+    }
 
     return card;
 
+}
+
+
+/*
+==================================================
+CUSTOMER ORDER CANCELLATION
+==================================================
+*/
+
+async function cancelMarketplaceOrder(orderId) {
+    const order = allOrders.find(item => item.id === orderId);
+    if (!order || normalizeStatus(order.status) !== "PENDING") return;
+
+    if (!window.confirm("Cancel this order? Any eligible wallet refund will be credited to your Dreypella Wallet.")) {
+        return;
+    }
+
+    try {
+        const updateOrder = firebase.functions().httpsCallable("updateMarketplaceOrderStatus");
+        await updateOrder({
+            orderId,
+            status: "CANCELLED",
+            reason: "Cancelled by customer"
+        });
+        showError("Order cancelled. Any eligible wallet refund has been processed.");
+    } catch (error) {
+        console.error("Order cancellation error:", error);
+        showError(error.message || "Unable to cancel this order.");
+    }
 }
 
 
@@ -750,7 +780,13 @@ function openOrderDetails(
 
                         <strong>
                             ${escapeHTML(
-                                order.deliveryAddress
+                                typeof order.deliveryAddress === "string"
+                                    ? order.deliveryAddress
+                                    : [
+                                        order.deliveryAddress.address,
+                                        order.deliveryAddress.city,
+                                        order.deliveryAddress.state
+                                    ].filter(Boolean).join(", ")
                             )}
                         </strong>
 
