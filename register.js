@@ -431,6 +431,33 @@ registerForm.addEventListener(
 
 
             // ==========================================
+            // VENDOR APPLICATION / STORE PROFILE
+            // ==========================================
+
+            if (role === "VENDOR") {
+                await dreypellaDB
+                    .collection("vendors")
+                    .doc(uid)
+                    .set({
+                        uid,
+                        ownerId: uid,
+                        ownerName: fullName,
+                        name: fullName,
+                        businessName: fullName + "'s Store",
+                        storeName: fullName + "'s Store",
+                        email,
+                        phone,
+                        category: "GENERAL",
+                        businessType: "GENERAL",
+                        status: "PENDING",
+                        applicationStatus: "PENDING",
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+            }
+
+
+            // ==========================================
             // 3. CREATE USER WALLET
             // ==========================================
 
