@@ -1024,7 +1024,7 @@ async function submitOrder(event) {
         document.querySelector(
             "input[name='paymentMethod']:checked"
         )?.value ||
-        "PAYSTACK";
+        "WALLET";
 
 
 
@@ -1057,8 +1057,15 @@ async function submitOrder(event) {
 
     try {
 
+        let checkoutRequestId = localStorage.getItem("dreypellaCheckoutRequestId");
+        if (!checkoutRequestId) {
+            checkoutRequestId = "mkt-" + Date.now() + "-" + Math.random().toString(36).slice(2, 14);
+            localStorage.setItem("dreypellaCheckoutRequestId", checkoutRequestId);
+        }
+
         const createOrder = firebase.functions().httpsCallable("createMarketplaceOrder");
         const result = await createOrder({
+            checkoutRequestId,
             customerName: name,
             customerPhone: phone,
             customerEmail: email,
@@ -1082,16 +1089,18 @@ async function submitOrder(event) {
             throw new Error("The server did not return a valid order. Please try again.");
         }
 
-        // The server creates the authoritative order and calculates every
-        // product price, platform fee, and stock check. Keep the local cart
-        // until the order has been safely created.
-        localStorage.removeItem("dreypellaCart");
-        localStorage.removeItem("cart");
-
-        await processWalletPayment(orderId, {
+        // Keep the cart and idempotency key until payment succeeds. This lets
+        // the customer safely retry without creating duplicate orders.
+        const paymentSucceeded = await processWalletPayment(orderId, {
             orderReference: result.data.orderReference,
             total: orderTotal
         });
+
+        if (paymentSucceeded) {
+            localStorage.removeItem("dreypellaCart");
+            localStorage.removeItem("cart");
+            localStorage.removeItem("dreypellaCheckoutRequestId");
+        }
 
     }
     catch(error) {
@@ -1207,6 +1216,8 @@ async function processWalletPayment(
 
         placeOrderButton.textContent =
             "PLACE ORDER";
+
+        return false;
 
     }
 
