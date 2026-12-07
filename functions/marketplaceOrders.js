@@ -277,7 +277,6 @@ async function updateMarketplaceOrderStatus(data, context) {
         let balanceBefore = 0;
         if (isCancellation && order.paymentStatus === "PAID") {
             walletRef = db.collection("wallets").doc(order.customerId);
-            refundRef; // Keep the refund ledger reference stable per order.
             restorationRef = db.collection("marketplaceInventoryRestorations").doc(orderId);
             walletSnapshot = await transaction.get(walletRef);
             refundSnapshot = await transaction.get(refundRef);
