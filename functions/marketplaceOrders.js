@@ -234,7 +234,8 @@ async function updateMarketplaceOrderStatus(data, context) {
         const order = orderSnapshot.data();
         const isAdmin = isAdminProfile(userSnapshot, adminSnapshot);
         const isVendor = order.vendorId === uid;
-        if (!isAdmin && !isVendor) {
+        const isCustomer = order.customerId === uid;
+        if (!isAdmin && !isVendor && !isCustomer) {
             throw new HttpsError("permission-denied", "You are not allowed to update this order.");
         }
         if (order.paymentStatus !== "PAID") {
@@ -242,6 +243,12 @@ async function updateMarketplaceOrderStatus(data, context) {
         }
 
         const currentStatus = String(order.status || order.orderStatus || "").toUpperCase();
+        if (currentStatus === "CANCELLED") {
+            throw new HttpsError("failed-precondition", "This order has already been cancelled.");
+        }
+        if (currentStatus === "COMPLETED" && requestedStatus === "CANCELLED" && !isAdmin) {
+            throw new HttpsError("failed-precondition", "A completed order cannot be cancelled.");
+        }
         const transitions = {
             PENDING: ["ACCEPTED"],
             ACCEPTED: ["PROCESSING"],
@@ -251,9 +258,11 @@ async function updateMarketplaceOrderStatus(data, context) {
         };
         const isCancellation = requestedStatus === "CANCELLED";
         if (isCancellation) {
-            if (!isAdmin && (!isVendor || currentStatus !== "PENDING")) {
-                throw new HttpsError("failed-precondition", "A vendor can reject an order only before accepting it.");
+            if (!isAdmin && currentStatus !== "PENDING") {
+                throw new HttpsError("failed-precondition", "An order can only be cancelled before the vendor accepts it.");
             }
+        } else if (!isAdmin && !isVendor) {
+            throw new HttpsError("permission-denied", "Only the assigned vendor or an administrator can advance fulfilment.");
         } else if (!transitions[currentStatus] || !transitions[currentStatus].includes(requestedStatus)) {
             throw new HttpsError("failed-precondition", "This order status transition is not allowed.");
         }
@@ -261,17 +270,45 @@ async function updateMarketplaceOrderStatus(data, context) {
         let walletRef = null;
         let walletSnapshot = null;
         let refundSnapshot = null;
+        let restorationRef = null;
+        let restorationSnapshot = null;
+        let stockRestorations = [];
         let refundAmount = 0;
         let balanceBefore = 0;
         if (isCancellation && order.paymentStatus === "PAID") {
             walletRef = db.collection("wallets").doc(order.customerId);
+            refundRef; // Keep the refund ledger reference stable per order.
+            restorationRef = db.collection("marketplaceInventoryRestorations").doc(orderId);
             walletSnapshot = await transaction.get(walletRef);
             refundSnapshot = await transaction.get(refundRef);
+            restorationSnapshot = await transaction.get(restorationRef);
             refundAmount = Number(order.paidAmount || order.total || 0);
             if (!walletSnapshot.exists || !Number.isFinite(refundAmount) || refundAmount <= 0) {
                 throw new HttpsError("failed-precondition", "The customer refund could not be processed. Please contact support.");
             }
             balanceBefore = Number(walletSnapshot.data().availableBalance || 0);
+
+            if (!restorationSnapshot.exists) {
+                const items = Array.isArray(order.items) ? order.items : [];
+                for (const item of items) {
+                    const productId = String(item.productId || "").trim();
+                    const quantity = Number(item.quantity);
+                    if (!productId || !Number.isInteger(quantity) || quantity < 1) {
+                        throw new HttpsError("failed-precondition", "The order inventory record is invalid. Please contact support.");
+                    }
+                    const productRef = db.collection("products").doc(productId);
+                    const productSnapshot = await transaction.get(productRef);
+                    if (!productSnapshot.exists) {
+                        throw new HttpsError("failed-precondition", "A product record is missing; the refund requires administrator review.");
+                    }
+                    const product = productSnapshot.data();
+                    const stock = Number(product.stockQuantity ?? product.stock ?? 0);
+                    if (!Number.isInteger(stock) || stock < 0) {
+                        throw new HttpsError("failed-precondition", "A product stock record is invalid; the refund requires administrator review.");
+                    }
+                    stockRestorations.push({ productRef, stock, quantity, productId });
+                }
+            }
         }
 
         const now = admin.firestore.Timestamp.now();
@@ -287,8 +324,8 @@ async function updateMarketplaceOrderStatus(data, context) {
             })
         };
         if (isCancellation) {
-            update.cancellationReason = reason || (isVendor ? "Rejected by vendor" : "Cancelled by administrator");
-            update.cancelledBy = isVendor ? "VENDOR" : "ADMIN";
+            update.cancellationReason = reason || (isVendor ? "Rejected by vendor" : isCustomer ? "Cancelled by customer" : "Cancelled by administrator");
+            update.cancelledBy = isCustomer ? "CUSTOMER" : isVendor ? "VENDOR" : "ADMIN";
             if (order.paymentStatus === "PAID") {
                 update.paymentStatus = "REFUNDED";
                 update.refundedAmount = refundAmount;
@@ -315,6 +352,24 @@ async function updateMarketplaceOrderStatus(data, context) {
                 description: `Refund for cancelled marketplace order ${order.orderReference || orderId}`,
                 balanceBefore,
                 balanceAfter,
+                createdAt: now
+            });
+        }
+
+        if (isCancellation && order.paymentStatus === "PAID" && !restorationSnapshot.exists) {
+            for (const entry of stockRestorations) {
+                transaction.update(entry.productRef, {
+                    stockQuantity: entry.stock + entry.quantity,
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                });
+            }
+            transaction.create(restorationRef, {
+                orderId,
+                restoredBy: uid,
+                products: stockRestorations.map(entry => ({
+                    productId: entry.productId,
+                    quantity: entry.quantity
+                })),
                 createdAt: now
             });
         }
