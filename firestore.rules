@@ -187,6 +187,25 @@ service cloud.firestore {
       }
 
       // =====================================================
+      // USER NOTIFICATIONS
+      // =====================================================
+
+      match /notifications/{notificationId} {
+        // Customers may read only notifications addressed to them.
+        // Admins may inspect notifications for support and operations.
+        allow read: if request.auth != null
+          && (
+            resource.data.userId == request.auth.uid
+            || isAdmin()
+          );
+
+        // Notifications are generated and maintained by trusted
+        // backend functions, never directly by browser clients.
+        allow create, update, delete: if false;
+      }
+
+
+      // =====================================================
       // RIDE SEAT HOLDS
       // =====================================================
 
