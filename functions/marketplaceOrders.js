@@ -238,11 +238,16 @@ async function updateMarketplaceOrderStatus(data, context) {
         if (!isAdmin && !isVendor && !isCustomer) {
             throw new HttpsError("permission-denied", "You are not allowed to update this order.");
         }
-        if (order.paymentStatus !== "PAID") {
+        const currentStatus = String(order.status || order.orderStatus || "").toUpperCase();
+        const isCancellation = requestedStatus === "CANCELLED";
+        const isPaid = order.paymentStatus === "PAID";
+
+        if (!isCancellation && !isPaid) {
             throw new HttpsError("failed-precondition", "Only paid marketplace orders can enter fulfilment.");
         }
-
-        const currentStatus = String(order.status || order.orderStatus || "").toUpperCase();
+        if (isCancellation && !isPaid && order.paymentStatus !== "UNPAID") {
+            throw new HttpsError("failed-precondition", "This order cannot be cancelled in its current payment state.");
+        }
         if (currentStatus === "CANCELLED") {
             throw new HttpsError("failed-precondition", "This order has already been cancelled.");
         }
@@ -256,10 +261,12 @@ async function updateMarketplaceOrderStatus(data, context) {
             READY_FOR_PICKUP: ["OUT_FOR_DELIVERY"],
             OUT_FOR_DELIVERY: ["COMPLETED"]
         };
-        const isCancellation = requestedStatus === "CANCELLED";
         if (isCancellation) {
-            if (!isAdmin && currentStatus !== "PENDING") {
+            if (!isAdmin && currentStatus !== "PENDING" && currentStatus !== "PENDING_PAYMENT") {
                 throw new HttpsError("failed-precondition", "An order can only be cancelled before the vendor accepts it.");
+            }
+            if (!isAdmin && isVendor && !isPaid) {
+                throw new HttpsError("permission-denied", "Vendors cannot cancel unpaid customer orders.");
             }
         } else if (!isAdmin && !isVendor) {
             throw new HttpsError("permission-denied", "Only the assigned vendor or an administrator can advance fulfilment.");
