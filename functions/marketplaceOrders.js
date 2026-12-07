@@ -21,6 +21,13 @@ function requiredText(value, field, maxLength) {
     return result;
 }
 
+function isAdminProfile(userSnapshot, adminSnapshot) {
+    const role = userSnapshot.exists
+        ? String(userSnapshot.data().role || "").toUpperCase()
+        : "";
+    return role === "ADMIN" || role === "SUPER_ADMIN" || adminSnapshot.exists;
+}
+
 async function createMarketplaceOrder(data, context) {
     const uid = requireUser(context);
     const customerName = requiredText(data.customerName, "customer name", 120);
@@ -34,11 +41,12 @@ async function createMarketplaceOrder(data, context) {
     };
     const customerNote = String(data.customerNote || "").trim().slice(0, 1000);
     const paymentMethod = String(data.paymentMethod || "").toUpperCase();
+    const checkoutRequestId = requiredText(data.checkoutRequestId, "checkout request reference", 100);
 
     if (paymentMethod !== "WALLET") {
         throw new HttpsError(
             "failed-precondition",
-            "Marketplace Paystack checkout is not connected yet. Select Wallet payment to place this order."
+            "Paystack checkout is not available yet. Please select Dreypella Wallet."
         );
     }
 
@@ -50,7 +58,7 @@ async function createMarketplaceOrder(data, context) {
     for (const entry of data.items) {
         const productId = String(entry && entry.productId || "").trim();
         const quantity = Number(entry && entry.quantity);
-        if (!productId || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY_PER_ITEM) {
+        if (!productId || productId.includes("/") || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY_PER_ITEM) {
             throw new HttpsError("invalid-argument", "One or more cart items are invalid.");
         }
         quantities.set(productId, (quantities.get(productId) || 0) + quantity);
@@ -60,11 +68,33 @@ async function createMarketplaceOrder(data, context) {
         throw new HttpsError("invalid-argument", "Please reduce the quantity of one or more products.");
     }
 
+    const requestRef = db.collection("marketplaceOrderRequests")
+        .doc(`${uid}_${checkoutRequestId.replace(/[^a-zA-Z0-9_-]/g, "_")}`);
     const orderRef = db.collection("marketplaceOrders").doc();
     const orderReference = `DRM-${Date.now().toString().slice(-8)}-${orderRef.id.slice(0, 6).toUpperCase()}`;
     const productRefs = Array.from(quantities.keys()).map(id => db.collection("products").doc(id));
 
-    const order = await db.runTransaction(async transaction => {
+    const result = await db.runTransaction(async transaction => {
+        const priorRequest = await transaction.get(requestRef);
+        if (priorRequest.exists) {
+            const priorOrderId = String(priorRequest.data().orderId || "");
+            if (!priorOrderId) {
+                throw new HttpsError("aborted", "Your previous checkout is being processed. Please try again.");
+            }
+            const priorOrder = await transaction.get(db.collection("marketplaceOrders").doc(priorOrderId));
+            if (!priorOrder.exists || priorOrder.data().customerId !== uid) {
+                throw new HttpsError("failed-precondition", "The previous checkout could not be recovered. Please contact support.");
+            }
+            const existing = priorOrder.data();
+            return {
+                orderId: priorOrder.id,
+                orderReference: existing.orderReference,
+                total: Number(existing.total),
+                paymentStatus: existing.paymentStatus,
+                status: existing.status
+            };
+        }
+
         const productSnapshots = [];
         for (const productRef of productRefs) {
             productSnapshots.push(await transaction.get(productRef));
@@ -87,12 +117,7 @@ async function createMarketplaceOrder(data, context) {
             ) {
                 throw new HttpsError("failed-precondition", "A product in your cart is unavailable.");
             }
-            return {
-                id: snapshot.id,
-                product,
-                vendorPrice,
-                stock
-            };
+            return { id: snapshot.id, product, vendorPrice, stock };
         });
 
         const vendorIds = new Set(products.map(item => String(item.product.vendorId)));
@@ -104,6 +129,13 @@ async function createMarketplaceOrder(data, context) {
         }
 
         const vendorId = products[0].product.vendorId;
+        const vendorRef = db.collection("vendors").doc(vendorId);
+        const vendorSnapshot = await transaction.get(vendorRef);
+        if (!vendorSnapshot.exists || String(vendorSnapshot.data().status || "").toUpperCase() !== "APPROVED") {
+            throw new HttpsError("failed-precondition", "This vendor is not currently approved to receive orders.");
+        }
+        const vendor = vendorSnapshot.data();
+
         const items = products.map(({ id, product, vendorPrice, stock }) => {
             const quantity = quantities.get(id);
             if (stock < quantity) {
@@ -130,13 +162,10 @@ async function createMarketplaceOrder(data, context) {
 
         const subtotal = items.reduce((sum, item) => sum + item.vendorPrice * item.quantity, 0);
         const platformFee = items.reduce((sum, item) => sum + item.platformFee, 0);
-        // Delivery pricing is deliberately server-owned. Until the delivery
-        // quote service is connected, no untrusted browser-supplied fee is charged.
+        // Until the delivery quote service is connected, no browser-supplied
+        // delivery amount is accepted or charged.
         const deliveryFee = 0;
         const total = Math.round((subtotal + platformFee + deliveryFee) * 100) / 100;
-
-        const vendorSnapshot = await transaction.get(db.collection("vendors").doc(vendorId));
-        const vendor = vendorSnapshot.exists ? vendorSnapshot.data() : {};
         const orderData = {
             orderReference,
             customerId: uid,
@@ -165,16 +194,136 @@ async function createMarketplaceOrder(data, context) {
         };
 
         transaction.create(orderRef, orderData);
-        return orderData;
+        transaction.create(requestRef, {
+            customerId: uid,
+            orderId: orderRef.id,
+            checkoutRequestId,
+            createdAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+
+        return {
+            orderId: orderRef.id,
+            orderReference,
+            total,
+            paymentStatus: "UNPAID",
+            status: "PENDING_PAYMENT"
+        };
     });
 
-    return {
-        success: true,
-        orderId: orderRef.id,
-        orderReference,
-        total: order.total,
-        currency: "NGN"
-    };
+    return { success: true, ...result, currency: "NGN" };
 }
 
-module.exports = { createMarketplaceOrder };
+async function updateMarketplaceOrderStatus(data, context) {
+    const uid = requireUser(context);
+    const orderId = requiredText(data.orderId, "order reference", 150);
+    const requestedStatus = String(data.status || "").toUpperCase();
+    const reason = String(data.reason || "").trim().slice(0, 500);
+    const orderRef = db.collection("marketplaceOrders").doc(orderId);
+    const userRef = db.collection("users").doc(uid);
+    const adminRef = db.collection("admins").doc(uid);
+    const refundRef = db.collection("walletTransactions").doc(`marketplace-refund-${orderId}`);
+
+    const result = await db.runTransaction(async transaction => {
+        const orderSnapshot = await transaction.get(orderRef);
+        const userSnapshot = await transaction.get(userRef);
+        const adminSnapshot = await transaction.get(adminRef);
+        if (!orderSnapshot.exists) {
+            throw new HttpsError("not-found", "Marketplace order not found.");
+        }
+
+        const order = orderSnapshot.data();
+        const isAdmin = isAdminProfile(userSnapshot, adminSnapshot);
+        const isVendor = order.vendorId === uid;
+        if (!isAdmin && !isVendor) {
+            throw new HttpsError("permission-denied", "You are not allowed to update this order.");
+        }
+        if (order.paymentStatus !== "PAID") {
+            throw new HttpsError("failed-precondition", "Only paid marketplace orders can enter fulfilment.");
+        }
+
+        const currentStatus = String(order.status || order.orderStatus || "").toUpperCase();
+        const transitions = {
+            PENDING: ["ACCEPTED"],
+            ACCEPTED: ["PROCESSING"],
+            PROCESSING: ["READY_FOR_PICKUP"],
+            READY_FOR_PICKUP: ["OUT_FOR_DELIVERY"],
+            OUT_FOR_DELIVERY: ["COMPLETED"]
+        };
+        const isCancellation = requestedStatus === "CANCELLED";
+        if (isCancellation) {
+            if (!isAdmin && (!isVendor || currentStatus !== "PENDING")) {
+                throw new HttpsError("failed-precondition", "A vendor can reject an order only before accepting it.");
+            }
+        } else if (!transitions[currentStatus] || !transitions[currentStatus].includes(requestedStatus)) {
+            throw new HttpsError("failed-precondition", "This order status transition is not allowed.");
+        }
+
+        let walletRef = null;
+        let walletSnapshot = null;
+        let refundSnapshot = null;
+        let refundAmount = 0;
+        let balanceBefore = 0;
+        if (isCancellation && order.paymentStatus === "PAID") {
+            walletRef = db.collection("wallets").doc(order.customerId);
+            walletSnapshot = await transaction.get(walletRef);
+            refundSnapshot = await transaction.get(refundRef);
+            refundAmount = Number(order.paidAmount || order.total || 0);
+            if (!walletSnapshot.exists || !Number.isFinite(refundAmount) || refundAmount <= 0) {
+                throw new HttpsError("failed-precondition", "The customer refund could not be processed. Please contact support.");
+            }
+            balanceBefore = Number(walletSnapshot.data().availableBalance || 0);
+        }
+
+        const now = admin.firestore.Timestamp.now();
+        const update = {
+            status: requestedStatus,
+            orderStatus: requestedStatus,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            statusHistory: admin.firestore.FieldValue.arrayUnion({
+                status: requestedStatus,
+                changedBy: uid,
+                changedAt: now,
+                reason: reason || null
+            })
+        };
+        if (isCancellation) {
+            update.cancellationReason = reason || (isVendor ? "Rejected by vendor" : "Cancelled by administrator");
+            update.cancelledBy = isVendor ? "VENDOR" : "ADMIN";
+            if (order.paymentStatus === "PAID") {
+                update.paymentStatus = "REFUNDED";
+                update.refundedAmount = refundAmount;
+                update.refundedAt = admin.firestore.FieldValue.serverTimestamp();
+            }
+        }
+
+        if (isCancellation && order.paymentStatus === "PAID" && !refundSnapshot.exists) {
+            const balanceAfter = Math.round((balanceBefore + refundAmount) * 100) / 100;
+            transaction.update(walletRef, {
+                availableBalance: balanceAfter,
+                updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            });
+            transaction.create(refundRef, {
+                transactionId: `DR-MKT-REFUND-${orderId}`,
+                userId: order.customerId,
+                type: "REFUND",
+                paymentType: "MARKETPLACE",
+                amount: refundAmount,
+                direction: "CREDIT",
+                status: "SUCCESS",
+                orderId,
+                reference: `MARKETPLACE-REFUND-${orderId}`,
+                description: `Refund for cancelled marketplace order ${order.orderReference || orderId}`,
+                balanceBefore,
+                balanceAfter,
+                createdAt: now
+            });
+        }
+
+        transaction.update(orderRef, update);
+        return { success: true, status: requestedStatus, refunded: isCancellation && order.paymentStatus === "PAID" };
+    });
+
+    return result;
+}
+
+module.exports = { createMarketplaceOrder, updateMarketplaceOrderStatus };
