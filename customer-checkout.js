@@ -1197,6 +1197,7 @@ async function processWalletPayment(
             1200
         );
 
+        return true;
     }
     catch (error) {
 
