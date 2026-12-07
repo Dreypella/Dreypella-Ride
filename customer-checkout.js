@@ -1057,289 +1057,41 @@ async function submitOrder(event) {
 
     try {
 
-        /*
-         * Generate order reference.
-         */
-
-        const orderReference =
-            generateOrderReference();
-
-
-        /*
-         * Create immutable item snapshot.
-         *
-         * This is important because
-         * the vendor might change the
-         * product price later.
-         */
-
-        const orderItems =
-            cartItems.map(
-                function(item) {
-
-                    return {
-
-                        productId:
-                            item.productId,
-
-                        name:
-                            item.name,
-
-                        category:
-                            item.category,
-
-                        quantity:
-                            item.quantity,
-
-                        vendorPrice:
-                            Number(
-                                item.vendorPrice
-                            ),
-
-                        platformFee:
-                            Number(
-                                item.vendorPrice
-                            ) *
-                            0.05,
-
-                        customerPrice:
-                            Number(
-                                item.customerPrice
-                            ),
-
-                        unitPrice:
-                            Number(
-                                item.customerPrice
-                            ),
-
-                        total:
-                            Number(
-                                item.customerPrice
-                            ) *
-                            item.quantity
-
-                    };
-
-                }
-            );
-
-
-        /*
-         * Customer-facing order.
-         */
-
-        const orderData = {
-
-            orderReference:
-
-                orderReference,
-
-
-            customerId:
-
-                user.uid,
-
-
-            customerName:
-
-                name,
-
-
-            customerPhone:
-
-                phone,
-
-
-            customerEmail:
-
-                email,
-
-
-            vendorId:
-
-                vendorId,
-
-
-            vendorName:
-
-                vendorData?.businessName ||
-                vendorData?.storeName ||
-                cartItems[0]?.vendorName ||
-                "Marketplace Vendor",
-
-
-            vendorCategory:
-
-                vendorData?.category ||
-                cartItems[0]?.category ||
-                "Marketplace",
-
-
-            items:
-
-                orderItems,
-
-
-            subtotal:
-
-                subtotal,
-
-
-            /*
-             * 5% Dreypella platform charge.
-             */
-
-            platformFeeRate:
-
-                0.05,
-
-
-            platformFee:
-
-                platformFee,
-
-
-            // PRICING_BREAKDOWN
-
-            deliveryFee:
-
-                deliveryFee,
-
-
-            total:
-
-                grandTotal,
-
-
+        const createOrder = firebase.functions().httpsCallable("createMarketplaceOrder");
+        const result = await createOrder({
+            customerName: name,
+            customerPhone: phone,
+            customerEmail: email,
             deliveryAddress: {
-
-                address:
-                    address,
-
-                city:
-                    city,
-
-                state:
-                    state
-
+                address,
+                city,
+                state
             },
+            customerNote: note,
+            paymentMethod,
+            items: cartItems.map(item => ({
+                productId: item.productId,
+                quantity: Number(item.quantity)
+            }))
+        });
 
+        const orderId = result.data && result.data.orderId;
+        const orderTotal = Number(result.data && result.data.total);
 
-            customerNote:
-
-                note,
-
-
-            paymentMethod:
-
-                paymentMethod,
-
-
-            paymentStatus:
-
-                "UNPAID",
-
-
-            orderStatus:
-
-                "PENDING_PAYMENT",
-
-
-            /*
-             * Important accounting
-             * information.
-             *
-             * Vendor should receive
-             * product subtotal.
-             *
-             * Dreypella receives
-             * 5% platform charge.
-             */
-
-            vendorGross:
-
-                subtotal,
-
-
-            dreypellaPlatformRevenue:
-
-                platformFee,
-
-
-            createdAt:
-
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp(),
-
-            updatedAt:
-
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp()
-
-        };
-
-
-        /*
-         * SAVE ORDER
-         */
-
-        const orderDocument =
-            await db
-                .collection(
-                    "marketplaceOrders"
-                )
-                .add(
-                    orderData
-                );
-
-
-        /*
-         * Clear cart only after
-         * Firestore successfully creates
-         * the order.
-         */
-
-        localStorage.removeItem(
-            "dreypellaCart"
-        );
-
-
-        localStorage.removeItem(
-            "cart"
-        );
-
-
-        /*
-         * PAYMENT
-         */
-
-        if (
-            paymentMethod ===
-            "WALLET"
-        ) {
-
-            await processWalletPayment(
-                orderDocument.id,
-                orderData
-            );
-
-            return;
-
+        if (!orderId || !Number.isFinite(orderTotal) || orderTotal <= 0) {
+            throw new Error("The server did not return a valid order. Please try again.");
         }
 
+        // The server creates the authoritative order and calculates every
+        // product price, platform fee, and stock check. Keep the local cart
+        // until the order has been safely created.
+        localStorage.removeItem("dreypellaCart");
+        localStorage.removeItem("cart");
 
-        /*
-         * Paystack should be initialized
-         * here through your secure backend.
-         */
-
-        await startPaystackPayment(
-            orderDocument.id,
-            orderData
-        );
-
+        await processWalletPayment(orderId, {
+            orderReference: result.data.orderReference,
+            total: orderTotal
+        });
 
     }
     catch(error) {
