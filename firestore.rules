@@ -74,20 +74,13 @@ service cloud.firestore {
     // =====================================================
 
     function isAdmin() {
-
-      return request.auth != null
-        && exists(
-          /databases/$(database)/documents/users/$(request.auth.uid)
+      return request.auth != null && (
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ["ADMIN", "SUPER_ADMIN"]
         )
-        && (
-          get(
-            /databases/$(database)/documents/users/$(request.auth.uid)
-          ).data.role == "ADMIN"
-
-          || get(
-            /databases/$(database)/documents/users/$(request.auth.uid)
-          ).data.role == "SUPER_ADMIN"
-        );
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
     }
 
 
@@ -242,11 +235,85 @@ service cloud.firestore {
 
 
       // =====================================================
-      // ADMIN VENDORS
+      // MARKETPLACE VENDORS
       // =====================================================
-
+      // Vendor profile documents may contain private contact and payout
+      // information. They are visible only to the vendor and administrators.
       match /vendors/{vendorId} {
-        allow read, create, update, delete: if isAdmin();
+        allow read: if request.auth != null
+          && (request.auth.uid == vendorId || isAdmin());
+        allow create, update, delete: if isAdmin();
+      }
+
+      // =====================================================
+      // MARKETPLACE PRODUCTS
+      // =====================================================
+      match /products/{productId} {
+        // Approved catalogue entries are public; vendors can inspect their
+        // own submissions and administrators can moderate every product.
+        allow read: if (resource.data.status == "APPROVED")
+          || (request.auth != null
+            && (resource.data.vendorId == request.auth.uid || isAdmin()));
+
+        // Vendor submissions must begin in moderation. A browser cannot
+        // create an already-approved product.
+        allow create: if request.auth != null
+          && request.resource.data.vendorId == request.auth.uid
+          && request.resource.data.status == "PENDING_REVIEW"
+          && request.resource.data.vendorPrice is number
+          && request.resource.data.vendorPrice > 0
+          && request.resource.data.stockQuantity is int
+          && request.resource.data.stockQuantity >= 0;
+
+        // Vendors may edit their own product details. Approval state can
+        // only be toggled for products that an administrator previously
+        // approved; moderation state cannot be self-approved or overwritten.
+        allow update: if request.auth != null
+          && (
+            isAdmin()
+            || (
+              resource.data.vendorId == request.auth.uid
+              && request.resource.data.vendorId == resource.data.vendorId
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                "name", "category", "description", "vendorPrice",
+                "platformFeeRate", "platformFee", "customerPrice",
+                "stockQuantity", "variants", "imageUrl", "status", "updatedAt"
+              ])
+              && (
+                request.resource.data.status == resource.data.status
+                || (
+                  resource.data.status in ["APPROVED", "INACTIVE"]
+                  && request.resource.data.status in ["APPROVED", "INACTIVE"]
+                )
+              )
+            )
+          );
+
+        allow delete: if isAdmin()
+          || (request.auth != null && resource.data.vendorId == request.auth.uid
+            && resource.data.status == "PENDING_REVIEW");
+      }
+
+      // =====================================================
+      // MARKETPLACE ORDERS
+      // =====================================================
+      match /marketplaceOrders/{orderId} {
+        // Customer and vendor queries are constrained by their ownership
+        // fields. Admins can review all orders.
+        allow read: if request.auth != null
+          && (
+            resource.data.customerId == request.auth.uid
+            || resource.data.vendorId == request.auth.uid
+            || isAdmin()
+          );
+        // Creation, payment, stock reservation, refunds and fulfilment
+        // transitions are handled by trusted Cloud Functions only.
+        allow create, update, delete: if false;
+      }
+
+      match /marketplaceOrderRequests/{requestId} {
+        // Idempotency records are private backend implementation details.
+        allow read, write: if false;
       }
 
 
