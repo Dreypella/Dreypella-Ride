@@ -329,9 +329,20 @@ service cloud.firestore {
           && request.auth.uid == userId;
 
         // Registration may create the user's initial wallet.
+        // Registration may create a zeroed NGN wallet only.
+        // Clients must never be able to seed balances, earnings,
+        // withdrawal amounts, or an inactive/privileged wallet state.
         allow create: if request.auth != null
           && request.auth.uid == userId
-          && request.resource.data.userId == request.auth.uid;
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.availableBalance == 0
+          && request.resource.data.pendingBalance == 0
+          && request.resource.data.pendingWithdrawal == 0
+          && request.resource.data.totalEarnings == 0
+          && request.resource.data.totalSpent == 0
+          && request.resource.data.withdrawableBalance == 0
+          && request.resource.data.currency == "NGN"
+          && request.resource.data.status == "ACTIVE";
 
         // Wallet balances must not be changed directly by clients.
         allow update, delete: if false;
