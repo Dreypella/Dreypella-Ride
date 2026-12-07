@@ -267,13 +267,14 @@ document.addEventListener("DOMContentLoaded", function () {
         try {
 
             const snapshot = await db
-                .collection("orders")
+                .collection("marketplaceOrders")
                 .where("customerId", "==", user.uid)
                 .where("status", "in", [
+                    "PENDING_PAYMENT",
                     "PENDING",
                     "ACCEPTED",
-                    "PREPARING",
-                    "READY",
+                    "PROCESSING",
+                    "READY_FOR_PICKUP",
                     "OUT_FOR_DELIVERY"
                 ])
                 .get();
