@@ -242,7 +242,33 @@ service cloud.firestore {
       match /vendors/{vendorId} {
         allow read: if request.auth != null
           && (request.auth.uid == vendorId || isAdmin());
-        allow create, update, delete: if isAdmin();
+
+        // Public vendor signup may create only its own pending store.
+        // Approval remains administrator-controlled.
+        allow create: if request.auth != null
+          && request.auth.uid == vendorId
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.ownerId == request.auth.uid
+          && request.resource.data.status == "PENDING"
+          && request.resource.data.applicationStatus == "PENDING";
+
+        // Vendors can maintain basic store details without changing
+        // approval, ownership, payout or settlement fields.
+        allow update: if isAdmin()
+          || (request.auth != null
+            && request.auth.uid == vendorId
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.ownerId == resource.data.ownerId
+            && request.resource.data.status == resource.data.status
+            && request.resource.data.applicationStatus == resource.data.applicationStatus
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "businessName", "storeName", "category", "businessType",
+              "description", "phone", "email", "logoUrl", "address",
+              "updatedAt"
+            ]));
+
+        allow delete: if isAdmin();
       }
 
       // =====================================================
