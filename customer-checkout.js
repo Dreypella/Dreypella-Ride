@@ -407,88 +407,14 @@ LOAD VENDOR
 */
 
 async function loadVendor() {
-
-    /*
-     * Products from one vendor are
-     * grouped into one checkout.
-
-     * If your marketplace later supports
-     * multiple vendors in one cart,
-     * we will split the order automatically.
-     */
-
-    if (!vendorId) {
-
-        vendorNameElement.textContent =
-            cartItems[0]?.vendorName ||
-            "Marketplace Vendor";
-
-        vendorCategoryElement.textContent =
-            cartItems[0]?.category ||
-            "Marketplace";
-
-        return;
-
-    }
-
-
-    try {
-
-        const vendorDocument =
-            await db
-                .collection(
-                    "vendors"
-                )
-                .doc(
-                    vendorId
-                )
-                .get();
-
-
-        if (
-            vendorDocument.exists
-        ) {
-
-            vendorData =
-                vendorDocument.data();
-
-
-            vendorNameElement.textContent =
-                vendorData.businessName ||
-                vendorData.storeName ||
-                vendorData.name ||
-                "Marketplace Vendor";
-
-
-            vendorCategoryElement.textContent =
-                vendorData.category ||
-                "Marketplace Vendor";
-
-        }
-        else {
-
-            vendorNameElement.textContent =
-                cartItems[0]?.vendorName ||
-                "Marketplace Vendor";
-
-            vendorCategoryElement.textContent =
-                cartItems[0]?.category ||
-                "Marketplace";
-
-        }
-
-    }
-    catch(error) {
-
-        console.error(
-            "Vendor loading error:",
-            error
-        );
-
-    }
-
+    // Vendor documents can contain private contact and payout information.
+    // The checkout uses the public vendor details already attached to cart items;
+    // the trusted order callable independently verifies vendor approval.
+    vendorNameElement.textContent =
+        cartItems[0]?.vendorName || "Marketplace Vendor";
+    vendorCategoryElement.textContent =
+        cartItems[0]?.category || "Marketplace";
 }
-
 
 
 /*
