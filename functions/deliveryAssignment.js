@@ -1,4 +1,5 @@
 const admin = require("firebase-admin");
+const { randomInt } = require("crypto");
 
 const db = admin.firestore();
 
@@ -259,6 +260,14 @@ async function acceptDelivery(data, context) {
             partnerAcceptedAt:
                 admin.firestore.FieldValue.serverTimestamp(),
             status: "PARTNER_ASSIGNED",
+            pickupOtp: String(randomInt(100000, 1000000)),
+            deliveryOtp: String(randomInt(100000, 1000000)),
+            pickupVerified: false,
+            deliveryVerified: false,
+            tracking: {
+                ...(freshDelivery.tracking || {}),
+                active: true
+            },
             updatedAt:
                 admin.firestore.FieldValue.serverTimestamp()
         });
