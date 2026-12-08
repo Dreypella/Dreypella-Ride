@@ -183,6 +183,17 @@ service cloud.firestore {
       // USER NOTIFICATIONS
       // =====================================================
 
+      // =====================================================
+      // PARTNER LIVE LOCATIONS
+      // =====================================================
+      // Partners write locations only through the authenticated
+      // updatePartnerLocation callable. Admins can monitor the fleet.
+      match /partnerLocations/{partnerId} {
+        allow read: if request.auth != null
+          && (request.auth.uid == partnerId || isAdmin());
+        allow create, update, delete: if false;
+      }
+
       match /notifications/{notificationId} {
         // Customers may read only notifications addressed to them.
         // Admins may inspect notifications for support and operations.
