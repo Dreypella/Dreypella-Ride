@@ -16,12 +16,6 @@ const OPERATIONAL_MAX_RADII_KM = {
 
 const GPS_FRESHNESS_SECONDS = 60;
 
-const ROLE_METHODS = {
-    WALKER: "WALKER",
-    RIDER: "RIDER",
-    DRIVER: "VEHICLE"
-};
-
 const {
     isPaymentEligible,
     isPartnerMethodEligible
@@ -384,10 +378,7 @@ async function getAvailableDeliveries(data, context) {
     const deliveriesSnapshot =
         await db.collection("deliveries")
             .where("partnerId", "==", null)
-            .where("status", "in", [
-                "PAYMENT_CONFIRMED",
-                "PAYMENT_PENDING"
-            ])
+            .where("status", "==", "PAYMENT_CONFIRMED")
             .limit(100)
             .get();
 
@@ -400,7 +391,8 @@ async function getAvailableDeliveries(data, context) {
             return;
         }
 
-        if (!isPaymentEligible(delivery)) {
+        if (!isPaymentEligible(delivery) ||
+            !isPartnerMethodEligible(partner.role, delivery.method)) {
             return;
         }
 
