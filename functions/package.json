@@ -6,9 +6,10 @@
     "node": "20"
   },
   "scripts": {
-    "lint": "echo 'lint skipped'",
+    "lint": "for file in *.js; do node --check \"$file\" || exit 1; done",
     "serve": "firebase emulators:start --only functions",
-    "deploy": "firebase deploy --only functions"
+    "deploy": "firebase deploy --only functions",
+    "test": "node deliveryAssignmentLogic.test.js && node rideConsolidation.test.js"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
