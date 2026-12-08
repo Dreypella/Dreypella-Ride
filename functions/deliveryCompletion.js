@@ -39,6 +39,54 @@ function isOperablePartner(partner) {
     return true;
 }
 
+async function verifyDeliveryPickup(data, context) {
+    if (!context || !context.auth || !context.auth.uid) {
+        throw new Error("You must be logged in to verify pickup.");
+    }
+
+    const partnerUid = context.auth.uid;
+    const deliveryId = String(data?.deliveryId || "").trim();
+    const pickupOtp = String(data?.pickupOtp || "").trim();
+
+    if (!deliveryId || !/^\d{6}$/.test(pickupOtp)) {
+        throw new Error("A valid delivery ID and 6-digit pickup code are required.");
+    }
+
+    const deliveryRef = db.collection("deliveries").doc(deliveryId);
+    const partnerRef = db.collection("users").doc(partnerUid);
+
+    return db.runTransaction(async transaction => {
+        const [deliverySnapshot, partnerSnapshot] = await Promise.all([
+            transaction.get(deliveryRef),
+            transaction.get(partnerRef)
+        ]);
+
+        if (!deliverySnapshot.exists) throw new Error("Delivery was not found.");
+        if (!partnerSnapshot.exists || !isOperablePartner(partnerSnapshot.data())) {
+            throw new Error("Your partner account is not eligible to verify pickups.");
+        }
+
+        const delivery = deliverySnapshot.data();
+        if (delivery.partnerId !== partnerUid) throw new Error("You are not assigned to this delivery.");
+        if (delivery.status !== "PARTNER_ASSIGNED" || delivery.pickupVerified === true) {
+            throw new Error("This delivery is not awaiting pickup verification.");
+        }
+        if (String(delivery.pickupOtp || "") !== pickupOtp) {
+            throw new Error("The pickup verification code is incorrect.");
+        }
+
+        transaction.update(deliveryRef, {
+            status: "PICKED_UP",
+            pickupVerified: true,
+            pickupVerifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+            tracking: { ...(delivery.tracking || {}), active: true },
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+
+        return { success: true, deliveryId, status: "PICKED_UP" };
+    });
+}
+
 async function completeDelivery(data, context) {
     if (!context || !context.auth || !context.auth.uid) {
         throw new Error("You must be logged in to complete a delivery.");
@@ -301,5 +349,6 @@ async function completeDelivery(data, context) {
 }
 
 module.exports = {
+    verifyDeliveryPickup,
     completeDelivery
 };
