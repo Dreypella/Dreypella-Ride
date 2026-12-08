@@ -974,6 +974,24 @@ exports.acceptDelivery =
 */
 
 const {
+    verifyDeliveryPickup
+} = require("./deliveryCompletion");
+
+exports.verifyDeliveryPickup = onCall(async request => {
+    try {
+        return await verifyDeliveryPickup(request.data || {}, {
+            auth: request.auth
+        });
+    } catch (error) {
+        console.error("Pickup verification error:", error);
+        throw new HttpsError(
+            "failed-precondition",
+            error.message || "Unable to verify delivery pickup."
+        );
+    }
+});
+
+const {
     completeDelivery
 } = require("./deliveryCompletion");
 
