@@ -3,7 +3,6 @@ const admin = require("firebase-admin");
 const db = admin.firestore();
 
 const ACTIVE_DELIVERY_STATUSES = [
-    "PARTNER_ASSIGNED",
     "PICKED_UP",
     "IN_TRANSIT"
 ];
@@ -84,6 +83,48 @@ async function verifyDeliveryPickup(data, context) {
         });
 
         return { success: true, deliveryId, status: "PICKED_UP" };
+    });
+}
+
+async function verifyDeliveryOtp(data, context) {
+    if (!context || !context.auth || !context.auth.uid) {
+        throw new Error("You must be logged in to verify delivery.");
+    }
+
+    const partnerUid = context.auth.uid;
+    const deliveryId = String(data?.deliveryId || "").trim();
+    const deliveryOtp = String(data?.deliveryOtp || "").trim();
+
+    if (!deliveryId || !/^\d{6}$/.test(deliveryOtp)) {
+        throw new Error("A valid delivery ID and 6-digit delivery OTP are required.");
+    }
+
+    const deliveryRef = db.collection("deliveries").doc(deliveryId);
+    const partnerRef = db.collection("users").doc(partnerUid);
+
+    return db.runTransaction(async transaction => {
+        const [deliverySnapshot, partnerSnapshot] = await Promise.all([
+            transaction.get(deliveryRef),
+            transaction.get(partnerRef)
+        ]);
+
+        if (!deliverySnapshot.exists) throw new Error("Delivery was not found.");
+        if (!partnerSnapshot.exists || !isOperablePartner(partnerSnapshot.data())) {
+            throw new Error("Your partner account is not eligible to verify deliveries.");
+        }
+
+        const delivery = deliverySnapshot.data();
+        if (delivery.partnerId !== partnerUid) throw new Error("You are not assigned to this delivery.");
+        if (!["PICKED_UP", "IN_TRANSIT"].includes(String(delivery.status || "").toUpperCase()) ||
+            delivery.pickupVerified !== true) {
+            throw new Error("Verify pickup before confirming delivery.");
+        }
+        if (delivery.deliveryVerified === true) throw new Error("This delivery has already been verified.");
+        if (String(delivery.deliveryOtp || "") !== deliveryOtp) {
+            throw new Error("The delivery verification code is incorrect.");
+        }
+
+        return { success: true, deliveryId, verified: true };
     });
 }
 
@@ -178,7 +219,8 @@ async function completeDelivery(data, context) {
         if (
             !ACTIVE_DELIVERY_STATUSES.includes(
                 String(delivery.status || "").toUpperCase()
-            )
+            ) ||
+            delivery.pickupVerified !== true
         ) {
             throw new Error(
                 "This delivery is not in a completable state."
@@ -350,5 +392,6 @@ async function completeDelivery(data, context) {
 
 module.exports = {
     verifyDeliveryPickup,
+    verifyDeliveryOtp,
     completeDelivery
 };
