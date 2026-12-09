@@ -11,6 +11,11 @@ on:
       - "firestore.indexes.json"
       - "consolidation-smoke-test.js"
       - ".github/workflows/ride-consolidation-checks.yml"
+      - ".github/workflows/ride-ui-checks.yml"
+      - "**/*.html"
+      - "**/*.js"
+      - "**/*.css"
+      - "qa/**"
 
 permissions:
   contents: read
@@ -47,3 +52,30 @@ jobs:
 
       - name: Run Firestore Emulator integration tests
         run: npx --yes firebase-tools emulators:exec --only firestore --project demo-dreypella-test "node functions/consolidation-integration-test.js"
+
+      - name: Install QA dependencies
+        run: npm ci
+        working-directory: qa
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: qa
+
+      - name: Start local website preview
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/dreypella-preview.log 2>&1 &
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/dreypella-preview.log
+          exit 1
+
+      - name: Run Playwright browser tests
+        run: npm test -- --project=desktop
+        working-directory: qa
+        env:
+          CI: "true"
+          BASE_URL: http://127.0.0.1:4173/
