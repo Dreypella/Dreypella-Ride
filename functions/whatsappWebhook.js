@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const admin = require("firebase-admin");
 const { onRequest } = require("firebase-functions/v2/https");
 const { defineSecret, defineString } = require("firebase-functions/params");
+const { googleMapsApiKey, calculateWhatsAppRoadRoute } = require("./whatsappRouting");
 
 const db = admin.firestore();
 const whatsappAppSecret = defineSecret("WHATSAPP_APP_SECRET");
@@ -53,6 +54,14 @@ function normalizeInbound(message, metadata) {
         displayPhoneNumber: String(metadata.display_phone_number || ""),
         type: String(message.type || "unknown"),
         text: extractText(message).slice(0, 4000),
+        location: message.type === "location" && message.location
+            ? {
+                latitude: Number(message.location.latitude),
+                longitude: Number(message.location.longitude),
+                address: String(message.location.address || "").slice(0, 500),
+                name: String(message.location.name || "").slice(0, 200)
+            }
+            : null,
         timestamp: String(message.timestamp || ""),
         receivedAt: admin.firestore.FieldValue.serverTimestamp(),
         processingStatus: "RECEIVED",
@@ -92,7 +101,7 @@ async function persistInbound(message, metadata) {
 exports.whatsappWebhook = onRequest(
     {
         region: "europe-west1",
-        secrets: [whatsappAppSecret],
+        secrets: [whatsappAppSecret, googleMapsApiKey],
         cors: false,
         maxInstances: 10
     },
