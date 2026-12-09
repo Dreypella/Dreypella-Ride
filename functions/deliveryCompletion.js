@@ -178,20 +178,12 @@ async function completeDelivery(data, context) {
             deliverySnapshot,
             partnerSnapshot,
             walletSnapshot,
-            earningsSnapshot,
-            bookingSnapshot
+            earningsSnapshot
         ] = await Promise.all([
             transaction.get(deliveryRef),
             transaction.get(partnerRef),
             transaction.get(walletRef),
-            transaction.get(earningsTransactionRef),
-            delivery.bookingReference
-                ? transaction.get(
-                    db.collection("rideBookings")
-                        .where("bookingReference", "==", delivery.bookingReference)
-                        .limit(1)
-                  )
-                : Promise.resolve({ empty: true, docs: [] })
+            transaction.get(earningsTransactionRef)
         ]);
 
         if (!deliverySnapshot.exists) {
@@ -209,6 +201,14 @@ async function completeDelivery(data, context) {
         const delivery = deliverySnapshot.data();
         const partner = partnerSnapshot.data();
         const wallet = walletSnapshot.data();
+
+        const bookingSnapshot = delivery.bookingReference
+            ? await transaction.get(
+                db.collection("rideBookings")
+                    .where("bookingReference", "==", delivery.bookingReference)
+                    .limit(1)
+              )
+            : { empty: true, docs: [] };
 
         if (!isOperablePartner(partner)) {
             throw new Error(
