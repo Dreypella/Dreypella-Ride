@@ -17,6 +17,7 @@ assert.equal(isPaymentEligible({ ...receiver, paymentMethod: "POD" }), false);
 
 assert.equal(isPartnerMethodEligible("WALKER", "WALKER"), true);
 assert.equal(isPartnerMethodEligible("RIDER", "RIDER"), true);
+assert.equal(isPartnerMethodEligible("RIDER", "BICYCLIST"), true);
 assert.equal(isPartnerMethodEligible("DRIVER", "VEHICLE"), true);
 assert.equal(isPartnerMethodEligible("WALKER", "RIDER"), false);
 assert.equal(isPartnerMethodEligible("RIDER", "DRIVER"), false);
