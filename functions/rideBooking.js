@@ -180,12 +180,21 @@ async function createRideBooking(
                             const expiryDate = expiryValue && typeof expiryValue.toDate === "function"
                                 ? expiryValue.toDate()
                                 : expiryValue ? new Date(expiryValue) : null;
-                            if (
-                                priorBooking.userId === uid &&
-                                priorBooking.status === "PENDING_PAYMENT" &&
+                            const activeUnpaidBooking =
+                                ["PENDING_PAYMENT", "RESERVED"].includes(String(priorBooking.status || "").toUpperCase()) &&
                                 expiryDate &&
                                 Number.isFinite(expiryDate.getTime()) &&
-                                expiryDate.getTime() > Date.now()
+                                expiryDate.getTime() > Date.now();
+                            const alreadyPaidBooking =
+                                priorBooking.paymentStatus === "PAID" ||
+                                ["CONFIRMED", "COMPLETED"].includes(String(priorBooking.status || "").toUpperCase());
+
+                            if (
+                                priorBooking.userId === uid &&
+                                priorBooking.checkoutRequestId === checkoutRequestId &&
+                                priorBooking.status !== "CANCELLED" &&
+                                priorBooking.status !== "EXPIRED" &&
+                                (activeUnpaidBooking || alreadyPaidBooking)
                             ) {
                                 return {
                                     bookingId: priorBookingId,
