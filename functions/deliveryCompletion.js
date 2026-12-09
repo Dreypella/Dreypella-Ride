@@ -124,6 +124,12 @@ async function verifyDeliveryOtp(data, context) {
             throw new Error("The delivery verification code is incorrect.");
         }
 
+        transaction.update(deliveryRef, {
+            deliveryVerified: true,
+            deliveryVerifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+
         return { success: true, deliveryId, verified: true };
     });
 }
