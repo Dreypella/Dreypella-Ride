@@ -1003,6 +1003,16 @@ const destinations =
         );
     }
 
+    // Receiver-paid checkout must use a dedicated online recipient payment
+    // flow. The current payment initializer is sender-owned, so do not create
+    // a delivery that can only be completed through cash collection or an
+    // unsupported checkout path.
+    if (payer === "RECEIVER") {
+        throw new Error(
+            "Local receiver online checkout is not available yet. Please choose sender payment; cash on delivery is not accepted."
+        );
+    }
+
     const paymentMethod =
         booking.paymentMethod
             ? String(
