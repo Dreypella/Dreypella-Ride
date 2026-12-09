@@ -10,7 +10,8 @@ try {
         deliveryCompletion: require("./functions/deliveryCompletion"),
         deliveryPayments: require("./functions/deliveryPayments"),
         partnerLocation: require("./functions/partnerLocation"),
-        marketplaceOrders: require("./functions/marketplaceOrders")
+        marketplaceOrders: require("./functions/marketplaceOrders"),
+        receiverPayments: require("./functions/receiverPayments")
     };
 
     const expected = {
@@ -34,6 +35,12 @@ try {
         marketplaceOrders: [
             "createMarketplaceOrder",
             "updateMarketplaceOrderStatus"
+        ],
+        receiverPayments: [
+            "createReceiverPaymentRequest",
+            "getReceiverPaymentRequest",
+            "initializeReceiverPayment",
+            "verifyReceiverPayment"
         ]
     };
 
