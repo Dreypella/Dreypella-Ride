@@ -53,6 +53,10 @@ async function testMarketplaceLifecycle() {
     const firstOrder = await createOrder("marketplace-lifecycle-first");
     assert.equal(firstOrder.total, 2100);
     assert.equal(firstOrder.paymentStatus, "UNPAID");
+    const createdOrder = await db.collection("marketplaceOrders").doc(firstOrder.orderId).get();
+    assert.equal(createdOrder.data().deliveryFee, 0);
+    assert.equal(createdOrder.data().deliveryFeeIncluded, false);
+    assert.equal(createdOrder.data().deliveryFeeStatus, "QUOTE_REQUIRED");
     assert.equal(
         (await productRef.get()).data().stockQuantity,
         5,
