@@ -134,6 +134,12 @@ async function testRideBookingIdempotency() {
     }, { auth: { uid: "rc_test_ride_customer_a" } });
     assert.equal(repeatedReservation.alreadyReserved, true);
 
+    const retryAfterReservation = await createRideBooking(bookingRequest, {
+        auth: { uid: "rc_test_ride_customer_a" }
+    });
+    assert.equal(retryAfterReservation.bookingId, first.bookingId);
+    assert.equal(retryAfterReservation.reused, true);
+
     const reservedBooking = await db.collection("rideBookings").doc(first.bookingId).get();
     assert.equal(reservedBooking.data().status, "RESERVED");
     assert.equal(reservedBooking.data().paymentMethod, "PAY_ON_DEPARTURE");
