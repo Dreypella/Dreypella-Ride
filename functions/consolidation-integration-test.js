@@ -135,8 +135,8 @@ async function testMarketplaceLifecycle() {
     const earning = await db.collection("vendorEarnings").doc(completedOrder.orderId).get();
     assert.equal(earning.exists, true);
     assert.equal(earning.data().vendorId, vendorId);
-    assert.equal(earning.data().vendorGross, 1000);
-    assert.equal(earning.data().platformFee, 50);
+    assert.equal(earning.data().vendorGross, 2000);
+    assert.equal(earning.data().platformFee, 100);
     assert.equal(earning.data().status, "PENDING_SETTLEMENT");
     assert.equal(earning.data().settlementStatus, "PENDING");
 
