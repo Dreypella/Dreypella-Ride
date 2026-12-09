@@ -14,7 +14,7 @@ const api = require("./rideConsolidation");
 const marketplaceOrders = require("./marketplaceOrders");
 const { payWithWallet } = require("./walletPayments");
 const { createRideBooking } = require("./rideBooking");
-const { reserveRideForPayOnDeparture } = require("./rideReservations");
+const { reserveRideForPayOnDeparture, cancelRideBooking } = require("./rideReservations");
 const { updatePartnerLocation } = require("./partnerLocation");
 
 
@@ -154,12 +154,51 @@ async function testRideBookingIdempotency() {
 
     const firstBooking = await db.collection("rideBookings").doc(first.bookingId).get();
     assert.equal(firstBooking.data().checkoutRequestId, bookingRequest.checkoutRequestId);
-    assert.equal(firstBooking.data().status, "PENDING_PAYMENT");
+    assert.equal(firstBooking.data().status, "RESERVED");
+
+    await assert.rejects(
+        cancelRideBooking({ bookingId: first.bookingId }, {
+            auth: { uid: "rc_test_ride_customer_b" }
+        }),
+        /cannot cancel another customer's ride booking/
+    );
+
+    const cancellation = await cancelRideBooking({
+        bookingId: first.bookingId
+    }, { auth: { uid: "rc_test_ride_customer_a" } });
+    assert.equal(cancellation.success, true);
+    assert.equal(cancellation.alreadyCancelled, false);
+
+    const repeatedCancellation = await cancelRideBooking({
+        bookingId: first.bookingId
+    }, { auth: { uid: "rc_test_ride_customer_a" } });
+    assert.equal(repeatedCancellation.alreadyCancelled, true);
+
+    const cancelledBooking = await db.collection("rideBookings").doc(first.bookingId).get();
+    assert.equal(cancelledBooking.data().status, "CANCELLED");
+    assert.equal((await db.collection("rideSeatHolds").doc(
+        encodeURIComponent(tripId) + "__" + encodeURIComponent("TEST-GROUP") + "__1"
+    ).get()).exists, false);
+    assert.equal((await db.collection("rideSeatHolds").doc(
+        encodeURIComponent(tripId) + "__" + encodeURIComponent("TEST-GROUP") + "__2"
+    ).get()).exists, false);
+
+    const thirdCustomer = await createRideBooking({
+        ...bookingRequest,
+        checkoutRequestId: "ride-idempotency-request-3",
+        passengerName: "Third Test Passenger",
+        passengerPhone: "08000000003",
+        seats: 1
+    }, { auth: { uid: "rc_test_ride_customer_c" } });
+    assert.equal(thirdCustomer.success, true);
+    assert.ok([1, 2].includes(thirdCustomer.assignedSeatNumbers[0]));
 
     console.log("PASS: repeated ride booking submission returns the same active booking");
     console.log("PASS: request idempotency is scoped to the authenticated customer");
     console.log("PASS: separate customers receive distinct temporary seat holds");
     console.log("PASS: Pay on Departure converts active seat holds into trip-long reservations idempotently");
+    console.log("PASS: customers can cancel unpaid reservations, release held seats and safely retry cancellation");
+    console.log("PASS: customers cannot cancel another user's ride reservation");
 }
 
 async function testMarketplaceLifecycle() {
