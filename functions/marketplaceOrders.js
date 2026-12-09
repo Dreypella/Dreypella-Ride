@@ -276,6 +276,22 @@ async function updateMarketplaceOrderStatus(data, context) {
             throw new HttpsError("failed-precondition", "This order status transition is not allowed.");
         }
 
+        let earningRef = null;
+        let earningSnapshot = null;
+        if (requestedStatus === "COMPLETED") {
+            if (!order.vendorId) {
+                throw new HttpsError("failed-precondition", "The order has no vendor assigned.");
+            }
+            const vendorGross = Number(order.vendorGross ?? order.subtotal ?? 0);
+            const platformFee = Number(order.platformFee || 0);
+            if (!Number.isFinite(vendorGross) || vendorGross <= 0 ||
+                !Number.isFinite(platformFee) || platformFee < 0) {
+                throw new HttpsError("failed-precondition", "The order earnings could not be calculated.");
+            }
+            earningRef = db.collection("vendorEarnings").doc(orderId);
+            earningSnapshot = await transaction.get(earningRef);
+        }
+
         let walletRef = null;
         let walletSnapshot = null;
         let refundSnapshot = null;
@@ -392,8 +408,30 @@ async function updateMarketplaceOrderStatus(data, context) {
             });
         }
 
+        if (requestedStatus === "COMPLETED" && !earningSnapshot.exists) {
+            const vendorGross = Number(order.vendorGross ?? order.subtotal ?? 0);
+            const platformFee = Number(order.platformFee || 0);
+            transaction.create(earningRef, {
+                earningId: orderId,
+                vendorId: order.vendorId,
+                orderId,
+                orderReference: order.orderReference || orderId,
+                vendorGross,
+                platformFee,
+                currency: order.currency || "NGN",
+                status: "PENDING_SETTLEMENT",
+                settlementStatus: "PENDING",
+                createdAt: now
+            });
+        }
+
         transaction.update(orderRef, update);
-        return { success: true, status: requestedStatus, refunded: isCancellation && order.paymentStatus === "PAID" };
+        return {
+            success: true,
+            status: requestedStatus,
+            refunded: isCancellation && order.paymentStatus === "PAID",
+            earningRecorded: requestedStatus === "COMPLETED"
+        };
     });
 
     return result;
