@@ -340,8 +340,15 @@ document.addEventListener(
                                 </button>
 
                                 <a
-                                    href="customer-dashboard.html"
+                                    href="checkout.html?bookingId=${encodeURIComponent(bookingId)}"
                                     class="reservation-button primary"
+                                >
+                                    PAY NOW
+                                </a>
+
+                                <a
+                                    href="customer-dashboard.html"
+                                    class="reservation-button secondary"
                                 >
                                     GO TO DASHBOARD
                                 </a>
