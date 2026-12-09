@@ -25,7 +25,7 @@ try {
             "respondToRideConsolidation"
         ],
         rideBooking: ["createRideBooking"],
-        rideReservations: ["reserveRideForPayOnDeparture"],
+        rideReservations: ["reserveRideForPayOnDeparture", "cancelRideBooking"],
         ridePayments: ["initializeRidePayment", "verifyRidePayment"],
         rideRequests: ["createCustomRideRequest"],
         deliveryCreation: ["createDelivery", "calculateDeliveryQuote"],
