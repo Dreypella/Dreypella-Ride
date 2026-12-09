@@ -8,6 +8,7 @@ const adminWallet = require("./adminWallet");
 const adminWithdrawals = require("./adminWithdrawals");
 const adminRides = require("./adminRides");
 const rideExpiryCleanup = require("./rideExpiryCleanup");
+const whatsappWebhook = require("./whatsappWebhook");
 
 module.exports = {
     ...walletFunctions,
@@ -15,5 +16,6 @@ module.exports = {
     ...adminWallet,
     ...adminWithdrawals,
     ...adminRides,
-    ...rideExpiryCleanup
+    ...rideExpiryCleanup,
+    ...whatsappWebhook
 };
