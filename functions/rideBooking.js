@@ -72,6 +72,16 @@ async function createRideBooking(
             ""
         ).trim();
 
+    const checkoutRequestId =
+        String(booking.checkoutRequestId || "").trim();
+
+    if (!checkoutRequestId || checkoutRequestId.length > 100) {
+        throw new Error("A valid ride booking request reference is required.");
+    }
+
+    const requestRef = db.collection("rideBookingRequests")
+        .doc(uid + "_" + checkoutRequestId.replace(/[^a-zA-Z0-9_-]/g, "_"));
+
 
     const passengerName =
         String(
@@ -156,6 +166,44 @@ async function createRideBooking(
     const transactionResult =
         await db.runTransaction(
             async transaction => {
+
+                const requestSnapshot = await transaction.get(requestRef);
+
+                if (requestSnapshot.exists) {
+                    const priorBookingId = String(requestSnapshot.data().bookingId || "");
+                    if (priorBookingId) {
+                        const priorBookingRef = db.collection("rideBookings").doc(priorBookingId);
+                        const priorBookingSnapshot = await transaction.get(priorBookingRef);
+                        if (priorBookingSnapshot.exists) {
+                            const priorBooking = priorBookingSnapshot.data();
+                            const expiryValue = priorBooking.seatHoldExpiresAt;
+                            const expiryDate = expiryValue && typeof expiryValue.toDate === "function"
+                                ? expiryValue.toDate()
+                                : expiryValue ? new Date(expiryValue) : null;
+                            if (
+                                priorBooking.userId === uid &&
+                                priorBooking.status === "PENDING_PAYMENT" &&
+                                expiryDate &&
+                                Number.isFinite(expiryDate.getTime()) &&
+                                expiryDate.getTime() > Date.now()
+                            ) {
+                                return {
+                                    bookingId: priorBookingId,
+                                    bookingReference: priorBooking.bookingReference,
+                                    tripId: priorBooking.tripId,
+                                    groupId: priorBooking.groupId,
+                                    gatheringPoint: priorBooking.gatheringPoint,
+                                    assignedSeatNumbers: priorBooking.assignedSeatNumbers || [],
+                                    farePerSeat: priorBooking.farePerSeat,
+                                    totalFare: priorBooking.totalFare,
+                                    status: priorBooking.status,
+                                    paymentStatus: priorBooking.paymentStatus,
+                                    reused: true
+                                };
+                            }
+                        }
+                    }
+                }
 
                 const tripSnapshot =
                     await transaction.get(
@@ -575,6 +623,8 @@ async function createRideBooking(
 
                     bookingReference,
 
+                    checkoutRequestId,
+
                     userId:
                         uid,
 
@@ -703,6 +753,13 @@ async function createRideBooking(
                     bookingData
                 );
 
+                transaction.set(requestRef, {
+                    userId: uid,
+                    checkoutRequestId,
+                    bookingId: bookingRef.id,
+                    seatHoldExpiresAt: admin.firestore.Timestamp.fromDate(seatHoldExpiresAt),
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                });
 
                 return {
                     bookingId:
