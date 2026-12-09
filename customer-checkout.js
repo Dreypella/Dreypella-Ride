@@ -882,6 +882,18 @@ async function submitOrder(event) {
 
     }
 
+    const cartVendorIds = new Set(
+        cartItems.map(item => String(item.vendorId || "").trim())
+    );
+
+    if (cartVendorIds.size !== 1 || cartVendorIds.has("")) {
+        showMessage(
+            "Your cart contains products from more than one store. Please place a separate order for each store.",
+            "error"
+        );
+        return;
+    }
+
 
     const name =
         document
@@ -1038,7 +1050,9 @@ async function submitOrder(event) {
 
 
         showMessage(
-            "Unable to create your order. Please try again.",
+            error && error.message
+                ? error.message
+                : "Unable to create your order. Please try again.",
             "error"
         );
 
