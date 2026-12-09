@@ -854,6 +854,8 @@
                                                 );
                                             }
 
+                                            sessionStorage.removeItem("dreypellaRideBookingRequestId");
+
                                             showMessage(
                                                 "Payment successful. Your ride booking is confirmed.",
                                                 "success"
@@ -1067,6 +1069,8 @@
                                                     "Unable to reserve this ride."
                                                 );
                                             }
+
+                                            sessionStorage.removeItem("dreypellaRideBookingRequestId");
 
                                             window.location.href =
                                                 "ride-reservation-success.html?bookingId=" +
