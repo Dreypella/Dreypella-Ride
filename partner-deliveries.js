@@ -1374,7 +1374,10 @@ async function stopGPS() {
                 false,
 
             available:
-                false
+                false,
+
+            deliveryId:
+                activeDeliveryId || null
 
         });
 
@@ -1387,34 +1390,6 @@ async function stopGPS() {
 
     }
 
-
-    if (
-        activeDeliveryId
-    ) {
-
-        db
-            .collection(
-                "deliveries"
-            )
-            .doc(
-                activeDeliveryId
-            )
-            .update({
-
-                "tracking.active":
-                    false,
-
-                updatedAt:
-                    firebase.firestore
-                        .FieldValue
-                        .serverTimestamp()
-
-            })
-            .catch(
-                console.error
-            );
-
-    }
 
 }
 
@@ -1460,6 +1435,9 @@ async function updateGPS(
             available:
                 !activeDeliveryId,
 
+            deliveryId:
+                activeDeliveryId || null,
+
             latitude:
                 coords.latitude,
 
@@ -1467,55 +1445,15 @@ async function updateGPS(
                 coords.longitude,
 
             accuracy:
-                coords.accuracy
+                coords.accuracy,
+
+            heading:
+                coords.heading,
+
+            speed:
+                coords.speed
 
         });
-
-
-        if (
-            activeDeliveryId
-        ) {
-
-            await db
-                .collection(
-                    "deliveries"
-                )
-                .doc(
-                    activeDeliveryId
-                )
-                .update({
-
-                    "tracking.active":
-                        true,
-
-                    "tracking.latitude":
-                        coords.latitude,
-
-                    "tracking.longitude":
-                        coords.longitude,
-
-                    "tracking.accuracy":
-                        coords.accuracy,
-
-                    "tracking.heading":
-                        coords.heading,
-
-                    "tracking.speed":
-                        coords.speed,
-
-                    "tracking.lastUpdated":
-                        firebase.firestore
-                            .FieldValue
-                            .serverTimestamp(),
-
-                    updatedAt:
-                        firebase.firestore
-                            .FieldValue
-                            .serverTimestamp()
-
-                });
-
-        }
 
     } catch (error) {
 
