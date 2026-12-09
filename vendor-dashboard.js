@@ -802,8 +802,9 @@ function calculateRevenue(
 
             const customerTotal =
                 Number(
-                    order.totalAmount ||
-                    order.customerTotal ||
+                    order.total ??
+                    order.totalAmount ??
+                    order.customerTotal ??
                     0
                 );
 
@@ -827,8 +828,10 @@ function calculateRevenue(
 
             let vendorAmount =
                 Number(
-                    order.vendorAmount ||
-                    order.vendorTotal ||
+                    order.vendorGross ??
+                    order.subtotal ??
+                    order.vendorAmount ??
+                    order.vendorTotal ??
                     0
                 );
 
