@@ -543,7 +543,7 @@ checkoutButton.addEventListener(
                     "LOCAL"
                 ) {
                     showMessage(
-                        "Pay on Delivery is only available for eligible local deliveries. Interstate and international deliveries must be paid upfront."
+                        "Receiver payment is only available for local deliveries. Interstate and international deliveries must be paid upfront."
                     );
 
                     checkoutButton.disabled =
@@ -556,7 +556,7 @@ checkoutButton.addEventListener(
                 }
 
                 bookingData.paymentMethod =
-                    "POD";
+                    "PAYSTACK";
             }
 
             const functions =
