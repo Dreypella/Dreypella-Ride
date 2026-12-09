@@ -17,6 +17,7 @@ const deliveryAssignment = require("./deliveryAssignment");
 const deliveryCompletion = require("./deliveryCompletion");
 const deliveryPayments = require("./deliveryPayments");
 const partnerLocation = require("./partnerLocation");
+const receiverPayments = require("./receiverPayments");
 
 // Adapt the existing data/context handlers to the Firebase Functions v2
 // callable request contract while preserving their tested business logic.
@@ -108,6 +109,30 @@ module.exports = {
         partnerLocation.updatePartnerLocation(
             request.data || {},
             { auth: request.auth }
+        )
+    ),
+    // Receiver payment links use high-entropy tokens as their credential.
+    // Only link creation requires the authenticated sender; the receiver
+    // endpoints intentionally support recipients without Dreypella accounts.
+    createReceiverPaymentRequest: onCall(request =>
+        receiverPayments.createReceiverPaymentRequest(
+            request.data || {},
+            { auth: request.auth }
+        )
+    ),
+    getReceiverPaymentRequest: onCall(request =>
+        receiverPayments.getReceiverPaymentRequest(
+            request.data || {}
+        )
+    ),
+    initializeReceiverPayment: onCall(request =>
+        receiverPayments.initializeReceiverPayment(
+            request.data || {}
+        )
+    ),
+    verifyReceiverPayment: onCall(request =>
+        receiverPayments.verifyReceiverPayment(
+            request.data || {}
         )
     ),
     findConsolidationCandidates: createConsolidationCallable(
