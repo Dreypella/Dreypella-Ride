@@ -123,13 +123,10 @@ service cloud.firestore {
         // Admins and Super Admins can manage deliveries.
         allow read, update, delete: if isAdmin();
 
-        // Customers can create only their own new, unassigned,
-        // payment-pending delivery.
-        allow create: if request.auth != null
-          && request.resource.data.customerId == request.auth.uid
-          && request.resource.data.partnerId == null
-          && request.resource.data.status == "PAYMENT_PENDING"
-          && request.resource.data.paymentStatus == "PAYMENT_PENDING";
+        // Delivery creation and authoritative pricing are handled by the
+        // authenticated createDelivery callable. Browser clients cannot
+        // create delivery records directly.
+        allow create: if false;
 
         // Customers can read only their own deliveries.
         allow read: if request.auth != null
