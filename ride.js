@@ -1673,8 +1673,16 @@ async function submitBooking(event) {
                     "createRideBooking"
                 );
 
+            let checkoutRequestId = sessionStorage.getItem("dreypellaRideBookingRequestId");
+            if (!checkoutRequestId) {
+                checkoutRequestId = "ride-" + Date.now() + "-" + Math.random().toString(36).slice(2, 14);
+                sessionStorage.setItem("dreypellaRideBookingRequestId", checkoutRequestId);
+            }
+
             const result =
                 await createRideBooking({
+
+                    checkoutRequestId,
 
                     tripId:
                         selectedTripData.id,
