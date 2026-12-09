@@ -563,5 +563,7 @@ async function getAvailableDeliveries(data, context) {
 module.exports = {
     acceptDelivery,
     getAvailableDeliveries,
-    calculateDistanceKm
+    calculateDistanceKm,
+    isFreshTimestamp,
+    isOperablePartner
 };
