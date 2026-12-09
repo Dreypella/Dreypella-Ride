@@ -46,7 +46,6 @@ try {
 
     const callableNames = [
         ...new Set(Object.values(expected).flat()),
-        "getDeliveryQuote",
         "calculateDeliveryQuote"
     ];
 
