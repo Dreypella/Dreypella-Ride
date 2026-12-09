@@ -2,7 +2,7 @@
 
 const ROLE_METHODS = Object.freeze({
     WALKER: ["WALKER"],
-    RIDER: ["RIDER"],
+    RIDER: ["RIDER", "BICYCLIST"],
     DRIVER: ["DRIVER", "VEHICLE"]
 });
 
