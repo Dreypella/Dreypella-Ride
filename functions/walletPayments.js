@@ -27,6 +27,26 @@ const {
 */
 
 
+function assertIdempotentPayment(existing, uid, paymentType, orderId, amount) {
+    const prior = existing && typeof existing.data === "function"
+        ? existing.data()
+        : existing;
+
+    if (
+        !prior ||
+        prior.userId !== uid ||
+        prior.paymentType !== paymentType ||
+        prior.orderId !== orderId ||
+        money(prior.amount) !== money(amount)
+    ) {
+        throw new Error(
+            "This payment reference has already been used for a different payment."
+        );
+    }
+
+    return prior;
+}
+
 async function payWithWallet(data, context) {
     if (!context.auth) {
         throw new Error("You must be logged in.");
@@ -73,9 +93,19 @@ async function payWithWallet(data, context) {
         const existing = await transaction.get(transactionRef);
 
         if (existing.exists) {
+            // A reused client reference is idempotent only for the exact same
+            // owner, payment type, order and amount. Never report success for
+            // a different order just because the reference already exists.
+            const prior = assertIdempotentPayment(
+                existing,
+                uid,
+                paymentType,
+                orderId,
+                amount
+            );
             return {
                 alreadyProcessed: true,
-                data: existing.data()
+                data: prior
             };
         }
 
@@ -722,7 +752,6 @@ async function payWithWallet(data, context) {
 }
 
 module.exports = {
-
-    payWithWallet
-
+    payWithWallet,
+    assertIdempotentPayment
 };
