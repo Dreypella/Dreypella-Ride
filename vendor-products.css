@@ -1132,3 +1132,30 @@ body {
     }
 
 }
+
+.vendor-page-nav {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.vendor-page-nav a {
+    color: var(--navy);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.vendor-page-nav a:hover {
+    color: var(--red);
+}
+
+@media (max-width: 700px) {
+    .vendor-page-nav {
+        width: 100%;
+        justify-content: flex-start;
+        gap: 10px;
+    }
+}
