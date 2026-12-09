@@ -63,6 +63,13 @@ module.exports = {
             { auth: request.auth }
         )
     ),
+    // Keep the original frontend callable name while exposing the newer alias.
+    calculateDeliveryQuote: onCall(request =>
+        deliveryCreation.calculateDeliveryQuote(
+            request.data || {},
+            { auth: request.auth }
+        )
+    ),
     acceptDelivery: onCall(request =>
         deliveryAssignment.acceptDelivery(
             request.data || {},
