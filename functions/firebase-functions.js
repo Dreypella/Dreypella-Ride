@@ -280,7 +280,8 @@ const {
 } = require("./ridePayments");
 
 const {
-    reserveRideForPayOnDeparture
+    reserveRideForPayOnDeparture,
+    cancelRideBooking
 } = require("./rideReservations");
 
 exports.initializeRidePayment =
@@ -342,6 +343,18 @@ exports.verifyRidePayment =
         }
     );
 
+
+exports.cancelRideBooking = onCall(async request => {
+    try {
+        return await cancelRideBooking(request.data || {}, { auth: request.auth });
+    } catch (error) {
+        console.error("Ride booking cancellation error:", error);
+        throw new HttpsError(
+            "failed-precondition",
+            error.message || "Unable to cancel ride booking."
+        );
+    }
+});
 
 exports.reserveRideForPayOnDeparture =
     onCall(
