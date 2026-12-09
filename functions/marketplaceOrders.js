@@ -325,17 +325,6 @@ async function updateMarketplaceOrderStatus(data, context) {
             }
         }
 
-        if (isCancellation && order.paymentStatus === "PAID") {
-            walletRef = db.collection("wallets").doc(order.customerId);
-            walletSnapshot = await transaction.get(walletRef);
-            refundSnapshot = await transaction.get(refundRef);
-            refundAmount = Number(order.paidAmount || order.total || 0);
-            if (!walletSnapshot.exists || !Number.isFinite(refundAmount) || refundAmount <= 0) {
-                throw new HttpsError("failed-precondition", "The customer refund could not be processed. Please contact support.");
-            }
-            balanceBefore = Number(walletSnapshot.data().availableBalance || 0);
-        }
-
         const now = admin.firestore.Timestamp.now();
         const update = {
             status: requestedStatus,
