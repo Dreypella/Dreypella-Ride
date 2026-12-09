@@ -7,7 +7,19 @@ try {
     for (const name of [
         "findConsolidationCandidates",
         "proposeRideConsolidation",
-        "respondToRideConsolidation"
+        "respondToRideConsolidation",
+        "createDelivery",
+        "getDeliveryQuote",
+        "acceptDelivery",
+        "getAvailableDeliveries",
+        "verifyDeliveryPickup",
+        "verifyDeliveryOtp",
+        "completeDelivery",
+        "initializeDeliveryPayment",
+        "verifyDeliveryPayment",
+        "updatePartnerLocation",
+        "createMarketplaceOrder",
+        "updateMarketplaceOrderStatus"
     ]) {
         assert.equal(typeof api[name], "function", `${name} must be exported by rideConsolidation`);
         assert.equal(typeof functions[name], "function", `${name} must be exported by functions/index.js`);
