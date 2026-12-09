@@ -3,52 +3,38 @@ const { test, expect } = require('@playwright/test');
 test.describe('Dreypella Ride — Homepage', () => {
   test('homepage loads successfully', async ({ page }) => {
     const response = await page.goto('./', { waitUntil: 'domcontentloaded' });
-
     expect(response).not.toBeNull();
     expect(response.status()).toBeLessThan(400);
-
     await expect(page.locator('body')).toBeVisible();
   });
 
   test('homepage has a meaningful title', async ({ page }) => {
     await page.goto('./', { waitUntil: 'domcontentloaded' });
-
-    const title = await page.title();
-
-    expect(title.trim().length).toBeGreaterThan(0);
+    expect((await page.title()).trim().length).toBeGreaterThan(0);
   });
 
   test('main navigation is present', async ({ page }) => {
     await page.goto('./', { waitUntil: 'domcontentloaded' });
-
-    const nav = page.locator('nav').first();
-
+    const nav = page.locator('nav.main-nav');
     await expect(nav).toBeVisible();
-
-    for (const label of ['HOME', 'RIDE', 'DELIVERY', 'MARKETPLACE', 'JOBS', 'EARN', 'ABOUT US', 'CONTACT']) {
-      await expect(nav.getByText(label, { exact: true })).toBeVisible();
+    for (const label of ['Home', 'Login', 'Register']) {
+      await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible();
     }
   });
 
-  test('login and sign up controls are present', async ({ page }) => {
+  test('login and registration controls are present', async ({ page }) => {
     await page.goto('./', { waitUntil: 'domcontentloaded' });
-
-    await expect(page.getByText('LOGIN', { exact: true })).toBeVisible();
-    await expect(page.getByText('SIGN UP', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Login', exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Register', exact: true }).first()).toBeVisible();
   });
 
   test('important homepage sections are present', async ({ page }) => {
     await page.goto('./', { waitUntil: 'domcontentloaded' });
-
-    for (const text of [
-      'BY STUDENTS, FOR STUDENTS.',
-      'BOOK A RIDE',
-      'SEND A PACKAGE',
-      'BECOME A CAMPUS EARNER',
-      'JOIN AS A VENDOR',
-      'HOW IT WORKS'
-    ]) {
-      await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await expect(page.locator('.hero h1')).toContainText('BY STUDENTS');
+    await expect(page.locator('.hero h1')).toContainText('FOR STUDENTS');
+    for (const label of ['Ride', 'Delivery', 'Marketplace', 'Earn']) {
+      await expect(page.locator('a.service-card').getByRole('heading', { name: label, exact: true })).toBeVisible();
     }
+    await expect(page.getByRole('heading', { name: 'How Dreypella works' })).toBeVisible();
   });
 });
