@@ -141,20 +141,12 @@ async function completeDelivery(data, context) {
 
     const partnerUid = context.auth.uid;
     const deliveryId = data && data.deliveryId;
-    const deliveryOtp = data && data.deliveryOtp;
 
     if (
         typeof deliveryId !== "string" ||
         !deliveryId.trim()
     ) {
         throw new Error("A valid delivery ID is required.");
-    }
-
-    if (
-        typeof deliveryOtp !== "string" ||
-        !/^\d{6}$/.test(deliveryOtp.trim())
-    ) {
-        throw new Error("A valid 6-digit delivery OTP is required.");
     }
 
     const deliveryRef = db
@@ -202,14 +194,6 @@ async function completeDelivery(data, context) {
         const partner = partnerSnapshot.data();
         const wallet = walletSnapshot.data();
 
-        const bookingSnapshot = delivery.bookingReference
-            ? await transaction.get(
-                db.collection("rideBookings")
-                    .where("bookingReference", "==", delivery.bookingReference)
-                    .limit(1)
-              )
-            : { empty: true, docs: [] };
-
         if (!isOperablePartner(partner)) {
             throw new Error(
                 "Your partner account is not currently eligible to complete deliveries."
@@ -220,6 +204,19 @@ async function completeDelivery(data, context) {
             throw new Error(
                 "You are not assigned to this delivery."
             );
+        }
+
+        // Completion may be retried after a network interruption. Return the
+        // original result only when both the delivery and its payout record
+        // prove that the transaction already completed.
+        if (delivery.status === "DELIVERED" && earningsSnapshot.exists) {
+            return {
+                success: true,
+                alreadyCompleted: true,
+                deliveryId,
+                bookingReference: delivery.bookingReference || null,
+                status: "DELIVERED"
+            };
         }
 
         if (
@@ -233,18 +230,22 @@ async function completeDelivery(data, context) {
             );
         }
 
-        if (
-            typeof delivery.deliveryOtp !== "string" ||
-            !/^\d{6}$/.test(delivery.deliveryOtp)
-        ) {
+        // The recipient OTP is checked and persisted by verifyDeliveryOtp.
+        // Requiring that server-side verification here prevents a caller from
+        // bypassing the verification step by invoking this completion endpoint.
+        if (delivery.deliveryVerified !== true) {
             throw new Error(
-                "This delivery does not have a valid delivery OTP."
+                "Recipient delivery verification must be completed first."
             );
         }
 
-        if (delivery.deliveryOtp !== deliveryOtp.trim()) {
-            throw new Error("Incorrect delivery OTP.");
-        }
+        const bookingSnapshot = delivery.bookingReference
+            ? await transaction.get(
+                db.collection("rideBookings")
+                    .where("bookingReference", "==", delivery.bookingReference)
+                    .limit(1)
+              )
+            : { empty: true, docs: [] };
 
         if (delivery.paymentStatus !== "PAID") {
             throw new Error(
@@ -326,17 +327,15 @@ async function completeDelivery(data, context) {
             admin.firestore.FieldValue.serverTimestamp();
 
         if (bookingSnapshot && !bookingSnapshot.empty) {
-        transaction.update(bookingSnapshot.docs[0].ref, {
-            status: "COMPLETED",
-            completedAt: now,
-            updatedAt: now
-        });
-    }
+            transaction.update(bookingSnapshot.docs[0].ref, {
+                status: "COMPLETED",
+                completedAt: now,
+                updatedAt: now
+            });
+        }
 
-    transaction.update(deliveryRef, {
+        transaction.update(deliveryRef, {
             status: "DELIVERED",
-            deliveryVerified: true,
-            deliveryVerifiedAt: now,
             tracking: {
                 ...(delivery.tracking || {}),
                 active: false
