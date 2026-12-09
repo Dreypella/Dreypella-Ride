@@ -11,6 +11,101 @@ admin.initializeApp({
 
 const db = admin.firestore();
 const api = require("./rideConsolidation");
+const marketplaceOrders = require("./marketplaceOrders");
+const { payWithWallet } = require("./walletPayments");
+
+
+async function testMarketplaceLifecycle() {
+    const customerId = "rc_test_marketplace_customer";
+    const vendorId = "rc_test_marketplace_vendor";
+    const productId = "rc_test_marketplace_product";
+    const walletRef = db.collection("wallets").doc(customerId);
+    const productRef = db.collection("products").doc(productId);
+
+    await db.collection("users").doc(customerId).set({ role: "CUSTOMER" });
+    await db.collection("vendors").doc(vendorId).set({
+        status: "APPROVED",
+        businessName: "Integration Test Vendor"
+    });
+    await productRef.set({
+        name: "Test Product",
+        vendorId,
+        vendorPrice: 1000,
+        stockQuantity: 5,
+        status: "APPROVED"
+    });
+    await walletRef.set({ availableBalance: 5000 });
+
+    const createOrder = checkoutRequestId => marketplaceOrders.createMarketplaceOrder({
+        customerName: "Test Customer",
+        customerPhone: "08000000000",
+        customerEmail: "customer@example.com",
+        deliveryAddress: {
+            address: "Test Street",
+            city: "Ogbomoso",
+            state: "Oyo"
+        },
+        checkoutRequestId,
+        paymentMethod: "WALLET",
+        items: [{ productId, quantity: 2 }]
+    }, { auth: { uid: customerId } });
+
+    const firstOrder = await createOrder("marketplace-lifecycle-first");
+    assert.equal(firstOrder.total, 2100);
+    assert.equal(firstOrder.paymentStatus, "UNPAID");
+    assert.equal(
+        (await productRef.get()).data().stockQuantity,
+        5,
+        "Stock must not be deducted before wallet payment succeeds."
+    );
+
+    const payment = {
+        paymentType: "MARKETPLACE",
+        amount: firstOrder.total,
+        reference: "rc-marketplace-payment-reference",
+        orderId: firstOrder.orderId,
+        item: "Marketplace Integration Test"
+    };
+    await payWithWallet(payment, { auth: { uid: customerId } });
+
+    const paidOrder = await db.collection("marketplaceOrders").doc(firstOrder.orderId).get();
+    assert.equal(paidOrder.data().paymentStatus, "PAID");
+    assert.equal(paidOrder.data().status, "PENDING");
+    assert.equal((await productRef.get()).data().stockQuantity, 3);
+    assert.equal((await walletRef.get()).data().availableBalance, 2900);
+
+    const repeatedPayment = await payWithWallet(payment, { auth: { uid: customerId } });
+    assert.equal(repeatedPayment.success, true);
+    assert.equal((await walletRef.get()).data().availableBalance, 2900);
+    assert.equal((await productRef.get()).data().stockQuantity, 3);
+
+    const secondOrder = await createOrder("marketplace-lifecycle-second");
+    await assert.rejects(
+        payWithWallet({
+            ...payment,
+            orderId: secondOrder.orderId
+        }, { auth: { uid: customerId } }),
+        /already been used for a different payment/
+    );
+
+    await marketplaceOrders.updateMarketplaceOrderStatus({
+        orderId: firstOrder.orderId,
+        status: "CANCELLED",
+        reason: "Integration test cancellation"
+    }, { auth: { uid: customerId } });
+
+    const cancelledOrder = await db.collection("marketplaceOrders").doc(firstOrder.orderId).get();
+    assert.equal(cancelledOrder.data().status, "CANCELLED");
+    assert.equal(cancelledOrder.data().paymentStatus, "REFUNDED");
+    assert.equal((await productRef.get()).data().stockQuantity, 5);
+    assert.equal((await walletRef.get()).data().availableBalance, 5000);
+
+    console.log("PASS: marketplace checkout creates an unpaid order without prematurely deducting stock");
+    console.log("PASS: wallet payment atomically debits the wallet, marks the order paid and reserves stock");
+    console.log("PASS: repeated payment is idempotent and does not double-debit or double-deduct stock");
+    console.log("PASS: reusing a payment reference for another order is rejected");
+    console.log("PASS: customer cancellation refunds the wallet and restores reserved stock exactly once");
+}
 
 async function main() {
     const adminId = "rc_test_admin";
@@ -151,6 +246,8 @@ async function main() {
     console.log("PASS: remaining customer can accept after another customer declines");
     console.log("PASS: only the declining customer's proposal notification is marked read");
     console.log("PASS: no group-dissolution notifications are created");
+    await testMarketplaceLifecycle();
+
     console.log("ALL INTEGRATION CHECKS PASSED");
 }
 
