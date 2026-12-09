@@ -19,7 +19,7 @@ function validateCoordinatePair(latitude, longitude, label) {
 }
 
 function parseDurationSeconds(value) {
-    const match = String(value || "").match(/^(\\d+(?:\\.\\d+)?)s$/);
+    const match = String(value || "").match(/^(\d+(?:\.\d+)?)s$/);
     return match ? Number(match[1]) : null;
 }
 
