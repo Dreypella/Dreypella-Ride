@@ -9,7 +9,7 @@
     "lint": "for file in *.js; do node --check \"$file\" || exit 1; done",
     "serve": "firebase emulators:start --only functions",
     "deploy": "firebase deploy --only functions",
-    "test": "node deliveryAssignmentLogic.test.js && node rideConsolidation.test.js && node partnerLocation.test.js && node deliveryAssignment.test.js"
+    "test": "node deliveryAssignmentLogic.test.js && node rideConsolidation.test.js && node partnerLocation.test.js && node deliveryAssignment.test.js && node receiverPayments.offline.test.js"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
