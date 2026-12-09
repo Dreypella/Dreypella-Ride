@@ -34,8 +34,13 @@ jobs:
         run: npm ci
         working-directory: functions
 
-      - name: Run consolidation logic tests
-        run: node functions/rideConsolidation.test.js
+      - name: Check Cloud Functions JavaScript syntax
+        run: npm run lint
+        working-directory: functions
+
+      - name: Run delivery and ride business-logic tests
+        run: npm test
+        working-directory: functions
 
       - name: Verify callable exports
         run: node consolidation-smoke-test.js
