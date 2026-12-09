@@ -8,6 +8,7 @@ admin.initializeApp({ projectId: "dreypella-ride-unit-tests" });
 const {
     isValidCoordinates,
     isActiveDeliveryStatus,
+    isEligiblePartner,
     canPartnerTrackDelivery
 } = require("./partnerLocation");
 
@@ -30,6 +31,15 @@ for (const status of ["PARTNER_ASSIGNED", "PICKED_UP", "IN_TRANSIT"]) {
 for (const status of ["", "PENDING", "PAYMENT_CONFIRMED", "DELIVERED", "CANCELLED"]) {
     assert.equal(isActiveDeliveryStatus(status), false, status);
 }
+
+// Only active, operational delivery partner accounts may update location.
+assert.equal(isEligiblePartner({ role: "WALKER" }), true);
+assert.equal(isEligiblePartner({ role: "RIDER", accountStatus: "ACTIVE" }), true);
+assert.equal(isEligiblePartner({ role: "DRIVER", accountStatus: "SUSPENDED" }), false);
+assert.equal(isEligiblePartner({ role: "WALKER", suspended: true }), false);
+assert.equal(isEligiblePartner({ role: "RIDER", disabled: true }), false);
+assert.equal(isEligiblePartner({ role: "CUSTOMER" }), false);
+assert.equal(isEligiblePartner(null), false);
 
 // A partner can track only a delivery assigned to that exact account.
 assert.equal(
