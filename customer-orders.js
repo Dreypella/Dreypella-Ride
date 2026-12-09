@@ -898,7 +898,7 @@ function openOrderDetails(
 
 
         ${
-            deliveryFee > 0
+            (deliveryFee > 0 || order.deliveryFeeStatus === "QUOTE_REQUIRED")
                 ? `
 
                     <div class="detail-row">
@@ -908,7 +908,7 @@ function openOrderDetails(
                         </span>
 
                         <strong>
-                            ₦${formatMoney(deliveryFee)}
+                            ${order.deliveryFeeStatus === "QUOTE_REQUIRED" ? "Quoted separately" : "₦" + formatMoney(deliveryFee)}
                         </strong>
 
                     </div>
