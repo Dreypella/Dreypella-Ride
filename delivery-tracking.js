@@ -915,22 +915,9 @@ acceptButton.addEventListener(
                 true;
 
 
-            await db
-                .collection(
-                    "deliveries"
-                )
-                .doc(
-                    currentDeliveryId
-                )
-                .update({
-
-                    partnerAccepted:
-                        true,
-
-                    partnerAcceptedAt:
-                        firebase.firestore.FieldValue.serverTimestamp()
-
-                });
+            await firebase.functions().httpsCallable("acceptDelivery")({
+                deliveryId: currentDeliveryId
+            });
 
 
             showActionMessage(
@@ -1036,103 +1023,10 @@ deliveredButton.addEventListener(
 */
 
 
-async function updateDeliveryStatus(
-    newStatus,
-    message
-) {
-
-    if (
-        !currentDeliveryId
-    ) {
-
-        return;
-
-    }
-
-
-    const user =
-        firebase.auth().currentUser;
-
-
-    if (
-        !user
-    ) {
-
-        showActionMessage(
-            "Please log in first."
-        );
-
-        return;
-
-    }
-
-
-    if (
-        currentDelivery?.partnerId !==
-        user.uid
-    ) {
-
-        showActionMessage(
-            "You are not assigned to this delivery."
-        );
-
-        return;
-
-    }
-
-
-    try {
-
-        disableAllActionButtons();
-
-
-        await db
-            .collection(
-                "deliveries"
-            )
-            .doc(
-                currentDeliveryId
-            )
-            .update({
-
-                status:
-                    newStatus,
-
-                lastStatusUpdatedAt:
-                    firebase.firestore.FieldValue.serverTimestamp(),
-
-                lastStatusUpdatedBy:
-                    user.uid
-
-            });
-
-
-        showActionMessage(
-            message
-        );
-
-
-    } catch (
-        error
-    ) {
-
-        console.error(
-            "Status update error:",
-            error
-        );
-
-
-        showActionMessage(
-            "Unable to update delivery status."
-        );
-
-
-        updateActionButtons(
-            currentDelivery?.status
-        );
-
-    }
-
+async function updateDeliveryStatus(newStatus, message) {
+    showActionMessage(
+        "Pickup and delivery status must be confirmed in the Partner Deliveries dashboard using the customer OTP. Open partner-deliveries.html."
+    );
 }
 
 
@@ -1319,34 +1213,14 @@ function startLocationSharing() {
 
                 try {
 
-                    await db
-                        .collection(
-                            "deliveries"
-                        )
-                        .doc(
-                            currentDeliveryId
-                        )
-                        .update({
-
-                            "tracking.latitude":
-                                lat,
-
-                            "tracking.longitude":
-                                lng,
-
-                            "tracking.accuracy":
-                                accuracy,
-
-                            "tracking.lastUpdated":
-                                firebase.firestore.FieldValue.serverTimestamp(),
-
-                            "tracking.isLive":
-                                true,
-
-                            "tracking.partnerId":
-                                user.uid
-
-                        });
+                    await firebase.functions().httpsCallable("updatePartnerLocation")({
+                        online: true,
+                        available: false,
+                        deliveryId: currentDeliveryId,
+                        latitude: lat,
+                        longitude: lng,
+                        accuracy
+                    });
 
                 } catch (
                     error
@@ -1511,19 +1385,11 @@ async function stopLocationSharing() {
 
         try {
 
-            await db
-                .collection(
-                    "deliveries"
-                )
-                .doc(
-                    currentDeliveryId
-                )
-                .update({
-
-                    "tracking.isLive":
-                        false
-
-                });
+            await firebase.functions().httpsCallable("updatePartnerLocation")({
+                online: false,
+                available: false,
+                deliveryId: currentDeliveryId
+            });
 
         } catch (
             error
