@@ -20,6 +20,16 @@ function isActiveDeliveryStatus(status) {
     return ACTIVE_DELIVERY_STATUSES.includes(String(status || "").toUpperCase());
 }
 
+function isEligiblePartner(partner) {
+    if (!partner || !ALLOWED_ROLES.includes(String(partner.role || "").toUpperCase())) {
+        return false;
+    }
+    if (partner.accountStatus && String(partner.accountStatus).toUpperCase() !== "ACTIVE") {
+        return false;
+    }
+    return partner.suspended !== true && partner.disabled !== true;
+}
+
 function canPartnerTrackDelivery(partnerId, delivery) {
     return Boolean(
         partnerId &&
@@ -44,14 +54,8 @@ async function updatePartnerLocation(data, context) {
     }
 
     const partner = partnerSnap.data();
-    if (!ALLOWED_ROLES.includes(partner.role)) {
-        throw new Error("Only delivery partners can update delivery availability.");
-    }
-    if (partner.accountStatus && String(partner.accountStatus).toUpperCase() !== "ACTIVE") {
-        throw new Error("Your partner account is not currently active.");
-    }
-    if (partner.suspended === true || partner.disabled === true) {
-        throw new Error("Your partner account is not currently operational.");
+    if (!isEligiblePartner(partner)) {
+        throw new Error("Your partner account is not currently eligible to update availability or tracking.");
     }
 
     const online = data?.online === true;
@@ -72,11 +76,30 @@ async function updatePartnerLocation(data, context) {
 
     if (!online) {
         await db.runTransaction(async transaction => {
+            const freshPartnerSnap = await transaction.get(partnerRef);
+            const activeQuery = db.collection("deliveries")
+                .where("partnerId", "==", uid)
+                .where("status", "in", ACTIVE_DELIVERY_STATUSES)
+                .limit(1);
+            const activeSnap = await transaction.get(activeQuery);
+            const deliverySnap = deliveryRef
+                ? await transaction.get(deliveryRef)
+                : null;
+
+            if (!freshPartnerSnap.exists || !isEligiblePartner(freshPartnerSnap.data())) {
+                throw new Error("Your partner account is no longer eligible to update availability.");
+            }
+            if (!activeSnap.empty) {
+                throw new Error("You cannot go offline while you have an active delivery. Complete the delivery first.");
+            }
+            if (deliveryRef && (
+                !deliverySnap.exists ||
+                deliverySnap.data().partnerId !== uid
+            )) {
+                throw new Error("You are not assigned to this delivery.");
+            }
+
             if (deliveryRef) {
-                const deliverySnap = await transaction.get(deliveryRef);
-                if (!deliverySnap.exists || deliverySnap.data().partnerId !== uid) {
-                    throw new Error("You are not assigned to this delivery.");
-                }
                 transaction.update(deliveryRef, {
                     "tracking.active": false,
                     "tracking.isLive": false,
@@ -84,9 +107,10 @@ async function updatePartnerLocation(data, context) {
                     updatedAt: admin.firestore.FieldValue.serverTimestamp()
                 });
             }
+
             transaction.set(locationRef, {
                 partnerId: uid,
-                role: partner.role,
+                role: freshPartnerSnap.data().role,
                 online: false,
                 available: false,
                 currentDeliveryId: null,
@@ -101,39 +125,34 @@ async function updatePartnerLocation(data, context) {
         return { success: true, online: false, available: false };
     }
 
-    let hasActiveDelivery = false;
-    if (deliveryRef) {
-        const deliverySnap = await deliveryRef.get();
-        const delivery = deliverySnap.exists ? deliverySnap.data() : null;
-        if (!canPartnerTrackDelivery(uid, delivery)) {
-            throw new Error("You are not assigned to an active delivery.");
-        }
-        if (!ACTIVE_DELIVERY_STATUSES.includes(String(delivery.status || "").toUpperCase())) {
-            throw new Error("Live tracking is only available for an active assigned delivery.");
-        }
-        hasActiveDelivery = true;
-    } else {
-        const activeSnapshot = await db.collection("deliveries")
+    const now = admin.firestore.FieldValue.serverTimestamp();
+    const transactionResult = await db.runTransaction(async transaction => {
+        const freshPartnerSnap = await transaction.get(partnerRef);
+        const activeQuery = db.collection("deliveries")
             .where("partnerId", "==", uid)
             .where("status", "in", ACTIVE_DELIVERY_STATUSES)
-            .limit(1)
-            .get();
-        hasActiveDelivery = !activeSnapshot.empty;
-    }
+            .limit(1);
+        const activeSnap = deliveryRef
+            ? null
+            : await transaction.get(activeQuery);
+        const deliverySnap = deliveryRef
+            ? await transaction.get(deliveryRef)
+            : null;
 
-    const effectiveAvailable = available && !hasActiveDelivery;
-    const now = admin.firestore.FieldValue.serverTimestamp();
+        if (!freshPartnerSnap.exists || !isEligiblePartner(freshPartnerSnap.data())) {
+            throw new Error("Your partner account is no longer eligible to update availability.");
+        }
 
-    await db.runTransaction(async transaction => {
+        let hasActiveDelivery = !deliveryRef && !activeSnap.empty;
         if (deliveryRef) {
-            const deliverySnap = await transaction.get(deliveryRef);
-            const delivery = deliverySnap.exists ? deliverySnap.data() : null;
+            const delivery = deliverySnap && deliverySnap.exists ? deliverySnap.data() : null;
             if (!canPartnerTrackDelivery(uid, delivery)) {
                 throw new Error("You are not assigned to an active delivery.");
             }
-            if (!ACTIVE_DELIVERY_STATUSES.includes(String(delivery.status || "").toUpperCase())) {
+            if (!isActiveDeliveryStatus(delivery.status)) {
                 throw new Error("This delivery is no longer active.");
             }
+            hasActiveDelivery = true;
             transaction.update(deliveryRef, {
                 tracking: {
                     ...(delivery.tracking || {}),
@@ -151,9 +170,10 @@ async function updatePartnerLocation(data, context) {
             });
         }
 
+        const effectiveAvailable = available && !hasActiveDelivery;
         transaction.set(locationRef, {
             partnerId: uid,
-            role: partner.role,
+            role: freshPartnerSnap.data().role,
             online: true,
             available: effectiveAvailable,
             currentDeliveryId: deliveryId || null,
@@ -163,13 +183,15 @@ async function updatePartnerLocation(data, context) {
             lastUpdated: now,
             updatedAt: now
         }, { merge: true });
+
+        return { effectiveAvailable, hasActiveDelivery };
     });
 
     return {
         success: true,
         online: true,
-        available: effectiveAvailable,
-        activeDelivery: hasActiveDelivery
+        available: transactionResult.effectiveAvailable,
+        activeDelivery: transactionResult.hasActiveDelivery
     };
 }
 
@@ -177,5 +199,6 @@ module.exports = {
     updatePartnerLocation,
     isValidCoordinates,
     isActiveDeliveryStatus,
+    isEligiblePartner,
     canPartnerTrackDelivery
 };
