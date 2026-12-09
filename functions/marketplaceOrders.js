@@ -201,6 +201,7 @@ async function createMarketplaceOrder(data, context) {
             deliveryAddress,
             customerNote,
             paymentMethod,
+            inventoryReserved: true,
             paymentStatus: "UNPAID",
             status: "PENDING_PAYMENT",
             orderStatus: "PENDING_PAYMENT",
@@ -297,24 +298,10 @@ async function updateMarketplaceOrderStatus(data, context) {
         let stockRestorations = [];
         let refundAmount = 0;
         let balanceBefore = 0;
-        if (isCancellation) {
+        if (isCancellation && order.inventoryReserved === true) {
             restorationRef = db.collection("marketplaceInventoryRestorations").doc(orderId);
             restorationSnapshot = await transaction.get(restorationRef);
 
-            if (order.paymentStatus === "PAID") {
-                walletRef = db.collection("wallets").doc(order.customerId);
-                walletSnapshot = await transaction.get(walletRef);
-                refundSnapshot = await transaction.get(refundRef);
-                refundAmount = Number(order.paidAmount || order.total || 0);
-                if (!walletSnapshot.exists || !Number.isFinite(refundAmount) || refundAmount <= 0) {
-                    throw new HttpsError("failed-precondition", "The customer refund could not be processed. Please contact support.");
-                }
-                balanceBefore = Number(walletSnapshot.data().availableBalance || 0);
-            }
-
-            // Stock was reserved when the order was created, so every
-            // cancellation must restore inventory, whether or not payment
-            // had already completed.
             if (!restorationSnapshot.exists) {
                 const items = Array.isArray(order.items) ? order.items : [];
                 for (const item of items) {
@@ -342,6 +329,17 @@ async function updateMarketplaceOrderStatus(data, context) {
                     });
                 }
             }
+        }
+
+        if (isCancellation && order.paymentStatus === "PAID") {
+            walletRef = db.collection("wallets").doc(order.customerId);
+            walletSnapshot = await transaction.get(walletRef);
+            refundSnapshot = await transaction.get(refundRef);
+            refundAmount = Number(order.paidAmount || order.total || 0);
+            if (!walletSnapshot.exists || !Number.isFinite(refundAmount) || refundAmount <= 0) {
+                throw new HttpsError("failed-precondition", "The customer refund could not be processed. Please contact support.");
+            }
+            balanceBefore = Number(walletSnapshot.data().availableBalance || 0);
         }
 
         const now = admin.firestore.Timestamp.now();
@@ -389,7 +387,7 @@ async function updateMarketplaceOrderStatus(data, context) {
             });
         }
 
-        if (isCancellation && !restorationSnapshot.exists) {
+        if (isCancellation && order.inventoryReserved === true && !restorationSnapshot.exists) {
             for (const entry of stockRestorations) {
                 const restoredStock = entry.stock + entry.quantity;
                 transaction.update(entry.productRef, {
