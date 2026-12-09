@@ -45,7 +45,9 @@ try {
     };
 
     const callableNames = [
-        ...new Set(Object.values(expected).flat())
+        ...new Set(Object.values(expected).flat()),
+        "getDeliveryQuote",
+        "calculateDeliveryQuote"
     ];
 
     for (const [moduleName, names] of Object.entries(expected)) {
