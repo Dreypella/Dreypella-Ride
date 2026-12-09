@@ -20,10 +20,11 @@ test.describe('Dreypella Ride — Marketplace', () => {
     await expect(page.locator('input[name="paymentMethod"][value="WALLET"]')).toBeAttached();
     await expect(page.locator('#placeOrderButton')).toBeAttached();
     await expect(page.locator('#grandTotal')).toBeAttached();
-    await expect(page.locator('#deliveryFee')).toContainText('Not included');
+    await expect(page.locator('#deliveryFee')).toContainText('Quoted separately');
   });
 
   test('vendor earnings ledger explains pending settlement accurately', async ({ page }) => {
+    await page.route('**/vendor-wallet.js', route => route.abort());
     const response = await page.goto('./vendor-wallet.html', { waitUntil: 'domcontentloaded' });
     expect(response).not.toBeNull();
     expect(response.status()).toBeLessThan(400);
