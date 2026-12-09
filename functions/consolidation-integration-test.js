@@ -14,7 +14,68 @@ const api = require("./rideConsolidation");
 const marketplaceOrders = require("./marketplaceOrders");
 const { payWithWallet } = require("./walletPayments");
 const { createRideBooking } = require("./rideBooking");
+const { updatePartnerLocation } = require("./partnerLocation");
 
+
+async function testPartnerLocationSafety() {
+    const partnerId = "rc_test_location_partner";
+    const deliveryId = "rc_test_location_delivery";
+    await db.collection("users").doc(partnerId).set({
+        role: "WALKER",
+        accountStatus: "ACTIVE"
+    });
+    await db.collection("deliveries").doc(deliveryId).set({
+        deliveryId,
+        partnerId,
+        status: "IN_TRANSIT",
+        tracking: { active: true, isLive: true }
+    });
+
+    const online = await updatePartnerLocation({
+        online: true,
+        available: true,
+        latitude: 8.133,
+        longitude: 4.243
+    }, { auth: { uid: partnerId } });
+    assert.equal(online.success, true);
+    assert.equal(online.activeDelivery, true);
+    assert.equal(online.available, false);
+
+    await assert.rejects(
+        updatePartnerLocation({
+            online: false,
+            deliveryId
+        }, { auth: { uid: partnerId } }),
+        /cannot go offline while you have an active delivery/
+    );
+
+    const stillOnline = await db.collection("partnerLocations").doc(partnerId).get();
+    assert.equal(stillOnline.data().online, true);
+
+    await db.collection("deliveries").doc(deliveryId).update({
+        status: "DELIVERED"
+    });
+    const offline = await updatePartnerLocation({
+        online: false,
+        deliveryId
+    }, { auth: { uid: partnerId } });
+    assert.equal(offline.success, true);
+    assert.equal((await db.collection("partnerLocations").doc(partnerId).get()).data().online, false);
+
+    await db.collection("users").doc(partnerId).update({ suspended: true });
+    await assert.rejects(
+        updatePartnerLocation({
+            online: true,
+            latitude: 8.133,
+            longitude: 4.243
+        }, { auth: { uid: partnerId } }),
+        /not currently eligible/
+    );
+
+    console.log("PASS: active delivery prevents a partner from going offline");
+    console.log("PASS: partner can go offline after delivery completion");
+    console.log("PASS: suspended partner cannot resume GPS updates");
+}
 
 async function testRideBookingIdempotency() {
     const tripId = "rc_test_ride_booking_trip";
@@ -349,6 +410,7 @@ async function main() {
     console.log("PASS: remaining customer can accept after another customer declines");
     console.log("PASS: only the declining customer's proposal notification is marked read");
     console.log("PASS: no group-dissolution notifications are created");
+    await testPartnerLocationSafety();
     await testRideBookingIdempotency();
     await testMarketplaceLifecycle();
 
