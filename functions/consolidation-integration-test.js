@@ -14,6 +14,7 @@ const api = require("./rideConsolidation");
 const marketplaceOrders = require("./marketplaceOrders");
 const { payWithWallet } = require("./walletPayments");
 const { createRideBooking } = require("./rideBooking");
+const { reserveRideForPayOnDeparture } = require("./rideReservations");
 const { updatePartnerLocation } = require("./partnerLocation");
 
 
@@ -84,7 +85,7 @@ async function testRideBookingIdempotency() {
         fromCity: "Ogbomoso",
         toCity: "Ibadan",
         travelDate: "2026-12-20",
-        departureTime: "08:00",
+        departureTime: new Date(Date.now() + 24 * 60 * 60 * 1000),
         fare: 1000,
         groups: [{
             groupId: "TEST-GROUP",
@@ -120,6 +121,23 @@ async function testRideBookingIdempotency() {
     assert.equal(repeated.reused, true);
     assert.deepEqual(repeated.assignedSeatNumbers, first.assignedSeatNumbers);
 
+    const reservation = await reserveRideForPayOnDeparture({
+        bookingId: first.bookingId
+    }, { auth: { uid: "rc_test_ride_customer_a" } });
+    assert.equal(reservation.success, true);
+    assert.equal(reservation.status, "RESERVED");
+    assert.equal(reservation.paymentStatus, "UNPAID");
+    assert.equal(reservation.paymentMethod, "PAY_ON_DEPARTURE");
+
+    const repeatedReservation = await reserveRideForPayOnDeparture({
+        bookingId: first.bookingId
+    }, { auth: { uid: "rc_test_ride_customer_a" } });
+    assert.equal(repeatedReservation.alreadyReserved, true);
+
+    const reservedBooking = await db.collection("rideBookings").doc(first.bookingId).get();
+    assert.equal(reservedBooking.data().status, "RESERVED");
+    assert.equal(reservedBooking.data().paymentMethod, "PAY_ON_DEPARTURE");
+
     const secondCustomer = await createRideBooking({
         ...bookingRequest,
         passengerName: "Second Test Passenger",
@@ -141,6 +159,7 @@ async function testRideBookingIdempotency() {
     console.log("PASS: repeated ride booking submission returns the same active booking");
     console.log("PASS: request idempotency is scoped to the authenticated customer");
     console.log("PASS: separate customers receive distinct temporary seat holds");
+    console.log("PASS: Pay on Departure converts active seat holds into trip-long reservations idempotently");
 }
 
 async function testMarketplaceLifecycle() {
