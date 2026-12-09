@@ -377,7 +377,15 @@ service cloud.firestore {
       // =====================================================
 
       match /walletTransactions/{transactionId} {
-        allow read, create, update, delete: if isAdmin();
+        // Account owners can inspect their own wallet history. Financial
+        // records remain immutable to clients; trusted backend operations
+        // and administrators control every write.
+        allow read: if request.auth != null
+          && (
+            resource.data.userId == request.auth.uid
+            || isAdmin()
+          );
+        allow create, update, delete: if isAdmin();
       }
 
 
