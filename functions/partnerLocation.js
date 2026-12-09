@@ -10,6 +10,25 @@ function normalizeNumber(value) {
     return Number.isFinite(number) ? number : null;
 }
 
+function isValidCoordinates(latitude, longitude) {
+    return latitude !== null && longitude !== null &&
+        latitude >= -90 && latitude <= 90 &&
+        longitude >= -180 && longitude <= 180;
+}
+
+function isActiveDeliveryStatus(status) {
+    return ACTIVE_DELIVERY_STATUSES.includes(String(status || "").toUpperCase());
+}
+
+function canPartnerTrackDelivery(partnerId, delivery) {
+    return Boolean(
+        partnerId &&
+        delivery &&
+        delivery.partnerId === partnerId &&
+        isActiveDeliveryStatus(delivery.status)
+    );
+}
+
 async function updatePartnerLocation(data, context) {
     if (!context || !context.auth || !context.auth.uid) {
         throw new Error("You must be logged in.");
@@ -46,9 +65,7 @@ async function updatePartnerLocation(data, context) {
     const heading = normalizeNumber(data?.heading);
 
     if (online) {
-        if (latitude === null || longitude === null ||
-            latitude < -90 || latitude > 90 ||
-            longitude < -180 || longitude > 180) {
+        if (!isValidCoordinates(latitude, longitude)) {
             throw new Error("A valid GPS location is required while online.");
         }
     }
@@ -87,10 +104,10 @@ async function updatePartnerLocation(data, context) {
     let hasActiveDelivery = false;
     if (deliveryRef) {
         const deliverySnap = await deliveryRef.get();
-        if (!deliverySnap.exists || deliverySnap.data().partnerId !== uid) {
-            throw new Error("You are not assigned to this delivery.");
+        const delivery = deliverySnap.exists ? deliverySnap.data() : null;
+        if (!canPartnerTrackDelivery(uid, delivery)) {
+            throw new Error("You are not assigned to an active delivery.");
         }
-        const delivery = deliverySnap.data();
         if (!ACTIVE_DELIVERY_STATUSES.includes(String(delivery.status || "").toUpperCase())) {
             throw new Error("Live tracking is only available for an active assigned delivery.");
         }
@@ -110,10 +127,10 @@ async function updatePartnerLocation(data, context) {
     await db.runTransaction(async transaction => {
         if (deliveryRef) {
             const deliverySnap = await transaction.get(deliveryRef);
-            if (!deliverySnap.exists || deliverySnap.data().partnerId !== uid) {
-                throw new Error("You are not assigned to this delivery.");
+            const delivery = deliverySnap.exists ? deliverySnap.data() : null;
+            if (!canPartnerTrackDelivery(uid, delivery)) {
+                throw new Error("You are not assigned to an active delivery.");
             }
-            const delivery = deliverySnap.data();
             if (!ACTIVE_DELIVERY_STATUSES.includes(String(delivery.status || "").toUpperCase())) {
                 throw new Error("This delivery is no longer active.");
             }
@@ -156,4 +173,9 @@ async function updatePartnerLocation(data, context) {
     };
 }
 
-module.exports = { updatePartnerLocation };
+module.exports = {
+    updatePartnerLocation,
+    isValidCoordinates,
+    isActiveDeliveryStatus,
+    canPartnerTrackDelivery
+};
