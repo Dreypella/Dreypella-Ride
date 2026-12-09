@@ -180,6 +180,8 @@ async function createMarketplaceOrder(data, context) {
             platformFeeRate: PLATFORM_FEE_RATE,
             platformFee,
             deliveryFee,
+            deliveryFeeIncluded: false,
+            deliveryFeeStatus: "QUOTE_REQUIRED",
             total,
             vendorGross: subtotal,
             dreypellaPlatformRevenue: platformFee,
