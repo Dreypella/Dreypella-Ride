@@ -5,6 +5,10 @@ try {
 
     const modules = {
         rideConsolidation: require("./functions/rideConsolidation"),
+        rideBooking: require("./functions/rideBooking"),
+        rideReservations: require("./functions/rideReservations"),
+        ridePayments: require("./functions/ridePayments"),
+        rideRequests: require("./functions/rideRequests"),
         deliveryCreation: require("./functions/deliveryCreation"),
         deliveryAssignment: require("./functions/deliveryAssignment"),
         deliveryCompletion: require("./functions/deliveryCompletion"),
@@ -20,6 +24,10 @@ try {
             "proposeRideConsolidation",
             "respondToRideConsolidation"
         ],
+        rideBooking: ["createRideBooking"],
+        rideReservations: ["reserveRideForPayOnDeparture"],
+        ridePayments: ["initializeRidePayment", "verifyRidePayment"],
+        rideRequests: ["createCustomRideRequest"],
         deliveryCreation: ["createDelivery", "calculateDeliveryQuote"],
         deliveryAssignment: ["acceptDelivery", "getAvailableDeliveries"],
         deliveryCompletion: [
