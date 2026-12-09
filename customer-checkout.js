@@ -504,9 +504,7 @@ function calculateTotals() {
 
 
     deliveryFeeElement.textContent =
-        formatMoney(
-            deliveryFee
-        );
+        "Quoted separately";
 
 
     grandTotalElement.textContent =
@@ -525,44 +523,10 @@ DELIVERY FEE
 */
 
 function calculateDeliveryFee() {
-
-    /*
-     * Temporary marketplace delivery fee.
-     *
-     * Replace this with Dreypella's
-     * actual delivery pricing engine.
-     */
-
-    const storedDeliveryFee =
-        localStorage.getItem(
-            "dreypellaMarketplaceDeliveryFee"
-        );
-
-
-    if (
-        storedDeliveryFee !== null
-    ) {
-
-        const fee =
-            Number(
-                storedDeliveryFee
-            );
-
-
-        if (
-            Number.isFinite(fee) &&
-            fee >= 0
-        ) {
-
-            return fee;
-
-        }
-
-    }
-
-
+    // Marketplace delivery is not yet quoted by the trusted delivery
+    // pricing service. Never trust a browser-stored fee or imply that
+    // delivery is free; the fee is confirmed separately before dispatch.
     return 0;
-
 }
 
 
