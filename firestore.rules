@@ -176,6 +176,11 @@ service cloud.firestore {
         allow create, update, delete: if isAdmin();
       }
 
+      match /rideBookingRequests/{requestId} {
+        // Booking idempotency keys are private backend records.
+        allow read, write: if false;
+      }
+
       // =====================================================
       // USER NOTIFICATIONS
       // =====================================================
