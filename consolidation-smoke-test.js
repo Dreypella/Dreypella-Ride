@@ -2,32 +2,67 @@ const assert = require("node:assert/strict");
 
 try {
     const functions = require("./functions");
-    const api = require("./functions/rideConsolidation");
 
-    for (const name of [
-        "findConsolidationCandidates",
-        "proposeRideConsolidation",
-        "respondToRideConsolidation",
-        "createDelivery",
-        "getDeliveryQuote",
-        "acceptDelivery",
-        "getAvailableDeliveries",
-        "verifyDeliveryPickup",
-        "verifyDeliveryOtp",
-        "completeDelivery",
-        "initializeDeliveryPayment",
-        "verifyDeliveryPayment",
-        "updatePartnerLocation",
-        "createMarketplaceOrder",
-        "updateMarketplaceOrderStatus"
-    ]) {
-        assert.equal(typeof api[name], "function", `${name} must be exported by rideConsolidation`);
-        assert.equal(typeof functions[name], "function", `${name} must be exported by functions/index.js`);
-        console.log(`PASS: ${name} is exported by the module and Functions entry point`);
+    const modules = {
+        rideConsolidation: require("./functions/rideConsolidation"),
+        deliveryCreation: require("./functions/deliveryCreation"),
+        deliveryAssignment: require("./functions/deliveryAssignment"),
+        deliveryCompletion: require("./functions/deliveryCompletion"),
+        deliveryPayments: require("./functions/deliveryPayments"),
+        partnerLocation: require("./functions/partnerLocation"),
+        marketplaceOrders: require("./functions/marketplaceOrders")
+    };
+
+    const expected = {
+        rideConsolidation: [
+            "findConsolidationCandidates",
+            "proposeRideConsolidation",
+            "respondToRideConsolidation"
+        ],
+        deliveryCreation: ["createDelivery", "calculateDeliveryQuote"],
+        deliveryAssignment: ["acceptDelivery", "getAvailableDeliveries"],
+        deliveryCompletion: [
+            "verifyDeliveryPickup",
+            "verifyDeliveryOtp",
+            "completeDelivery"
+        ],
+        deliveryPayments: [
+            "initializeDeliveryPayment",
+            "verifyDeliveryPayment"
+        ],
+        partnerLocation: ["updatePartnerLocation"],
+        marketplaceOrders: [
+            "createMarketplaceOrder",
+            "updateMarketplaceOrderStatus"
+        ]
+    };
+
+    const callableNames = [
+        ...new Set(Object.values(expected).flat())
+    ];
+
+    for (const [moduleName, names] of Object.entries(expected)) {
+        for (const name of names) {
+            assert.equal(
+                typeof modules[moduleName][name],
+                "function",
+                `${name} must be exported by ${moduleName}`
+            );
+            assert.equal(
+                typeof functions[name],
+                "function",
+                `${name} must be exported by functions/index.js`
+            );
+            console.log(`PASS: ${name} is exported by ${moduleName} and Functions entry point`);
+        }
     }
 
-    console.log("SMOKE TEST PASSED");
+    for (const name of callableNames) {
+        assert.equal(typeof functions[name], "function", `${name} must be callable`);
+    }
+
+    console.log("CALLABLE EXPORT SMOKE TEST PASSED");
 } catch (error) {
-    console.error("SMOKE TEST FAILED:", error);
+    console.error("CALLABLE EXPORT SMOKE TEST FAILED:", error);
     process.exitCode = 1;
 }
