@@ -204,19 +204,9 @@ async function acceptDelivery(data, context) {
         );
     }
 
+    let assignedDistanceKm = distanceKm;
+
     await db.runTransaction(async transaction => {
-        const freshDeliverySnap = await transaction.get(deliveryRef);
-
-        if (!freshDeliverySnap.exists) {
-            throw new Error("Delivery was not found.");
-        }
-
-        const freshDelivery = freshDeliverySnap.data();
-
-        if (freshDelivery.partnerId) {
-            throw new Error("This delivery has already been assigned to another partner.");
-        }
-
         const activeDeliveriesQuery = db.collection("deliveries")
             .where("partnerId", "==", partnerUid)
             .where("status", "in", [
@@ -226,8 +216,48 @@ async function acceptDelivery(data, context) {
             ])
             .limit(1);
 
-        const activeDeliveriesSnap =
-            await transaction.get(activeDeliveriesQuery);
+        // Re-read every mutable eligibility condition inside the transaction.
+        // This prevents an assignment racing with a partner going offline,
+        // being suspended, or accepting another delivery.
+        const [
+            freshDeliverySnap,
+            freshPartnerSnap,
+            freshLocationSnap,
+            activeDeliveriesSnap
+        ] = await Promise.all([
+            transaction.get(deliveryRef),
+            transaction.get(partnerRef),
+            transaction.get(locationRef),
+            transaction.get(activeDeliveriesQuery)
+        ]);
+
+        if (!freshDeliverySnap.exists) {
+            throw new Error("Delivery was not found.");
+        }
+
+        if (!freshPartnerSnap.exists || !isOperablePartner(freshPartnerSnap.data())) {
+            throw new Error("Your partner account is no longer eligible to accept deliveries.");
+        }
+
+        if (!freshLocationSnap.exists) {
+            throw new Error("Your current location is no longer available.");
+        }
+
+        const freshDelivery = freshDeliverySnap.data();
+        const freshPartner = freshPartnerSnap.data();
+        const freshLocation = freshLocationSnap.data();
+
+        if (freshDelivery.partnerId) {
+            throw new Error("This delivery has already been assigned to another partner.");
+        }
+
+        if (!freshLocation.online || !freshLocation.available) {
+            throw new Error("You must remain online and available to accept a delivery.");
+        }
+
+        if (!isFreshTimestamp(freshLocation.lastUpdated)) {
+            throw new Error("Your GPS location is too old. Please refresh your location.");
+        }
 
         if (!activeDeliveriesSnap.empty) {
             throw new Error(
@@ -239,7 +269,7 @@ async function acceptDelivery(data, context) {
             throw new Error("This delivery is not eligible for assignment.");
         }
 
-        if (!isPartnerMethodEligible(partner.role, freshDelivery.method)) {
+        if (!isPartnerMethodEligible(freshPartner.role, freshDelivery.method)) {
             throw new Error("This delivery method does not match your partner account.");
         }
 
@@ -247,14 +277,44 @@ async function acceptDelivery(data, context) {
             throw new Error("This delivery is no longer available for assignment.");
         }
 
+        const freshLatitude = normalizeNumber(freshLocation.latitude);
+        const freshLongitude = normalizeNumber(freshLocation.longitude);
+        const freshPickupLatitude = normalizeNumber(freshDelivery.pickup?.latitude);
+        const freshPickupLongitude = normalizeNumber(freshDelivery.pickup?.longitude);
+
+        if (
+            freshLatitude === null ||
+            freshLongitude === null ||
+            freshPickupLatitude === null ||
+            freshPickupLongitude === null
+        ) {
+            throw new Error("Current partner or pickup GPS coordinates are invalid.");
+        }
+
+        assignedDistanceKm = calculateDistanceKm(
+            freshLatitude,
+            freshLongitude,
+            freshPickupLatitude,
+            freshPickupLongitude
+        );
+
+        const freshMaximumRadiusKm = OPERATIONAL_MAX_RADII_KM[freshPartner.role];
+        if (
+            assignedDistanceKm === null ||
+            !freshMaximumRadiusKm ||
+            assignedDistanceKm > freshMaximumRadiusKm
+        ) {
+            throw new Error("You are now outside the operational pickup distance for this delivery.");
+        }
+
         transaction.update(deliveryRef, {
             partnerId: partnerUid,
             partnerName:
-                partner.fullName ||
-                partner.name ||
+                freshPartner.fullName ||
+                freshPartner.name ||
                 "Partner",
             vehicleInfo:
-                partner.vehicleInfo ||
+                freshPartner.vehicleInfo ||
                 null,
             partnerAccepted: true,
             partnerAcceptedAt:
@@ -277,7 +337,7 @@ async function acceptDelivery(data, context) {
         success: true,
         deliveryId,
         partnerId: partnerUid,
-        distanceKm: Number(distanceKm.toFixed(2)),
+        distanceKm: Number(assignedDistanceKm.toFixed(2)),
         status: "PARTNER_ASSIGNED"
     };
 }
