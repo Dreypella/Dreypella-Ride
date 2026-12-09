@@ -178,7 +178,12 @@ async function payWithWallet(data, context) {
                     !Number.isInteger(stock) || stock < quantity) {
                     throw new Error("A marketplace product is out of stock or unavailable.");
                 }
-                marketplaceStock.push({ productRef, stock, quantity });
+                marketplaceStock.push({
+                    productRef,
+                    stock,
+                    quantity,
+                    hasLegacyStock: Object.prototype.hasOwnProperty.call(product, "stock")
+                });
             }
         }
 
@@ -688,8 +693,10 @@ async function payWithWallet(data, context) {
             paymentUpdate.status = "PENDING";
             paymentUpdate.orderStatus = "PENDING";
             for (const entry of marketplaceStock) {
+                const remainingStock = entry.stock - entry.quantity;
                 transaction.update(entry.productRef, {
-                    stockQuantity: entry.stock - entry.quantity,
+                    stockQuantity: remainingStock,
+                    ...(entry.hasLegacyStock ? { stock: remainingStock } : {}),
                     updatedAt: admin.firestore.FieldValue.serverTimestamp()
                 });
             }
