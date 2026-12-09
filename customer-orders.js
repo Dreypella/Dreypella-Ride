@@ -542,7 +542,7 @@ function createOrderCard(
                 <button class="view-order" type="button">
                     VIEW ORDER
                 </button>
-                ${status === "PENDING" ? `
+                ${["PENDING", "PENDING_PAYMENT"].includes(status) ? `
                     <button class="cancel-order" type="button">
                         CANCEL ORDER
                     </button>
@@ -580,7 +580,7 @@ CUSTOMER ORDER CANCELLATION
 
 async function cancelMarketplaceOrder(orderId) {
     const order = allOrders.find(item => item.id === orderId);
-    if (!order || normalizeStatus(order.status) !== "PENDING") return;
+    if (!order || !["PENDING", "PENDING_PAYMENT"].includes(normalizeStatus(order.status))) return;
 
     if (!window.confirm("Cancel this order? Any eligible wallet refund will be credited to your Dreypella Wallet.")) {
         return;
