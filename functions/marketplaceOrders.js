@@ -117,7 +117,7 @@ async function createMarketplaceOrder(data, context) {
             ) {
                 throw new HttpsError("failed-precondition", "A product in your cart is unavailable.");
             }
-            return { id: snapshot.id, product, vendorPrice, stock, ref: snapshot.ref };
+            return { id: snapshot.id, product, vendorPrice, stock };
         });
 
         const vendorIds = new Set(products.map(item => String(item.product.vendorId)));
@@ -160,21 +160,6 @@ async function createMarketplaceOrder(data, context) {
             };
         });
 
-        // Reserve stock in the same transaction that creates the order.
-        // Concurrent checkouts now contend on the product documents instead
-        // of both succeeding against the same stale stock count.
-        for (const entry of products) {
-            const quantity = quantities.get(entry.id);
-            const remainingStock = entry.stock - quantity;
-            transaction.update(entry.ref, {
-                stockQuantity: remainingStock,
-                ...(Object.prototype.hasOwnProperty.call(entry.product, "stock")
-                    ? { stock: remainingStock }
-                    : {}),
-                updatedAt: admin.firestore.FieldValue.serverTimestamp()
-            });
-        }
-
         const subtotal = items.reduce((sum, item) => sum + item.vendorPrice * item.quantity, 0);
         const platformFee = items.reduce((sum, item) => sum + item.platformFee, 0);
         // Until the delivery quote service is connected, no browser-supplied
@@ -201,7 +186,6 @@ async function createMarketplaceOrder(data, context) {
             deliveryAddress,
             customerNote,
             paymentMethod,
-            inventoryReserved: true,
             paymentStatus: "UNPAID",
             status: "PENDING_PAYMENT",
             orderStatus: "PENDING_PAYMENT",
@@ -298,10 +282,20 @@ async function updateMarketplaceOrderStatus(data, context) {
         let stockRestorations = [];
         let refundAmount = 0;
         let balanceBefore = 0;
-        if (isCancellation && order.inventoryReserved === true) {
+        if (isCancellation && order.paymentStatus === "PAID") {
             restorationRef = db.collection("marketplaceInventoryRestorations").doc(orderId);
             restorationSnapshot = await transaction.get(restorationRef);
+            walletRef = db.collection("wallets").doc(order.customerId);
+            walletSnapshot = await transaction.get(walletRef);
+            refundSnapshot = await transaction.get(refundRef);
+            refundAmount = Number(order.paidAmount || order.total || 0);
+            if (!walletSnapshot.exists || !Number.isFinite(refundAmount) || refundAmount <= 0) {
+                throw new HttpsError("failed-precondition", "The customer refund could not be processed. Please contact support.");
+            }
+            balanceBefore = Number(walletSnapshot.data().availableBalance || 0);
 
+            // Stock is deducted atomically with successful wallet payment.
+            // Restore it only for paid orders, and only once per order.
             if (!restorationSnapshot.exists) {
                 const items = Array.isArray(order.items) ? order.items : [];
                 for (const item of items) {
@@ -313,12 +307,12 @@ async function updateMarketplaceOrderStatus(data, context) {
                     const productRef = db.collection("products").doc(productId);
                     const productSnapshot = await transaction.get(productRef);
                     if (!productSnapshot.exists) {
-                        throw new HttpsError("failed-precondition", "A product record is missing; inventory restoration requires administrator review.");
+                        throw new HttpsError("failed-precondition", "A product record is missing; the refund requires administrator review.");
                     }
                     const product = productSnapshot.data();
                     const stock = Number(product.stockQuantity ?? product.stock ?? 0);
                     if (!Number.isInteger(stock) || stock < 0) {
-                        throw new HttpsError("failed-precondition", "A product stock record is invalid; inventory restoration requires administrator review.");
+                        throw new HttpsError("failed-precondition", "A product stock record is invalid; the refund requires administrator review.");
                     }
                     stockRestorations.push({
                         productRef,
@@ -387,7 +381,7 @@ async function updateMarketplaceOrderStatus(data, context) {
             });
         }
 
-        if (isCancellation && order.inventoryReserved === true && !restorationSnapshot.exists) {
+        if (isCancellation && order.paymentStatus === "PAID" && !restorationSnapshot.exists) {
             for (const entry of stockRestorations) {
                 const restoredStock = entry.stock + entry.quantity;
                 transaction.update(entry.productRef, {
