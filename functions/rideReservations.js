@@ -346,6 +346,9 @@ async function reserveRideForPayOnDeparture(
                         paymentMethod:
                             "PAY_ON_DEPARTURE",
 
+                        seatHoldExpiresAt:
+                            reservationExpiry,
+
                         reservedAt:
                             admin.firestore
                                 .FieldValue
