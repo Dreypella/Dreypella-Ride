@@ -1079,218 +1079,34 @@ function renderActiveDelivery(
 */
 
 async function verifyPickup() {
-
-    if (!activeDeliveryId) {
-
-        showMessage(
-            "There is no active delivery."
-        );
-
-        return;
-
-    }
-
-
-    const input =
-        document.getElementById(
-            "pickupOtp"
-        );
-
-
-    const otp =
-        input.value.trim();
-
-
-    if (
-        otp.length !== 6
-    ) {
-
-        showMessage(
-            "Enter the 6-digit pickup OTP."
-        );
-
-        return;
-
-    }
-
-
+    if (!activeDeliveryId) { showMessage("There is no active delivery."); return; }
+    const input = document.getElementById("pickupOtp");
+    const otp = input ? input.value.trim() : "";
+    if (!/^\\d{6}$/.test(otp)) { showMessage("Enter the 6-digit pickup OTP."); return; }
     try {
-
-        const ref =
-            db
-                .collection(
-                    "deliveries"
-                )
-                .doc(
-                    activeDeliveryId
-                );
-
-
-        const document =
-            await ref.get();
-
-
-        if (
-            !document.exists
-        ) {
-
-            throw new Error(
-                "Delivery not found."
-            );
-
-        }
-
-
-        const delivery =
-            document.data();
-
-
-        /*
-            In production the OTP should be
-            verified server-side.
-
-            This frontend check is only for
-            the current development stage.
-        */
-
-        if (
-            delivery.pickupOtp &&
-            delivery.pickupOtp !== otp
-        ) {
-
-            throw new Error(
-                "Incorrect pickup OTP."
-            );
-
-        }
-
-
-        await ref.update({
-
-            status:
-                "PICKED_UP",
-
-            pickupVerified:
-                true,
-
-            pickupVerifiedAt:
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp(),
-
-            updatedAt:
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp()
-
-        });
-
-
+        const result = await firebase.functions().httpsCallable("verifyDeliveryPickup")({ deliveryId: activeDeliveryId, pickupOtp: otp });
+        if (!result.data || result.data.status !== "PICKED_UP") throw new Error("Pickup verification was not confirmed by the server.");
         input.value = "";
-
-
-        showMessage(
-            "Pickup verified. Package is now in transit.",
-            true
-        );
-
-
+        showMessage("Pickup verified. The delivery is now in transit.", true);
         startGPS();
-
-
-    } catch (error) {
-
-        console.error(
-            error
-        );
-
-        showMessage(
-            error.message
-        );
-
-    }
-
+    } catch (error) { console.error("Pickup verification error:", error); showMessage(error.message || "Unable to verify pickup."); }
 }
 
-
-/*
-    VERIFY DELIVERY OTP
-*/
-
 async function verifyDelivery() {
-    if (!activeDeliveryId) {
-        return;
-    }
-
-    const input =
-        document.getElementById(
-            "deliveryOtp"
-        );
-
-    const otp = input.value.trim();
-
-    if (!/^\d{6}$/.test(otp)) {
-        showMessage(
-            "Enter the 6-digit delivery OTP."
-        );
-        return;
-    }
-
+    if (!activeDeliveryId) { showMessage("There is no active delivery."); return; }
+    const input = document.getElementById("deliveryOtp");
+    const otp = input ? input.value.trim() : "";
+    if (!/^\\d{6}$/.test(otp)) { showMessage("Enter the 6-digit delivery OTP."); return; }
     try {
-
-        const ref =
-            db
-                .collection(
-                    "deliveries"
-                )
-                .doc(
-                    activeDeliveryId
-                );
-
-        const document =
-            await ref.get();
-
-        if (
-            !document.exists
-        ) {
-            throw new Error(
-                "Delivery not found."
-            );
-        }
-
-        const delivery =
-            document.data();
-
-        if (
-            delivery.deliveryOtp &&
-            delivery.deliveryOtp !== otp
-        ) {
-            throw new Error(
-                "Incorrect delivery OTP."
-            );
-        }
-
-        showMessage(
-            "Delivery OTP verified. You can now complete the delivery.",
-            true
-        );
-
-    } catch (error) {
-
-        console.error(
-            error
-        );
-
-        showMessage(
-            error.message
-        );
-    }
+        const result = await firebase.functions().httpsCallable("verifyDeliveryOtp")({ deliveryId: activeDeliveryId, deliveryOtp: otp });
+        if (!result.data || result.data.verified !== true) throw new Error("Delivery OTP was not verified by the server.");
+        showMessage("Delivery OTP verified. You can now complete the delivery.", true);
+    } catch (error) { console.error("Delivery OTP verification error:", error); showMessage(error.message || "Unable to verify delivery OTP."); }
 }
 
 /*
     COMPLETE DELIVERY
 */
-
 async function completeDelivery() {
     if (!activeDeliveryId) {
         return;
