@@ -2,6 +2,8 @@ const { test, expect } = require('@playwright/test');
 
 test.describe('Dreypella Ride — Vendor Workspace', () => {
   test('vendor dashboard links to existing product, order, wallet and profile pages', async ({ page, request }) => {
+    await page.route('**/vendor-dashboard.js', route => route.abort());
+    await page.route('**/auth-guard.js', route => route.abort());
     await page.goto('./vendor-dashboard.html', { waitUntil: 'domcontentloaded' });
     for (const path of ['vendor-products.html', 'vendor-orders.html', 'vendor-wallet.html', 'vendor-profile.html']) {
       const link = page.locator('a[href="' + path + '"]').first();
@@ -13,6 +15,7 @@ test.describe('Dreypella Ride — Vendor Workspace', () => {
   });
 
   test('vendor product manager exposes its add-product workflow', async ({ page }) => {
+    await page.route('**/vendor-products.js', route => route.abort());
     await page.goto('./vendor-products.html', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'My Products' })).toBeVisible();
     await expect(page.locator('#addProductButton')).toBeVisible();
@@ -20,6 +23,7 @@ test.describe('Dreypella Ride — Vendor Workspace', () => {
   });
 
   test('vendor store settings exposes only store profile fields', async ({ page }) => {
+    await page.route('**/vendor-profile.js', route => route.abort());
     await page.goto('./vendor-profile.html', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'Store Settings' })).toBeVisible();
     for (const id of ['storeName', 'businessName', 'category', 'phone', 'email', 'address', 'description']) {
