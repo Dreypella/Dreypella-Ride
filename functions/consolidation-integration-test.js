@@ -13,7 +13,74 @@ const db = admin.firestore();
 const api = require("./rideConsolidation");
 const marketplaceOrders = require("./marketplaceOrders");
 const { payWithWallet } = require("./walletPayments");
+const { createRideBooking } = require("./rideBooking");
 
+
+async function testRideBookingIdempotency() {
+    const tripId = "rc_test_ride_booking_trip";
+    await db.collection("trips").doc(tripId).set({
+        status: "AVAILABLE",
+        fromCity: "Ogbomoso",
+        toCity: "Ibadan",
+        travelDate: "2026-12-20",
+        departureTime: "08:00",
+        fare: 1000,
+        groups: [{
+            groupId: "TEST-GROUP",
+            gatheringPoint: "Test Park",
+            vehicle: "Test Bus",
+            capacity: 4,
+            availableSeats: 4,
+            bookedSeatNumbers: []
+        }]
+    });
+
+    const bookingRequest = {
+        checkoutRequestId: "ride-idempotency-request-1",
+        tripId,
+        groupId: "TEST-GROUP",
+        passengerName: "Ride Test Passenger",
+        passengerPhone: "08000000001",
+        seats: 2
+    };
+
+    const first = await createRideBooking(bookingRequest, {
+        auth: { uid: "rc_test_ride_customer_a" }
+    });
+    assert.equal(first.success, true);
+    assert.equal(first.assignedSeatNumbers.length, 2);
+    assert.equal(first.reused, undefined);
+
+    const repeated = await createRideBooking(bookingRequest, {
+        auth: { uid: "rc_test_ride_customer_a" }
+    });
+    assert.equal(repeated.success, true);
+    assert.equal(repeated.bookingId, first.bookingId);
+    assert.equal(repeated.reused, true);
+    assert.deepEqual(repeated.assignedSeatNumbers, first.assignedSeatNumbers);
+
+    const secondCustomer = await createRideBooking({
+        ...bookingRequest,
+        passengerName: "Second Test Passenger",
+        passengerPhone: "08000000002",
+        seats: 1
+    }, { auth: { uid: "rc_test_ride_customer_b" } });
+    assert.equal(secondCustomer.success, true);
+    assert.equal(secondCustomer.bookingId === first.bookingId, false);
+    assert.equal(
+        first.assignedSeatNumbers.includes(secondCustomer.assignedSeatNumbers[0]),
+        false,
+        "A different customer must not receive a seat held by the first booking."
+    );
+
+    const firstBooking = await db.collection("rideBookings").doc(first.bookingId).get();
+    assert.equal(firstBooking.data().checkoutRequestId, bookingRequest.checkoutRequestId);
+    assert.equal(firstBooking.data().status, "PENDING_PAYMENT");
+
+    console.log("PASS: repeated ride booking submission returns the same active booking");
+    console.log("PASS: request idempotency is scoped to the authenticated customer");
+    console.log("PASS: separate customers receive distinct temporary seat holds");
+}
 
 async function testMarketplaceLifecycle() {
     const customerId = "rc_test_marketplace_customer";
@@ -282,6 +349,7 @@ async function main() {
     console.log("PASS: remaining customer can accept after another customer declines");
     console.log("PASS: only the declining customer's proposal notification is marked read");
     console.log("PASS: no group-dissolution notifications are created");
+    await testRideBookingIdempotency();
     await testMarketplaceLifecycle();
 
     console.log("ALL INTEGRATION CHECKS PASSED");
