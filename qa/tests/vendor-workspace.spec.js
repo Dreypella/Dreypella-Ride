@@ -16,6 +16,7 @@ test.describe('Dreypella Ride — Vendor Workspace', () => {
 
   test('vendor product manager exposes its add-product workflow', async ({ page }) => {
     await page.route('**/vendor-products.js', route => route.abort());
+    await page.route('**/auth-guard.js', route => route.abort());
     await page.goto('./vendor-products.html', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'My Products' })).toBeVisible();
     await expect(page.locator('#addProductButton')).toBeVisible();
