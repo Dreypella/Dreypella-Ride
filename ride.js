@@ -1655,10 +1655,10 @@ async function submitBooking(event) {
          * The Cloud Function is the
          * authoritative booking flow.
          *
-         * It validates the trip, checks
-         * availability, assigns seats,
-         * reduces available seats and
-         * creates the booking atomically.
+         * It validates the trip and group,
+         * assigns seats, creates expiring
+         * seat holds and stores the pending
+         * booking in one transaction.
          */
 
         if (
