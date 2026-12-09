@@ -109,6 +109,38 @@ async function testMarketplaceLifecycle() {
     console.log("PASS: repeated payment is idempotent and does not double-debit or double-deduct stock");
     console.log("PASS: reusing a payment reference for another order is rejected");
     console.log("PASS: customer cancellation refunds the wallet and restores reserved stock exactly once");
+
+    const completedOrder = await createOrder("marketplace-lifecycle-completed");
+    await payWithWallet({
+        paymentType: "MARKETPLACE",
+        amount: completedOrder.total,
+        reference: "rc-marketplace-completed-payment",
+        orderId: completedOrder.orderId,
+        item: "Marketplace Completion Test"
+    }, { auth: { uid: customerId } });
+
+    for (const status of [
+        "ACCEPTED",
+        "PROCESSING",
+        "READY_FOR_PICKUP",
+        "OUT_FOR_DELIVERY",
+        "COMPLETED"
+    ]) {
+        await marketplaceOrders.updateMarketplaceOrderStatus({
+            orderId: completedOrder.orderId,
+            status
+        }, { auth: { uid: vendorId } });
+    }
+
+    const earning = await db.collection("vendorEarnings").doc(completedOrder.orderId).get();
+    assert.equal(earning.exists, true);
+    assert.equal(earning.data().vendorId, vendorId);
+    assert.equal(earning.data().vendorGross, 1000);
+    assert.equal(earning.data().platformFee, 50);
+    assert.equal(earning.data().status, "PENDING_SETTLEMENT");
+    assert.equal(earning.data().settlementStatus, "PENDING");
+
+    console.log("PASS: vendor earnings are recorded once after completed fulfilment, separate from Dreypella's platform fee");
 }
 
 async function main() {
