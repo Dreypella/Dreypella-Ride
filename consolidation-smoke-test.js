@@ -48,7 +48,8 @@ try {
         partnerLocation: ["updatePartnerLocation"],
         marketplaceOrders: [
             "createMarketplaceOrder",
-            "updateMarketplaceOrderStatus"
+            "updateMarketplaceOrderStatus",
+            "recordVendorSettlement"
         ],
         receiverPayments: [
             "createReceiverPaymentRequest",
