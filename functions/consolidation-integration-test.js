@@ -21,7 +21,66 @@ const {
     stopRideDriverTracking,
     getRideDriverLocation
 } = require("./rideTracking");
+const { completeDelivery } = require("./deliveryCompletion");
 
+
+async function testDeliveryCompletionEarnings() {
+    const partnerId = "rc_test_delivery_earning_partner";
+    const deliveryId = "rc_test_delivery_earning";
+    await db.collection("users").doc(partnerId).set({
+        role: "WALKER",
+        accountStatus: "ACTIVE"
+    });
+    await db.collection("wallets").doc(partnerId).set({
+        userId: partnerId,
+        availableBalance: 0,
+        lifetimeEarned: 0
+    });
+    await db.collection("deliveries").doc(deliveryId).set({
+        deliveryId,
+        partnerId,
+        status: "IN_TRANSIT",
+        pickupVerified: true,
+        deliveryVerified: true,
+        paymentStatus: "PAID",
+        payer: "SENDER",
+        paymentMethod: "WALLET",
+        paymentReference: "RC-DELIVERY-PAYMENT-001",
+        customerPrice: 1000,
+        tracking: { active: true }
+    });
+
+    const completed = await completeDelivery({
+        deliveryId
+    }, { auth: { uid: partnerId } });
+    assert.equal(completed.success, true);
+    assert.equal(completed.status, "DELIVERED");
+    assert.equal(completed.partnerEarnings, 650);
+    assert.equal(completed.walletBalance, 650);
+
+    const wallet = await db.collection("wallets").doc(partnerId).get();
+    assert.equal(wallet.data().availableBalance, 650);
+    assert.equal(wallet.data().lifetimeEarned, 650);
+
+    const earning = await db.collection("walletTransactions")
+        .doc("PARTNER_EARNINGS-" + deliveryId).get();
+    assert.equal(earning.exists, true);
+    assert.equal(earning.data().amount, 650);
+    assert.equal(earning.data().metadata.platformPercentage, 35);
+
+    const repeated = await completeDelivery({
+        deliveryId
+    }, { auth: { uid: partnerId } });
+    assert.equal(repeated.alreadyCompleted, true);
+
+    await assert.rejects(
+        completeDelivery({ deliveryId }, { auth: { uid: "rc_test_other_delivery_partner" } }),
+        /not assigned/
+    );
+
+    console.log("PASS: delivery completion credits 65% partner earnings and records the 35% platform share");
+    console.log("PASS: partner delivery earnings are recorded once under repeated completion");
+}
 
 async function testRideDriverTracking() {
     const driverId = "rc_test_ride_driver";
@@ -646,6 +705,7 @@ async function main() {
     console.log("PASS: remaining customer can accept after another customer declines");
     console.log("PASS: only the declining customer's proposal notification is marked read");
     console.log("PASS: no group-dissolution notifications are created");
+    await testDeliveryCompletionEarnings();
     await testRideDriverTracking();
     await testPartnerLocationSafety();
     await testRideBookingIdempotency();
