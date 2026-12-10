@@ -83,6 +83,10 @@ async function testRideDriverTracking() {
         /another customer's ride tracking/
     );
 
+    await db.collection("users").doc("rc_test_unassigned_driver").set({
+        role: "DRIVER",
+        accountStatus: "ACTIVE"
+    });
     await assert.rejects(
         updateRideDriverLocation({
             tripId,
@@ -90,7 +94,17 @@ async function testRideDriverTracking() {
             latitude: 8.133,
             longitude: 4.243
         }, { auth: { uid: "rc_test_unassigned_driver" } }),
-        /not active/
+        /not the assigned driver/
+    );
+
+    await assert.rejects(
+        updateRideDriverLocation({
+            tripId,
+            groupId,
+            latitude: 91,
+            longitude: 4.243
+        }, { auth: { uid: driverId } }),
+        /Valid GPS coordinates/
     );
 
     await stopRideDriverTracking({
