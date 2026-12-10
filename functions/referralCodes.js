@@ -4,7 +4,7 @@ const admin = require("firebase-admin");
 const db = admin.firestore();
 
 function createReferralCode(uid) {
-    return "DRP" + String(uid).slice(0, 12).toUpperCase();
+    return "DRP" + String(uid).toUpperCase();
 }
 
 async function ensureReferralCode(data, context) {
