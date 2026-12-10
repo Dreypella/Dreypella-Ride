@@ -1,4 +1,4 @@
-const admin = require("firebase-admin");
+const admin = require("./firebase-admin-compat");
 const { randomInt } = require("crypto");
 
 const db = admin.firestore();
