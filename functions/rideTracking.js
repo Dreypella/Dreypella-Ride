@@ -164,6 +164,10 @@ async function getRideDriverLocation(data, context) {
     if (!bookingSnapshot.exists) throw new Error("Ride booking was not found.");
 
     const booking = bookingSnapshot.data();
+    const routeDetails = {
+        pickup: booking.gatheringPoint || booking.fromCity || booking.from || "Pickup",
+        destination: booking.finalDestination || booking.toCity || booking.to || "Destination"
+    };
     if ((booking.userId || booking.customerId) !== uid) {
         throw new Error("You cannot view another customer's ride tracking.");
     }
@@ -177,6 +181,7 @@ async function getRideDriverLocation(data, context) {
         return {
             success: true,
             trackingAvailable: false,
+            ...routeDetails,
             message: "The trip group details are not available."
         };
     }
@@ -186,6 +191,7 @@ async function getRideDriverLocation(data, context) {
         return {
             success: true,
             trackingAvailable: false,
+            ...routeDetails,
             message: "The assigned trip is no longer available."
         };
     }
@@ -199,6 +205,7 @@ async function getRideDriverLocation(data, context) {
         return {
             success: true,
             trackingAvailable: false,
+            ...routeDetails,
             message: "A driver has not been assigned to this ride group yet."
         };
     }
@@ -211,6 +218,7 @@ async function getRideDriverLocation(data, context) {
         return {
             success: true,
             trackingAvailable: false,
+            ...routeDetails,
             message: "The assigned driver details are not currently available."
         };
     }
@@ -219,6 +227,7 @@ async function getRideDriverLocation(data, context) {
         return {
             success: true,
             trackingAvailable: true,
+            ...routeDetails,
             isLive: false,
             driverName: booking.driverName || null,
             vehicle: booking.vehicle || null,
@@ -235,6 +244,7 @@ async function getRideDriverLocation(data, context) {
     return {
         success: true,
         trackingAvailable: true,
+        ...routeDetails,
         isLive,
         driverName: location.driverName || assignedGroup.driverName || booking.driverName || null,
         vehicle: location.vehicle || assignedGroup.vehicle || booking.vehicle || null,
