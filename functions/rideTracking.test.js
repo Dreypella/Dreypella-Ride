@@ -1,7 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const admin = require("firebase-admin");
+const admin = require("./firebase-admin-compat");
 
 admin.initializeApp({ projectId: "dreypella-ride-tracking-tests" });
 
