@@ -35,6 +35,9 @@ async function loadAssignedTrips(user) {
         const assignments = [];
         snapshot.docs.forEach(doc => {
             const trip = doc.data();
+            if (!["AVAILABLE", "IN_PROGRESS", "ACTIVE"].includes(String(trip.status || "").toUpperCase())) {
+                return;
+            }
             (Array.isArray(trip.groups) ? trip.groups : []).forEach(group => {
                 if (group.driverId === user.uid) {
                     assignments.push({
