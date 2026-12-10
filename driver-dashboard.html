@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driver Workspace | Dreypella Ride</title>
+  <link rel="stylesheet" href="driver-dashboard.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="driver-dashboard.html">DREYPELLA <span>RIDE</span></a>
+    <div class="top-actions"><span id="driverName">Driver</span><button id="logoutButton" type="button">Log out</button></div>
+  </header>
+  <main class="page">
+    <section class="intro"><p class="eyebrow">DRIVER WORKSPACE</p><h1>Assigned Trips</h1><p>Review the trip groups assigned to your driver account and share your live location while operating the trip.</p></section>
+    <div id="driverMessage" class="message" role="status"></div>
+    <section id="tripList" class="trip-list"><p class="empty">Loading assigned trips...</p></section>
+  </main>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="driver-dashboard.js"></script>
+</body>
+</html>
