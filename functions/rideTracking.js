@@ -173,8 +173,29 @@ async function getRideDriverLocation(data, context) {
 
     const tripId = String(booking.tripId || "").trim();
     const groupId = String(booking.groupId || "").trim();
-    const driverId = String(booking.driverId || "").trim();
-    if (!tripId || !groupId || !driverId) {
+    if (!tripId || !groupId) {
+        return {
+            success: true,
+            trackingAvailable: false,
+            message: "The trip group details are not available."
+        };
+    }
+
+    const tripSnapshot = await db.collection("trips").doc(tripId).get();
+    if (!tripSnapshot.exists) {
+        return {
+            success: true,
+            trackingAvailable: false,
+            message: "The assigned trip is no longer available."
+        };
+    }
+
+    const trip = tripSnapshot.data();
+    const groups = Array.isArray(trip.groups) ? trip.groups : [];
+    const assignedGroup = groups.find(group => String(group.groupId || "") === groupId);
+    const driverId = String(assignedGroup && assignedGroup.driverId || "").trim();
+
+    if (!driverId) {
         return {
             success: true,
             trackingAvailable: false,
@@ -182,12 +203,11 @@ async function getRideDriverLocation(data, context) {
         };
     }
 
-    const [tripSnapshot, locationSnapshot] = await Promise.all([
-        db.collection("trips").doc(tripId).get(),
-        db.collection("rideDriverLocations").doc(locationDocumentId(tripId, groupId)).get()
-    ]);
+    const locationSnapshot = await db.collection("rideDriverLocations")
+        .doc(locationDocumentId(tripId, groupId))
+        .get();
 
-    if (!tripSnapshot.exists || !findAssignedGroup(tripSnapshot.data(), groupId, driverId)) {
+    if (!findAssignedGroup(trip, groupId, driverId)) {
         return {
             success: true,
             trackingAvailable: false,
@@ -216,8 +236,8 @@ async function getRideDriverLocation(data, context) {
         success: true,
         trackingAvailable: true,
         isLive,
-        driverName: location.driverName || booking.driverName || null,
-        vehicle: location.vehicle || booking.vehicle || null,
+        driverName: location.driverName || assignedGroup.driverName || booking.driverName || null,
+        vehicle: location.vehicle || assignedGroup.vehicle || booking.vehicle || null,
         latitude: isLive ? location.latitude : null,
         longitude: isLive ? location.longitude : null,
         accuracy: isLive ? location.accuracy : null,
