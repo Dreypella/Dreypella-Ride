@@ -1,5 +1,5 @@
 const admin =
-    require("firebase-admin");
+    require("./firebase-admin-compat");
 
 
 const {
