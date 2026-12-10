@@ -69,6 +69,10 @@ async function testReferralCodeInitialization() {
     assert.equal(migratedProfile.data().referralCode, migrated.referralCode);
     assert.equal(migratedProfile.data().referredBy, referrerId);
     assert.equal(migratedProfile.data().referredByCode, legacyCode);
+    const migratedReferral = await db.collection("referrals").doc(referrerId + "_" + legacyUserId).get();
+    assert.equal(migratedReferral.exists, true);
+    assert.equal(migratedReferral.data().referrerUserId, referrerId);
+    assert.equal(migratedReferral.data().referredUserId, legacyUserId);
 
     await assert.rejects(
         ensureReferralCode({}, { auth: null }),
