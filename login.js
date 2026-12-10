@@ -175,7 +175,7 @@ function redirectUser(role) {
         case "DRIVER":
 
             window.location.href =
-                "partner-deliveries.html";
+                "driver-dashboard.html";
 
             break;
 
