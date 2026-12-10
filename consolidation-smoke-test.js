@@ -30,9 +30,7 @@ try {
         rideTracking: [
             "updateRideDriverLocation",
             "stopRideDriverTracking",
-            "getRideDriverLocation",
-            "isEligibleDriver",
-            "findAssignedGroup"
+            "getRideDriverLocation"
         ],
         ridePayments: ["initializeRidePayment", "verifyRidePayment"],
         rideRequests: ["createCustomRideRequest"],
