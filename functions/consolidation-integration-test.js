@@ -77,6 +77,11 @@ async function testDeliveryCompletionEarnings() {
         role: "WALKER",
         accountStatus: "ACTIVE"
     });
+    await db.collection("wallets").doc("rc_test_other_delivery_partner").set({
+        userId: "rc_test_other_delivery_partner",
+        availableBalance: 0,
+        lifetimeEarned: 0
+    });
     await assert.rejects(
         completeDelivery({ deliveryId }, { auth: { uid: "rc_test_other_delivery_partner" } }),
         /not assigned/
