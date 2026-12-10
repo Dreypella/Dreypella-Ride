@@ -186,13 +186,8 @@ async function completeDelivery(data, context) {
             throw new Error("Partner account was not found.");
         }
 
-        if (!walletSnapshot.exists) {
-            throw new Error("Partner wallet does not exist.");
-        }
-
         const delivery = deliverySnapshot.data();
         const partner = partnerSnapshot.data();
-        const wallet = walletSnapshot.data();
 
         if (!isOperablePartner(partner)) {
             throw new Error(
@@ -218,6 +213,12 @@ async function completeDelivery(data, context) {
                 status: "DELIVERED"
             };
         }
+
+        if (!walletSnapshot.exists) {
+            throw new Error("Partner wallet does not exist.");
+        }
+
+        const wallet = walletSnapshot.data();
 
         if (
             !ACTIVE_DELIVERY_STATUSES.includes(
