@@ -424,6 +424,21 @@ function addTripGroup(
 
             </div>
 
+            <div class="form-group full">
+
+                <label>
+                    Assigned Driver Account UID (optional)
+                </label>
+
+                <input
+                    type="text"
+                    class="trip-group-driver-id"
+                    placeholder="Paste an active DRIVER account UID"
+                    value="${escapeHTML(group.driverId || "")}"
+                >
+
+            </div>
+
             <div class="form-group">
 
                 <label>
@@ -565,6 +580,11 @@ function collectTripGroups() {
             driverName:
                 card.querySelector(
                     ".trip-group-driver"
+                ).value.trim(),
+
+            driverId:
+                card.querySelector(
+                    ".trip-group-driver-id"
                 ).value.trim(),
 
             capacity,
@@ -745,6 +765,24 @@ tripForm.addEventListener(
                 return;
             }
 
+            if (group.driverId) {
+                const driverSnapshot = await db.collection("users").doc(group.driverId).get();
+                const driver = driverSnapshot.exists ? driverSnapshot.data() : null;
+                if (
+                    !driver ||
+                    String(driver.role || "").toUpperCase() !== "DRIVER" ||
+                    (driver.accountStatus && String(driver.accountStatus).toUpperCase() !== "ACTIVE") ||
+                    driver.suspended === true ||
+                    driver.disabled === true
+                ) {
+                    showFormMessage(
+                        "The assigned driver account for Trip Group " + (index + 1) + " is not an active DRIVER account.",
+                        true
+                    );
+                    return;
+                }
+            }
+
             if (
                 !Number.isInteger(
                     group.capacity
@@ -857,6 +895,8 @@ tripForm.addEventListener(
                 /* NEW GROUP STRUCTURE */
 
                 groups,
+
+                driverIds: [...new Set(groups.map(group => group.driverId).filter(Boolean))],
 
                 /*
                     LEGACY COMPATIBILITY FIELDS
