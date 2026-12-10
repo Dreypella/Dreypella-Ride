@@ -1,4 +1,4 @@
-const admin = require("firebase-admin");
+const admin = require("./firebase-admin-compat");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 
 const db = admin.firestore();
