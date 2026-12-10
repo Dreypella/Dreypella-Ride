@@ -356,6 +356,14 @@ service cloud.firestore {
         allow create, update, delete: if false;
       }
 
+      match /vendorSettlements/{settlementId} {
+        // Settlement records are immutable to clients and visible only to
+        // the vendor owner and administrators.
+        allow read: if request.auth != null
+          && (resource.data.vendorId == request.auth.uid || isAdmin());
+        allow create, update, delete: if false;
+      }
+
       match /vendorEarnings/{earningId} {
         // Vendor earnings are generated only by the trusted order-completion
         // transaction. Vendors can read their own ledger; admins can audit it.
