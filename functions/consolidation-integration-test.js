@@ -73,6 +73,10 @@ async function testDeliveryCompletionEarnings() {
     }, { auth: { uid: partnerId } });
     assert.equal(repeated.alreadyCompleted, true);
 
+    await db.collection("users").doc("rc_test_other_delivery_partner").set({
+        role: "WALKER",
+        accountStatus: "ACTIVE"
+    });
     await assert.rejects(
         completeDelivery({ deliveryId }, { auth: { uid: "rc_test_other_delivery_partner" } }),
         /not assigned/
