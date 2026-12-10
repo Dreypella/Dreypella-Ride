@@ -8,6 +8,7 @@ try {
         rideBooking: require("./functions/rideBooking"),
         rideReservations: require("./functions/rideReservations"),
         rideTracking: require("./functions/rideTracking"),
+        referralCodes: require("./functions/referralCodes"),
         ridePayments: require("./functions/ridePayments"),
         rideRequests: require("./functions/rideRequests"),
         deliveryCreation: require("./functions/deliveryCreation"),
@@ -32,6 +33,7 @@ try {
             "stopRideDriverTracking",
             "getRideDriverLocation"
         ],
+        referralCodes: ["ensureReferralCode"],
         ridePayments: ["initializeRidePayment", "verifyRidePayment"],
         rideRequests: ["createCustomRideRequest"],
         deliveryCreation: ["createDelivery", "calculateDeliveryQuote"],
