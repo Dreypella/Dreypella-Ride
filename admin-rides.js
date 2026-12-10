@@ -718,6 +718,12 @@ tripForm.addEventListener(
                 "tripTime"
             ).value;
 
+        const departureAtDate = new Date(date + "T" + departureTime + ":00");
+        if (!date || !departureTime || !Number.isFinite(departureAtDate.getTime())) {
+            showFormMessage("Enter a valid trip date and departure time.", true);
+            return;
+        }
+
         const finalDestination =
             document.getElementById(
                 "finalDestination"
@@ -932,6 +938,8 @@ tripForm.addEventListener(
                 travelDate: date,
 
                 departureTime,
+
+                departureAt: firebase.firestore.Timestamp.fromDate(departureAtDate),
 
                 finalDestination,
 
