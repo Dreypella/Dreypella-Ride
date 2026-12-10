@@ -437,4 +437,100 @@ async function updateMarketplaceOrderStatus(data, context) {
     return result;
 }
 
-module.exports = { createMarketplaceOrder, updateMarketplaceOrderStatus };
+
+async function recordVendorSettlement(data, context) {
+    const uid = requireUser(context);
+    const earningId = requiredText(data.earningId, "vendor earning reference", 150);
+    const bankTransferReference = requiredText(data.bankTransferReference, "bank transfer reference", 120);
+    const amount = Number(data.amount);
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+        throw new HttpsError("invalid-argument", "A valid settlement amount is required.");
+    }
+
+    const userRef = db.collection("users").doc(uid);
+    const adminRef = db.collection("admins").doc(uid);
+    const earningRef = db.collection("vendorEarnings").doc(earningId);
+    const settlementRef = db.collection("vendorSettlements").doc(earningId);
+
+    return db.runTransaction(async transaction => {
+        const [userSnapshot, adminSnapshot, earningSnapshot, settlementSnapshot] = await Promise.all([
+            transaction.get(userRef),
+            transaction.get(adminRef),
+            transaction.get(earningRef),
+            transaction.get(settlementRef)
+        ]);
+
+        if (!isAdminProfile(userSnapshot, adminSnapshot)) {
+            throw new HttpsError("permission-denied", "Only administrators can record vendor settlements.");
+        }
+        if (!earningSnapshot.exists) {
+            throw new HttpsError("not-found", "Vendor earning record was not found.");
+        }
+
+        const earning = earningSnapshot.data();
+        const expectedAmount = Number(earning.vendorGross);
+        const roundedAmount = Math.round(amount * 100) / 100;
+        const roundedExpected = Math.round(expectedAmount * 100) / 100;
+
+        if (!Number.isFinite(expectedAmount) || expectedAmount <= 0 || roundedAmount !== roundedExpected) {
+            throw new HttpsError("failed-precondition", "The settlement amount must exactly match the vendor earning.");
+        }
+
+        if (settlementSnapshot.exists) {
+            const prior = settlementSnapshot.data();
+            if (
+                prior.bankTransferReference === bankTransferReference &&
+                Math.round(Number(prior.amount) * 100) / 100 === roundedAmount
+            ) {
+                return {
+                    success: true,
+                    alreadyProcessed: true,
+                    settlementId: settlementRef.id
+                };
+            }
+            throw new HttpsError("already-exists", "This vendor earning has already been settled.");
+        }
+
+        if (
+            String(earning.settlementStatus || "").toUpperCase() !== "PENDING" ||
+            String(earning.status || "").toUpperCase() !== "PENDING_SETTLEMENT"
+        ) {
+            throw new HttpsError("failed-precondition", "This vendor earning is not awaiting settlement.");
+        }
+
+        const now = admin.firestore.FieldValue.serverTimestamp();
+        transaction.create(settlementRef, {
+            settlementId: earningId,
+            earningId,
+            vendorId: earning.vendorId,
+            orderId: earning.orderId,
+            orderReference: earning.orderReference || earning.orderId,
+            amount: roundedAmount,
+            currency: earning.currency || "NGN",
+            method: "MANUAL_BANK_TRANSFER",
+            bankTransferReference,
+            status: "PAID",
+            settledBy: uid,
+            settledAt: now,
+            createdAt: now
+        });
+
+        transaction.update(earningRef, {
+            status: "SETTLED",
+            settlementStatus: "PAID",
+            settlementReference: bankTransferReference,
+            settledBy: uid,
+            settledAt: now,
+            updatedAt: now
+        });
+
+        return {
+            success: true,
+            alreadyProcessed: false,
+            settlementId: settlementRef.id
+        };
+    });
+}
+
+module.exports = { createMarketplaceOrder, updateMarketplaceOrderStatus, recordVendorSettlement };
