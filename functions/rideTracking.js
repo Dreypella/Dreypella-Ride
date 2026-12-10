@@ -237,8 +237,8 @@ async function getRideDriverLocation(data, context) {
             trackingAvailable: true,
             ...routeDetails,
             isLive: false,
-            driverName: booking.driverName || null,
-            vehicle: booking.vehicle || null,
+            driverName: assignedGroup.driverName || booking.driverName || null,
+            vehicle: assignedGroup.vehicle || booking.vehicle || null,
             message: "Your driver has not started live location sharing yet."
         };
     }
