@@ -1,6 +1,6 @@
 "use strict";
 
-const admin = require("firebase-admin");
+const admin = require("./firebase-admin-compat");
 const db = admin.firestore();
 
 const ACTIVE_TRIP_STATUSES = new Set(["AVAILABLE", "IN_PROGRESS", "ACTIVE"]);
