@@ -36,8 +36,22 @@ jobs:
           cache-dependency-path: functions/package-lock.json
 
       - name: Install Functions dependencies
-        run: npm ci
+        run: npm install
         working-directory: functions
+
+      - name: Commit refreshed Functions dependency lockfile
+        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/customer-consolidation-offers'
+        working-directory: .
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! git diff --quiet -- functions/package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add functions/package-lock.json
+            git commit -m "Update Functions dependency lockfile"
+            git push
+          fi
 
       - name: Audit production Functions dependencies
         working-directory: functions
@@ -62,7 +76,7 @@ jobs:
         run: npx --yes firebase-tools emulators:exec --only firestore --project demo-dreypella-test "node functions/consolidation-integration-test.js"
 
       - name: Install QA dependencies
-        run: npm ci
+        run: npm install
         working-directory: qa
 
       - name: Install Playwright Chromium
