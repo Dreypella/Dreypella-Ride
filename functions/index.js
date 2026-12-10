@@ -53,5 +53,12 @@ module.exports = {
             request.data || {},
             { auth: request.auth }
         )
+    ),
+
+    recordVendorSettlement: onCall(request =>
+        marketplaceOrders.recordVendorSettlement(
+            request.data || {},
+            { auth: request.auth }
+        )
     )
 };
