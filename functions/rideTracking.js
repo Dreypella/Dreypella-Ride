@@ -58,6 +58,12 @@ async function updateRideDriverLocation(data, context) {
     if (accuracy !== null && (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 10000)) {
         throw new Error("GPS accuracy is invalid.");
     }
+    if (speed !== null && (!Number.isFinite(speed) || speed < 0 || speed > 150)) {
+        throw new Error("GPS speed is invalid.");
+    }
+    if (heading !== null && (!Number.isFinite(heading) || heading < 0 || heading > 360)) {
+        throw new Error("GPS heading is invalid.");
+    }
 
     const userRef = db.collection("users").doc(uid);
     const tripRef = db.collection("trips").doc(tripId);
@@ -202,7 +208,8 @@ async function getRideDriverLocation(data, context) {
 
     const location = locationSnapshot.data();
     const lastUpdatedMs = timestampMillis(location.lastUpdated);
-    const isFresh = lastUpdatedMs !== null && Date.now() - lastUpdatedMs <= LOCATION_FRESHNESS_MS;
+    const locationAge = lastUpdatedMs === null ? null : Date.now() - lastUpdatedMs;
+    const isFresh = locationAge !== null && locationAge >= 0 && locationAge <= LOCATION_FRESHNESS_MS;
     const isLive = location.isLive === true && isFresh;
 
     return {
