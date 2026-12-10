@@ -515,7 +515,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     ? "Your seat is reserved. Complete payment before boarding."
                     : data.driverId
                         ? "Your driver is assigned. Live location will appear after the driver starts sharing GPS."
-                        : "Your ride is confirmed. Live tracking will become available once a driver account is assigned.";
+                        : "Your ride is confirmed. Live tracking will appear here once a driver account is assigned.";
             }
 
             const paymentLink = document.getElementById("activeTripPaymentLink");
@@ -529,7 +529,7 @@ document.addEventListener("DOMContentLoaded", function () {
             const trackingLink = document.getElementById("activeTripTrackingLink");
             if (trackingLink) {
                 const canTrack = !isReserved && data.status === "CONFIRMED" &&
-                    data.paymentStatus === "PAID" && Boolean(data.driverId);
+                    data.paymentStatus === "PAID";
                 trackingLink.hidden = !canTrack;
                 if (canTrack) {
                     trackingLink.href = "ride-tracking.html?bookingId=" + encodeURIComponent(data.id);
