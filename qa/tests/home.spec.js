@@ -16,6 +16,12 @@ test.describe('Dreypella Ride — Homepage', () => {
   test('main navigation is present', async ({ page }) => {
     await page.goto('./', { waitUntil: 'domcontentloaded' });
     const nav = page.locator('nav.main-nav');
+    if (page.viewportSize().width <= 768) {
+      const menuToggle = page.locator('#menuToggle');
+      await expect(menuToggle).toBeVisible();
+      await menuToggle.click();
+      await expect(menuToggle).toHaveAttribute('aria-expanded', 'true');
+    }
     await expect(nav).toBeVisible();
     for (const label of ['Home', 'Login', 'Register']) {
       await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible();
