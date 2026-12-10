@@ -190,7 +190,10 @@ async function testRideBookingIdempotency() {
         fromCity: "Ogbomoso",
         toCity: "Ibadan",
         travelDate: "2026-12-20",
-        departureTime: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        date: "2026-12-20",
+        travelDate: "2026-12-20",
+        departureTime: "08:00",
+        departureAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
         fare: 1000,
         groups: [{
             groupId: "TEST-GROUP",
