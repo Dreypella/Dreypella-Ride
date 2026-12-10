@@ -35,10 +35,24 @@ async function ensureReferralCode(data, context) {
                 legacyCodeSnapshot.data().userId &&
                 legacyCodeSnapshot.data().userId !== uid
             ) {
-                legacyReferrer = {
-                    userId: legacyCodeSnapshot.data().userId,
-                    code: existingCode
-                };
+                const legacyReferrerSnapshot = await transaction.get(
+                    db.collection("users").doc(legacyCodeSnapshot.data().userId)
+                );
+                const legacyReferrerProfile = legacyReferrerSnapshot.exists
+                    ? legacyReferrerSnapshot.data()
+                    : null;
+
+                if (
+                    legacyReferrerProfile &&
+                    String(legacyReferrerProfile.accountStatus || "").toUpperCase() === "ACTIVE" &&
+                    legacyReferrerProfile.suspended !== true &&
+                    legacyReferrerProfile.disabled !== true
+                ) {
+                    legacyReferrer = {
+                        userId: legacyCodeSnapshot.data().userId,
+                        code: existingCode
+                    };
+                }
             }
         }
 
