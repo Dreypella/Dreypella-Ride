@@ -475,42 +475,54 @@ document.addEventListener("DOMContentLoaded", function () {
             const snapshot = await db
                 .collection("rideBookings")
                 .where("userId", "==", user.uid)
-                .where("status", "==", "CONFIRMED")
-                .where("paymentStatus", "==", "PAID")
-                .limit(1)
+                .limit(30)
                 .get();
 
+            const activeBookings = snapshot.docs
+                .map(doc => ({ id: doc.id, ...doc.data() }))
+                .filter(booking =>
+                    (booking.status === "CONFIRMED" && booking.paymentStatus === "PAID") ||
+                    (booking.status === "RESERVED" && booking.paymentStatus === "UNPAID")
+                )
+                .sort((a, b) => {
+                    const aTime = a.createdAt && typeof a.createdAt.toMillis === "function" ? a.createdAt.toMillis() : 0;
+                    const bTime = b.createdAt && typeof b.createdAt.toMillis === "function" ? b.createdAt.toMillis() : 0;
+                    return bTime - aTime;
+                });
 
-            if (snapshot.empty) {
-
-                activeTripSection.style.display =
-                    "none";
-
+            if (!activeBookings.length) {
+                activeTripSection.style.display = "none";
                 return;
             }
 
+            const data = activeBookings[0];
+            const isReserved = data.status === "RESERVED";
+            activeTripSection.style.display = "block";
 
-            const doc = snapshot.docs[0];
-            const data = doc.data();
-
-
-            activeTripSection.style.display =
-                "block";
-
-
-            activeTripStatus.textContent =
-                "Confirmed";
-
+            activeTripStatus.textContent = isReserved
+                ? "Reserved — payment due before boarding"
+                : "Confirmed — payment received";
 
             activePickup.textContent =
-                data.gatheringPoint ||
-                "Pickup location";
-
+                data.gatheringPoint || "Pickup location";
 
             activeDestination.textContent =
-                data.finalDestination ||
-                data.toCity ||
-                "Destination";
+                data.finalDestination || data.toCity || "Destination";
+
+            const trackingNote = document.getElementById("activeTripTrackingNote");
+            if (trackingNote) {
+                trackingNote.textContent = isReserved
+                    ? "Your seat is reserved. Complete payment before boarding. Live driver tracking is not available for this booking yet."
+                    : "Your ride is confirmed. Live driver tracking is not available for this booking yet. Keep your booking reference for support.";
+            }
+
+            const paymentLink = document.getElementById("activeTripPaymentLink");
+            if (paymentLink) {
+                paymentLink.hidden = !isReserved;
+                if (isReserved) {
+                    paymentLink.href = "checkout.html?bookingId=" + encodeURIComponent(data.id);
+                }
+            }
 
 
         } catch (error) {
