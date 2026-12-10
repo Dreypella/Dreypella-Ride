@@ -3,7 +3,7 @@
   "description": "Dreypella Ride Firebase Cloud Functions",
   "main": "index.js",
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "scripts": {
     "lint": "for file in *.js; do node --check \"$file\" || exit 1; done",
@@ -12,8 +12,8 @@
     "test": "node deliveryAssignmentLogic.test.js && node rideConsolidation.test.js && node partnerLocation.test.js && node deliveryAssignment.test.js && node receiverPayments.offline.test.js && node walletPayments.idempotency.test.js && node rideTracking.test.js"
   },
   "dependencies": {
-    "firebase-admin": "^13.0.0",
-    "firebase-functions": "^6.0.0"
+    "firebase-admin": "^14.6.0",
+    "firebase-functions": "^7.4.0"
   },
   "private": true
 }
