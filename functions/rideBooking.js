@@ -674,6 +674,9 @@ async function createRideBooking(
 
                     driverName,
 
+                    driverId:
+                        selectedGroup.driverId || null,
+
                     seats:
                         requestedSeats,
 
