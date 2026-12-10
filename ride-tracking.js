@@ -30,6 +30,9 @@ async function refreshLocation() {
         const result = await getLocation({ bookingId });
         const data = result.data || {};
 
+        if (data.pickup) document.getElementById("pickup").textContent = data.pickup;
+        if (data.destination) document.getElementById("destination").textContent = data.destination;
+
         if (data.driverName) document.getElementById("driverName").textContent = data.driverName;
         if (data.vehicle) document.getElementById("vehicle").textContent = data.vehicle;
 
