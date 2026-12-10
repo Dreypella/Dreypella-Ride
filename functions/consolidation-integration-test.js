@@ -16,7 +16,98 @@ const { payWithWallet } = require("./walletPayments");
 const { createRideBooking } = require("./rideBooking");
 const { reserveRideForPayOnDeparture, cancelRideBooking } = require("./rideReservations");
 const { updatePartnerLocation } = require("./partnerLocation");
+const {
+    updateRideDriverLocation,
+    stopRideDriverTracking,
+    getRideDriverLocation
+} = require("./rideTracking");
 
+
+async function testRideDriverTracking() {
+    const driverId = "rc_test_ride_driver";
+    const customerId = "rc_test_ride_tracking_customer";
+    const tripId = "rc_test_ride_tracking_trip";
+    const bookingId = "rc_test_ride_tracking_booking";
+    const groupId = "TRACKING-GROUP";
+
+    await db.collection("users").doc(driverId).set({
+        role: "DRIVER",
+        accountStatus: "ACTIVE",
+        fullName: "Test Ride Driver"
+    });
+
+    await db.collection("trips").doc(tripId).set({
+        status: "AVAILABLE",
+        driverIds: [driverId],
+        groups: [{
+            groupId,
+            driverId,
+            driverName: "Test Ride Driver",
+            vehicle: "Test Vehicle"
+        }]
+    });
+
+    await db.collection("rideBookings").doc(bookingId).set({
+        userId: customerId,
+        customerId,
+        tripId,
+        groupId,
+        driverId,
+        driverName: "Test Ride Driver",
+        vehicle: "Test Vehicle",
+        status: "CONFIRMED",
+        paymentStatus: "PAID"
+    });
+
+    const update = await updateRideDriverLocation({
+        tripId,
+        groupId,
+        latitude: 8.133,
+        longitude: 4.243,
+        accuracy: 8
+    }, { auth: { uid: driverId } });
+    assert.equal(update.success, true);
+    assert.equal(update.isLive, true);
+
+    const customerView = await getRideDriverLocation({
+        bookingId
+    }, { auth: { uid: customerId } });
+    assert.equal(customerView.trackingAvailable, true);
+    assert.equal(customerView.isLive, true);
+    assert.equal(customerView.latitude, 8.133);
+    assert.equal(customerView.longitude, 4.243);
+    assert.equal(customerView.driverName, "Test Ride Driver");
+
+    await assert.rejects(
+        getRideDriverLocation({ bookingId }, { auth: { uid: "rc_test_ride_tracking_attacker" } }),
+        /another customer's ride tracking/
+    );
+
+    await assert.rejects(
+        updateRideDriverLocation({
+            tripId,
+            groupId,
+            latitude: 8.133,
+            longitude: 4.243
+        }, { auth: { uid: "rc_test_unassigned_driver" } }),
+        /not active/
+    );
+
+    await stopRideDriverTracking({
+        tripId,
+        groupId
+    }, { auth: { uid: driverId } });
+
+    const stoppedView = await getRideDriverLocation({
+        bookingId
+    }, { auth: { uid: customerId } });
+    assert.equal(stoppedView.isLive, false);
+    assert.equal(stoppedView.latitude, null);
+
+    console.log("PASS: only the assigned active driver can publish ride GPS coordinates");
+    console.log("PASS: only the owning customer can retrieve their paid ride tracking");
+    console.log("PASS: driver tracking can be stopped and stale coordinates are not shown as live");
+}
 
 async function testPartnerLocationSafety() {
     const partnerId = "rc_test_location_partner";
@@ -474,6 +565,7 @@ async function main() {
     console.log("PASS: remaining customer can accept after another customer declines");
     console.log("PASS: only the declining customer's proposal notification is marked read");
     console.log("PASS: no group-dissolution notifications are created");
+    await testRideDriverTracking();
     await testPartnerLocationSafety();
     await testRideBookingIdempotency();
     await testMarketplaceLifecycle();
