@@ -1,4 +1,4 @@
-const admin = require("firebase-admin");
+const admin = require("./firebase-admin-compat");
 
 const {
 
@@ -26,6 +26,26 @@ const {
     MARKETPLACE
 */
 
+
+function assertIdempotentPayment(existing, uid, paymentType, orderId, amount) {
+    const prior = existing && typeof existing.data === "function"
+        ? existing.data()
+        : existing;
+
+    if (
+        !prior ||
+        prior.userId !== uid ||
+        prior.paymentType !== paymentType ||
+        prior.orderId !== orderId ||
+        money(prior.amount) !== money(amount)
+    ) {
+        throw new Error(
+            "This payment reference has already been used for a different payment."
+        );
+    }
+
+    return prior;
+}
 
 async function payWithWallet(data, context) {
     if (!context.auth) {
@@ -73,9 +93,19 @@ async function payWithWallet(data, context) {
         const existing = await transaction.get(transactionRef);
 
         if (existing.exists) {
+            // A reused client reference is idempotent only for the exact same
+            // owner, payment type, order and amount. Never report success for
+            // a different order just because the reference already exists.
+            const prior = assertIdempotentPayment(
+                existing,
+                uid,
+                paymentType,
+                orderId,
+                amount
+            );
             return {
                 alreadyProcessed: true,
-                data: existing.data()
+                data: prior
             };
         }
 
@@ -150,6 +180,42 @@ async function payWithWallet(data, context) {
 
         const wallet = walletSnapshot.data();
         const balance = money(wallet.availableBalance || 0);
+
+        // Reserve marketplace stock in the same transaction as payment.
+        // This prevents two successful wallet payments from overselling stock.
+        const marketplaceStock = [];
+        if (paymentType === "MARKETPLACE") {
+            if (record.status !== "PENDING_PAYMENT" || record.paymentStatus !== "UNPAID") {
+                throw new Error("This marketplace order is no longer awaiting payment.");
+            }
+            if (!Array.isArray(record.items) || record.items.length < 1) {
+                throw new Error("Marketplace order items are invalid.");
+            }
+            for (const entry of record.items) {
+                const productId = String(entry.productId || "").trim();
+                const quantity = Number(entry.quantity);
+                if (!productId || !Number.isInteger(quantity) || quantity < 1) {
+                    throw new Error("Marketplace order quantity is invalid.");
+                }
+                const productRef = db.collection("products").doc(productId);
+                const productSnapshot = await transaction.get(productRef);
+                if (!productSnapshot.exists) {
+                    throw new Error("A marketplace product is no longer available.");
+                }
+                const product = productSnapshot.data();
+                const stock = Number(product.stockQuantity ?? product.stock ?? 0);
+                if (product.status !== "APPROVED" || product.vendorId !== record.vendorId ||
+                    !Number.isInteger(stock) || stock < quantity) {
+                    throw new Error("A marketplace product is out of stock or unavailable.");
+                }
+                marketplaceStock.push({
+                    productRef,
+                    stock,
+                    quantity,
+                    hasLegacyStock: Object.prototype.hasOwnProperty.call(product, "stock")
+                });
+            }
+        }
 
         if (balance < amount) {
             const shortfall =
@@ -654,7 +720,16 @@ async function payWithWallet(data, context) {
             paymentUpdate.status = "PAYMENT_CONFIRMED";
         }
         else {
-            paymentUpdate.orderStatus = "CONFIRMED";
+            paymentUpdate.status = "PENDING";
+            paymentUpdate.orderStatus = "PENDING";
+            for (const entry of marketplaceStock) {
+                const remainingStock = entry.stock - entry.quantity;
+                transaction.update(entry.productRef, {
+                    stockQuantity: remainingStock,
+                    ...(entry.hasLegacyStock ? { stock: remainingStock } : {}),
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                });
+            }
         }
 
         transaction.update(recordRef, paymentUpdate);
@@ -677,7 +752,6 @@ async function payWithWallet(data, context) {
 }
 
 module.exports = {
-
-    payWithWallet
-
+    payWithWallet,
+    assertIdempotentPayment
 };

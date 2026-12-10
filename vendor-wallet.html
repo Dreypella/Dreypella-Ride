@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vendor Wallet | Dreypella Ride</title>
+  <link rel="stylesheet" href="vendor-wallet.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><strong>DREYPELLA</strong><span>RIDE</span></div>
+    <div class="vendor-mini-profile"><div class="vendor-avatar" id="vendorAvatar">V</div><div><strong id="sidebarVendorName">Vendor</strong><small>Vendor Account</small></div></div>
+    <nav class="sidebar-nav">
+      <a class="nav-link" href="vendor-dashboard.html">Dashboard</a>
+      <a class="nav-link" href="vendor-products.html">My Products</a>
+      <a class="nav-link" href="vendor-orders.html">Orders</a>
+      <a class="nav-link active" href="vendor-wallet.html">Wallet & Earnings</a>
+      <a class="nav-link" href="vendor-profile.html">Store Settings</a>
+    </nav>
+    <div class="sidebar-bottom">
+      <a class="marketplace-link" href="marketplace.html">← Marketplace</a>
+      <button id="logoutButton" class="logout-button" type="button">Logout</button>
+    </div>
+  </aside>
+  <main class="main-content">
+    <header class="page-header">
+      <div><p class="eyebrow">VENDOR FINANCE</p><h1>Wallet & Earnings</h1><p class="subtitle">Track earnings from completed marketplace orders.</p></div>
+      <a class="back-link" href="vendor-dashboard.html">Back to dashboard</a>
+    </header>
+    <div id="walletMessage" class="message" role="status"></div>
+    <section class="summary-grid">
+      <article class="summary-card"><span>Pending settlement</span><strong id="pendingAmount">₦0.00</strong><small>Completed orders awaiting settlement</small></article>
+      <article class="summary-card"><span>Settled earnings</span><strong id="settledAmount">₦0.00</strong><small>Recorded as paid by Dreypella</small></article>
+      <article class="summary-card"><span>Total vendor earnings</span><strong id="totalAmount">₦0.00</strong><small>Vendor share, excluding platform fees</small></article>
+    </section>
+    <section class="ledger-card">
+      <div class="ledger-heading"><div><h2>Earnings history</h2><p>Only completed and recorded orders appear here.</p></div><span id="recordCount">0 records</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Order reference</th><th>Date</th><th>Vendor earnings</th><th>Platform fee</th><th>Settlement status</th></tr></thead>
+          <tbody id="earningsRows"><tr><td colspan="5" class="empty">Loading earnings...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <p class="settlement-note"><strong>Settlement notice:</strong> This page is an earnings ledger, not a bank payout service. Bank transfers and vendor payout requests are not enabled yet. Earnings remain marked pending until a verified settlement is recorded by Dreypella.</p>
+  </main>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="vendor-wallet.js"></script>
+</body>
+</html>

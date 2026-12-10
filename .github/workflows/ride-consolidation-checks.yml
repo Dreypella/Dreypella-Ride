@@ -1,0 +1,103 @@
+name: Ride Consolidation Checks
+
+on:
+  push:
+    branches:
+      - fix/customer-consolidation-offers
+    paths:
+      - "functions/**"
+      - "firestore.rules"
+      - "firebase.json"
+      - "firestore.indexes.json"
+      - "consolidation-smoke-test.js"
+      - ".github/workflows/ride-consolidation-checks.yml"
+      - "**/*.html"
+      - "**/*.js"
+      - "**/*.css"
+      - "qa/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "functions/**"
+      - "firestore.rules"
+      - "firebase.json"
+      - "firestore.indexes.json"
+      - "consolidation-smoke-test.js"
+      - ".github/workflows/ride-consolidation-checks.yml"
+      - ".github/workflows/ride-ui-checks.yml"
+      - "**/*.html"
+      - "**/*.js"
+      - "**/*.css"
+      - "qa/**"
+
+permissions:
+  contents: read
+
+jobs:
+  consolidation-checks:
+    name: Consolidation unit, emulator, and export checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Install Functions dependencies
+        run: npm ci
+        working-directory: functions
+
+      - name: Audit production Functions dependencies
+        working-directory: functions
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Check Cloud Functions JavaScript syntax
+        run: npm run lint
+        working-directory: functions
+
+      - name: Check frontend JavaScript syntax
+        run: |
+          find . -path ./functions -prune -o -path ./qa -prune -o -path ./node_modules -prune -o -type f -name "*.js" -print0 | xargs -0 -n1 node --check
+
+      - name: Run delivery and ride business-logic tests
+        run: npm test
+        working-directory: functions
+
+      - name: Verify callable exports
+        run: node consolidation-smoke-test.js
+
+      - name: Run Firestore Emulator integration tests
+        run: npx --yes firebase-tools emulators:exec --only firestore --project demo-dreypella-test "node functions/consolidation-integration-test.js"
+
+      - name: Install QA dependencies
+        run: npm ci
+        working-directory: qa
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: qa
+
+      - name: Start local website preview
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/dreypella-preview.log 2>&1 &
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/dreypella-preview.log
+          exit 1
+
+      - name: Run Playwright browser tests
+        run: npm test
+        working-directory: qa
+        env:
+          CI: "true"
+          BASE_URL: http://127.0.0.1:4173/

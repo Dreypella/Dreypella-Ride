@@ -1,5 +1,5 @@
 const admin =
-    require("firebase-admin");
+    require("./firebase-admin-compat");
 
 
 const {
@@ -280,8 +280,12 @@ const {
 } = require("./ridePayments");
 
 const {
-    reserveRideForPayOnDeparture
+    reserveRideForPayOnDeparture,
+    cancelRideBooking
 } = require("./rideReservations");
+
+const rideTracking = require("./rideTracking");
+const referralCodes = require("./referralCodes");
 
 exports.initializeRidePayment =
     onCall(
@@ -342,6 +346,45 @@ exports.verifyRidePayment =
         }
     );
 
+
+exports.cancelRideBooking = onCall(async request => {
+    try {
+        return await cancelRideBooking(request.data || {}, { auth: request.auth });
+    } catch (error) {
+        console.error("Ride booking cancellation error:", error);
+        throw new HttpsError(
+            "failed-precondition",
+            error.message || "Unable to cancel ride booking."
+        );
+    }
+});
+
+exports.updateRideDriverLocation = onCall(async request => {
+    try {
+        return await rideTracking.updateRideDriverLocation(request.data || {}, { auth: request.auth });
+    } catch (error) {
+        console.error("Ride driver location update error:", error);
+        throw new HttpsError("failed-precondition", error.message || "Unable to update ride driver location.");
+    }
+});
+
+exports.stopRideDriverTracking = onCall(async request => {
+    try {
+        return await rideTracking.stopRideDriverTracking(request.data || {}, { auth: request.auth });
+    } catch (error) {
+        console.error("Ride driver tracking stop error:", error);
+        throw new HttpsError("failed-precondition", error.message || "Unable to stop ride driver tracking.");
+    }
+});
+
+exports.getRideDriverLocation = onCall(async request => {
+    try {
+        return await rideTracking.getRideDriverLocation(request.data || {}, { auth: request.auth });
+    } catch (error) {
+        console.error("Ride driver location lookup error:", error);
+        throw new HttpsError("failed-precondition", error.message || "Unable to load ride driver location.");
+    }
+});
 
 exports.reserveRideForPayOnDeparture =
     onCall(
@@ -974,6 +1017,24 @@ exports.acceptDelivery =
 */
 
 const {
+    verifyDeliveryPickup
+} = require("./deliveryCompletion");
+
+exports.verifyDeliveryPickup = onCall(async request => {
+    try {
+        return await verifyDeliveryPickup(request.data || {}, {
+            auth: request.auth
+        });
+    } catch (error) {
+        console.error("Pickup verification error:", error);
+        throw new HttpsError(
+            "failed-precondition",
+            error.message || "Unable to verify delivery pickup."
+        );
+    }
+});
+
+const {
     completeDelivery
 } = require("./deliveryCompletion");
 
@@ -1094,3 +1155,19 @@ exports.updatePartnerLocation =
 
         }
     );
+
+
+exports.ensureReferralCode = onCall(async request => {
+    try {
+        return await referralCodes.ensureReferralCode(
+            request.data || {},
+            { auth: request.auth }
+        );
+    } catch (error) {
+        console.error("Referral code initialization error:", error);
+        throw new HttpsError(
+            "failed-precondition",
+            error.message || "Unable to initialize referral code."
+        );
+    }
+});

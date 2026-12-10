@@ -74,20 +74,13 @@ service cloud.firestore {
     // =====================================================
 
     function isAdmin() {
-
-      return request.auth != null
-        && exists(
-          /databases/$(database)/documents/users/$(request.auth.uid)
+      return request.auth != null && (
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ["ADMIN", "SUPER_ADMIN"]
         )
-        && (
-          get(
-            /databases/$(database)/documents/users/$(request.auth.uid)
-          ).data.role == "ADMIN"
-
-          || get(
-            /databases/$(database)/documents/users/$(request.auth.uid)
-          ).data.role == "SUPER_ADMIN"
-        );
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
     }
 
 
@@ -130,13 +123,10 @@ service cloud.firestore {
         // Admins and Super Admins can manage deliveries.
         allow read, update, delete: if isAdmin();
 
-        // Customers can create only their own new, unassigned,
-        // payment-pending delivery.
-        allow create: if request.auth != null
-          && request.resource.data.customerId == request.auth.uid
-          && request.resource.data.partnerId == null
-          && request.resource.data.status == "PAYMENT_PENDING"
-          && request.resource.data.paymentStatus == "PAYMENT_PENDING";
+        // Delivery creation and authoritative pricing are handled by the
+        // authenticated createDelivery callable. Browser clients cannot
+        // create delivery records directly.
+        allow create: if false;
 
         // Customers can read only their own deliveries.
         allow read: if request.auth != null
@@ -186,6 +176,47 @@ service cloud.firestore {
         allow create, update, delete: if isAdmin();
       }
 
+      match /rideDriverLocations/{locationId} {
+        // Ride driver locations are read through getRideDriverLocation,
+        // which verifies that the caller owns the associated paid booking.
+        allow read, create, update, delete: if false;
+      }
+
+      match /rideBookingRequests/{requestId} {
+        // Booking idempotency keys are private backend records.
+        allow read, write: if false;
+      }
+
+      // =====================================================
+      // USER NOTIFICATIONS
+      // =====================================================
+
+      // =====================================================
+      // PARTNER LIVE LOCATIONS
+      // =====================================================
+      // Partners write locations only through the authenticated
+      // updatePartnerLocation callable. Admins can monitor the fleet.
+      match /partnerLocations/{partnerId} {
+        allow read: if request.auth != null
+          && (request.auth.uid == partnerId || isAdmin());
+        allow create, update, delete: if false;
+      }
+
+      match /notifications/{notificationId} {
+        // Customers may read only notifications addressed to them.
+        // Admins may inspect notifications for support and operations.
+        allow read: if request.auth != null
+          && (
+            resource.data.userId == request.auth.uid
+            || isAdmin()
+          );
+
+        // Notifications are generated and maintained by trusted
+        // backend functions, never directly by browser clients.
+        allow create, update, delete: if false;
+      }
+
+
       // =====================================================
       // RIDE SEAT HOLDS
       // =====================================================
@@ -223,11 +254,131 @@ service cloud.firestore {
 
 
       // =====================================================
-      // ADMIN VENDORS
+      // MARKETPLACE VENDORS
       // =====================================================
-
+      // Vendor profile documents may contain private contact and payout
+      // information. They are visible only to the vendor and administrators.
       match /vendors/{vendorId} {
-        allow read, create, update, delete: if isAdmin();
+        allow read: if request.auth != null
+          && (request.auth.uid == vendorId || isAdmin());
+
+        // Public vendor signup may create only its own pending store.
+        // Approval remains administrator-controlled.
+        allow create: if request.auth != null
+          && request.auth.uid == vendorId
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.ownerId == request.auth.uid
+          && request.resource.data.status == "PENDING"
+          && request.resource.data.applicationStatus == "PENDING";
+
+        // Vendors can maintain basic store details without changing
+        // approval, ownership, payout or settlement fields.
+        allow update: if isAdmin()
+          || (request.auth != null
+            && request.auth.uid == vendorId
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.ownerId == resource.data.ownerId
+            && request.resource.data.status == resource.data.status
+            && request.resource.data.applicationStatus == resource.data.applicationStatus
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "businessName", "storeName", "category", "businessType",
+              "description", "phone", "email", "logoUrl", "address",
+              "updatedAt"
+            ]));
+
+        allow delete: if isAdmin();
+      }
+
+      // =====================================================
+      // MARKETPLACE PRODUCTS
+      // =====================================================
+      match /products/{productId} {
+        // Approved catalogue entries are public; vendors can inspect their
+        // own submissions and administrators can moderate every product.
+        allow read: if (resource.data.status == "APPROVED")
+          || (request.auth != null
+            && (resource.data.vendorId == request.auth.uid || isAdmin()));
+
+        // Vendor submissions must begin in moderation. A browser cannot
+        // create an already-approved product.
+        allow create: if request.auth != null
+          && request.resource.data.vendorId == request.auth.uid
+          && request.resource.data.status == "PENDING_REVIEW"
+          && request.resource.data.vendorPrice is number
+          && request.resource.data.vendorPrice > 0
+          && request.resource.data.stockQuantity is int
+          && request.resource.data.stockQuantity >= 0;
+
+        // Vendors may edit their own product details. Approval state can
+        // only be toggled for products that an administrator previously
+        // approved; moderation state cannot be self-approved or overwritten.
+        allow update: if request.auth != null
+          && (
+            isAdmin()
+            || (
+              resource.data.vendorId == request.auth.uid
+              && request.resource.data.vendorId == resource.data.vendorId
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                "name", "category", "description", "vendorPrice",
+                "platformFeeRate", "platformFee", "customerPrice",
+                "stockQuantity", "variants", "imageUrl", "status", "updatedAt"
+              ])
+              && (
+                request.resource.data.status == resource.data.status
+                || (
+                  resource.data.status in ["APPROVED", "INACTIVE"]
+                  && request.resource.data.status in ["APPROVED", "INACTIVE"]
+                )
+              )
+            )
+          );
+
+        allow delete: if isAdmin()
+          || (request.auth != null && resource.data.vendorId == request.auth.uid
+            && resource.data.status == "PENDING_REVIEW");
+      }
+
+      // =====================================================
+      // MARKETPLACE ORDERS
+      // =====================================================
+      match /marketplaceOrders/{orderId} {
+        // Customer and vendor queries are constrained by their ownership
+        // fields. Admins can review all orders.
+        allow read: if request.auth != null
+          && (
+            resource.data.customerId == request.auth.uid
+            || resource.data.vendorId == request.auth.uid
+            || isAdmin()
+          );
+        // Creation, payment, stock reservation, refunds and fulfilment
+        // transitions are handled by trusted Cloud Functions only.
+        allow create, update, delete: if false;
+      }
+
+      match /vendorSettlementReferences/{referenceId} {
+        allow read, create, update, delete: if false;
+      }
+
+      match /vendorSettlements/{settlementId} {
+        // Settlement records are immutable to clients and visible only to
+        // the vendor owner and administrators.
+        allow read: if request.auth != null
+          && (resource.data.vendorId == request.auth.uid || isAdmin());
+        allow create, update, delete: if false;
+      }
+
+      match /vendorEarnings/{earningId} {
+        // Vendor earnings are generated only by the trusted order-completion
+        // transaction. Vendors can read their own ledger; admins can audit it.
+        allow read: if request.auth != null
+          && (resource.data.vendorId == request.auth.uid || isAdmin());
+        allow create, update, delete: if false;
+      }
+
+      match /marketplaceOrderRequests/{requestId} {
+        // Idempotency records are private backend implementation details.
+        allow read, write: if false;
       }
 
 
@@ -254,7 +405,15 @@ service cloud.firestore {
       // =====================================================
 
       match /walletTransactions/{transactionId} {
-        allow read, create, update, delete: if isAdmin();
+        // Account owners can inspect their own wallet history. Financial
+        // records remain immutable to clients; trusted backend operations
+        // and administrators control every write.
+        allow read: if request.auth != null
+          && (
+            resource.data.userId == request.auth.uid
+            || isAdmin()
+          );
+        allow create, update, delete: if isAdmin();
       }
 
 
@@ -280,10 +439,60 @@ service cloud.firestore {
         // Existing profiles cannot be overwritten from the client.
         allow create: if request.auth != null
           && request.auth.uid == userId
-          && request.resource.data.uid == request.auth.uid;
+          && request.resource.data.uid == request.auth.uid
+          // Public registration may create customer and partner profiles,
+          // but administrator roles must only be assigned through trusted
+          // server-side administration.
+          && request.resource.data.role in [
+            "CUSTOMER",
+            "AMBASSADOR",
+            "VENDOR",
+            "WALKER",
+            "RIDER",
+            "DRIVER"
+          ]
+          && request.resource.data.referralCode is string
+          && request.resource.data.referralCode.size() >= 8
+          && (
+            request.resource.data.referredBy == null
+            || (
+              request.resource.data.referredBy != request.auth.uid
+              && request.resource.data.referredByCode is string
+              && exists(/databases/$(database)/documents/referralCodes/$(request.resource.data.referredByCode))
+              && get(/databases/$(database)/documents/referralCodes/$(request.resource.data.referredByCode)).data.userId == request.resource.data.referredBy
+              && get(/databases/$(database)/documents/users/$(request.resource.data.referredBy)).data.accountStatus == "ACTIVE"
+              && get(/databases/$(database)/documents/users/$(request.resource.data.referredBy)).data.suspended != true
+            )
+          );
 
+        // Users may update ordinary profile details, but cannot change
+        // authorization, account standing, verification, agreement, or
+        // audit fields used by trusted application workflows.
         allow update: if request.auth != null
-          && request.auth.uid == userId;
+          && request.auth.uid == userId
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasNone([
+            "role",
+            "accountStatus",
+            "verificationStatus",
+            "emailVerified",
+            "phoneVerified",
+            "profileCompleted",
+            "partnerAgreementAccepted",
+            "partnerAgreementVersion",
+            "partnerAgreementAcceptedAt",
+            "agreementRole",
+            "termsAccepted",
+            "termsVersion",
+            "termsAcceptedAt",
+            "privacyAccepted",
+            "privacyVersion",
+            "privacyAcceptedAt",
+            "createdAt",
+            "referralCode",
+            "referredBy",
+            "referredByCode"
+          ]);
 
         allow delete: if false;
       }
@@ -295,23 +504,52 @@ service cloud.firestore {
           && request.auth.uid == userId;
 
         // Registration may create the user's initial wallet.
+        // Registration may create a zeroed NGN wallet only.
+        // Clients must never be able to seed balances, earnings,
+        // withdrawal amounts, or an inactive/privileged wallet state.
         allow create: if request.auth != null
           && request.auth.uid == userId
-          && request.resource.data.userId == request.auth.uid;
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.availableBalance == 0
+          && request.resource.data.pendingBalance == 0
+          && request.resource.data.pendingWithdrawal == 0
+          && request.resource.data.totalEarnings == 0
+          && request.resource.data.totalSpent == 0
+          && request.resource.data.withdrawableBalance == 0
+          && request.resource.data.currency == "NGN"
+          && request.resource.data.status == "ACTIVE";
 
         // Wallet balances must not be changed directly by clients.
         allow update, delete: if false;
       }
 
+      // REFERRAL CODES
+      match /referralCodes/{code} {
+        // Authenticated users may validate a code. Only its owner may create
+        // the immutable code record, matching the code on their profile.
+        allow read: if request.auth != null;
+        allow create: if request.auth != null
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.code == code
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.referralCode == code;
+        allow update, delete: if false;
+      }
+
       // REFERRALS
       match /referrals/{referralId} {
-        // A signed-in user may create a referral record for themselves.
         allow create: if request.auth != null
-          && request.resource.data.referredUserId == request.auth.uid;
+          && request.resource.data.referredUserId == request.auth.uid
+          && request.resource.data.referrerUserId != request.auth.uid
+          && request.resource.data.status == "ACTIVE"
+          && exists(/databases/$(database)/documents/referralCodes/$(request.resource.data.referralCode))
+          && get(/databases/$(database)/documents/referralCodes/$(request.resource.data.referralCode)).data.userId == request.resource.data.referrerUserId
+          && get(/databases/$(database)/documents/users/$(request.resource.data.referrerUserId)).data.accountStatus == "ACTIVE"
+          && get(/databases/$(database)/documents/users/$(request.resource.data.referrerUserId)).data.suspended != true;
 
         allow read: if request.auth != null
           && (
             resource.data.referredUserId == request.auth.uid
+            || resource.data.referrerUserId == request.auth.uid
             || isAdmin()
           );
 

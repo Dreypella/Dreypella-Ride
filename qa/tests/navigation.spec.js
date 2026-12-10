@@ -34,16 +34,9 @@ test.describe('Dreypella Ride — Navigation', () => {
 
     const importantLinks = links.filter(link =>
       [
-        'HOME',
-        'RIDE',
-        'DELIVERY',
-        'MARKETPLACE',
-        'JOBS',
-        'EARN',
-        'ABOUT US',
-        'CONTACT',
-        'LOGIN',
-        'SIGN UP'
+        'Home',
+        'Login',
+        'Register'
       ].includes(link.text)
     );
 

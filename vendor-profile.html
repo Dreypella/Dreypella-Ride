@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Store Settings | Dreypella Ride</title>
+  <link rel="stylesheet" href="vendor-profile.css">
+</head>
+<body>
+  <main class="profile-shell">
+    <header class="topbar">
+      <a href="vendor-dashboard.html" class="brand">DREYPELLA <span>RIDE</span></a>
+      <nav>
+        <a href="vendor-dashboard.html">Dashboard</a>
+        <a href="vendor-products.html">Products</a>
+        <a href="vendor-orders.html">Orders</a>
+        <a href="vendor-wallet.html">Wallet & Earnings</a>
+      </nav>
+    </header>
+    <section class="profile-card">
+      <p class="eyebrow">VENDOR ACCOUNT</p>
+      <h1>Store Settings</h1>
+      <p class="intro">Keep your public store information accurate. Payout and bank details are not managed on this page.</p>
+      <div id="profileMessage" class="message" role="status"></div>
+      <form id="vendorProfileForm">
+        <div class="form-grid">
+          <label>Store name<input id="storeName" maxlength="120" required></label>
+          <label>Business name<input id="businessName" maxlength="120"></label>
+          <label>Category<input id="category" maxlength="80" required></label>
+          <label>Business type<input id="businessType" maxlength="80"></label>
+          <label>Contact phone<input id="phone" maxlength="40" required></label>
+          <label>Contact email<input id="email" type="email" maxlength="254" required></label>
+          <label class="full">Store address<input id="address" maxlength="300" required></label>
+          <label class="full">Store description<textarea id="description" rows="4" maxlength="1000"></textarea></label>
+          <label class="full">Logo image URL<input id="logoUrl" type="url" maxlength="1000" placeholder="https://..."></label>
+        </div>
+        <div class="actions">
+          <a href="vendor-dashboard.html" class="secondary">Cancel</a>
+          <button id="saveProfile" type="submit">Save store details</button>
+        </div>
+      </form>
+    </section>
+  </main>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="vendor-profile.js"></script>
+</body>
+</html>

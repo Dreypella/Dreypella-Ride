@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ride Tracking | Dreypella Ride</title>
+  <link rel="stylesheet" href="ride-tracking.css">
+</head>
+<body>
+  <header class="topbar"><a href="customer-dashboard.html" class="brand">DREYPELLA <span>RIDE</span></a><a href="customer-dashboard.html" class="back">Customer dashboard</a></header>
+  <main class="page">
+    <p class="eyebrow">YOUR JOURNEY</p>
+    <h1>Live Ride Tracking</h1>
+    <p class="intro">Driver location is shared by the assigned driver and is available only to the customer who owns this paid booking.</p>
+    <section class="tracking-card">
+      <div class="status-line"><span id="liveDot" class="dot"></span><strong id="trackingStatus">Checking driver location...</strong></div>
+      <div class="route"><div><small>Pickup</small><strong id="pickup">—</strong></div><div><small>Destination</small><strong id="destination">—</strong></div></div>
+      <div class="driver-details"><div><small>Driver</small><strong id="driverName">—</strong></div><div><small>Vehicle</small><strong id="vehicle">—</strong></div></div>
+      <div class="location-panel"><small>Last reported location</small><strong id="coordinates">Not available</strong><span id="lastUpdated">Waiting for driver location sharing.</span><a id="mapLink" href="#" target="_blank" rel="noopener" hidden>Open location in Maps</a></div>
+      <p id="trackingMessage" class="message" role="status">Checking for driver updates...</p>
+      <button id="refreshTracking" type="button">Refresh location</button>
+    </section>
+  </main>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="ride-tracking.js"></script>
+</body>
+</html>

@@ -12,7 +12,7 @@ module.exports = defineConfig({
   workers: process.env.CI ? 2 : undefined,
   reporter: [['html', { outputFolder: 'playwright-report', open: 'never' }], ['list']],
   use: {
-    baseURL: 'https://dreypella.github.io/Dreypella-Ride/',
+    baseURL: process.env.BASE_URL || 'https://dreypella.github.io/Dreypella-Ride/',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure'

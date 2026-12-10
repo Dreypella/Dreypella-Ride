@@ -338,6 +338,43 @@ registerForm.addEventListener(
             const uid =
                 user.uid;
 
+            let referrerUid = null;
+            if (referralCode) {
+                const referralCodeSnapshot = await dreypellaDB
+                    .collection("referralCodes")
+                    .doc(referralCode)
+                    .get();
+
+                const referralCodeData = referralCodeSnapshot.exists
+                    ? referralCodeSnapshot.data()
+                    : null;
+
+                if (!referralCodeData || !referralCodeData.userId || referralCodeData.userId === uid) {
+                    await user.delete();
+                    throw new Error("The referral code is invalid or cannot be used by its owner.");
+                }
+
+                const referrerSnapshot = await dreypellaDB
+                    .collection("users")
+                    .doc(referralCodeData.userId)
+                    .get();
+
+                const referrer = referrerSnapshot.exists ? referrerSnapshot.data() : null;
+                if (
+                    !referrer ||
+                    String(referrer.accountStatus || "").toUpperCase() !== "ACTIVE" ||
+                    referrer.suspended === true ||
+                    referrer.disabled === true
+                ) {
+                    await user.delete();
+                    throw new Error("The referral code owner is not currently eligible.");
+                }
+
+                referrerUid = referralCodeData.userId;
+            }
+
+            const ownReferralCode = "DRP" + uid.toUpperCase();
+
 
             console.log(
                 "Dreypella User UID:",
@@ -364,8 +401,11 @@ registerForm.addEventListener(
 
                     role: role,
 
-                    referralCode:
-                        referralCode || null,
+                    referralCode: ownReferralCode,
+
+                    referredBy: referrerUid,
+
+                    referredByCode: referralCode || null,
 
                     accountStatus: "ACTIVE",
 
@@ -431,6 +471,47 @@ registerForm.addEventListener(
 
 
             // ==========================================
+            // VENDOR APPLICATION / STORE PROFILE
+            // ==========================================
+
+            if (role === "VENDOR") {
+                await dreypellaDB
+                    .collection("vendors")
+                    .doc(uid)
+                    .set({
+                        uid,
+                        ownerId: uid,
+                        ownerName: fullName,
+                        name: fullName,
+                        businessName: fullName + "'s Store",
+                        storeName: fullName + "'s Store",
+                        email,
+                        phone,
+                        category: "GENERAL",
+                        businessType: "GENERAL",
+                        status: "PENDING",
+                        applicationStatus: "PENDING",
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+            }
+
+
+            // ==========================================
+            // CREATE THE USER'S OWN REFERRAL CODE
+            // ==========================================
+
+            await dreypellaDB
+                .collection("referralCodes")
+                .doc(ownReferralCode)
+                .set({
+                    code: ownReferralCode,
+                    userId: uid,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+
+
+            // ==========================================
             // 3. CREATE USER WALLET
             // ==========================================
 
@@ -474,33 +555,18 @@ registerForm.addEventListener(
             // 4. CREATE REFERRAL RECORD
             // ==========================================
 
-            if (referralCode) {
-
+            if (referralCode && referrerUid) {
                 await dreypellaDB
                     .collection("referrals")
                     .add({
-
                         referredUserId: uid,
-
-                        referralCode:
-                            referralCode,
-
+                        referrerUserId: referrerUid,
+                        referralCode,
                         referredRole: role,
-
-                        status: "PENDING",
-
-                        createdAt:
-                            firebase.firestore
-                                .FieldValue
-                                .serverTimestamp(),
-
-                        updatedAt:
-                            firebase.firestore
-                                .FieldValue
-                                .serverTimestamp()
-
+                        status: "ACTIVE",
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
                     });
-
             }
 
 

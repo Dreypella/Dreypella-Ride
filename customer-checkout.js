@@ -407,88 +407,14 @@ LOAD VENDOR
 */
 
 async function loadVendor() {
-
-    /*
-     * Products from one vendor are
-     * grouped into one checkout.
-
-     * If your marketplace later supports
-     * multiple vendors in one cart,
-     * we will split the order automatically.
-     */
-
-    if (!vendorId) {
-
-        vendorNameElement.textContent =
-            cartItems[0]?.vendorName ||
-            "Marketplace Vendor";
-
-        vendorCategoryElement.textContent =
-            cartItems[0]?.category ||
-            "Marketplace";
-
-        return;
-
-    }
-
-
-    try {
-
-        const vendorDocument =
-            await db
-                .collection(
-                    "vendors"
-                )
-                .doc(
-                    vendorId
-                )
-                .get();
-
-
-        if (
-            vendorDocument.exists
-        ) {
-
-            vendorData =
-                vendorDocument.data();
-
-
-            vendorNameElement.textContent =
-                vendorData.businessName ||
-                vendorData.storeName ||
-                vendorData.name ||
-                "Marketplace Vendor";
-
-
-            vendorCategoryElement.textContent =
-                vendorData.category ||
-                "Marketplace Vendor";
-
-        }
-        else {
-
-            vendorNameElement.textContent =
-                cartItems[0]?.vendorName ||
-                "Marketplace Vendor";
-
-            vendorCategoryElement.textContent =
-                cartItems[0]?.category ||
-                "Marketplace";
-
-        }
-
-    }
-    catch(error) {
-
-        console.error(
-            "Vendor loading error:",
-            error
-        );
-
-    }
-
+    // Vendor documents can contain private contact and payout information.
+    // The checkout uses the public vendor details already attached to cart items;
+    // the trusted order callable independently verifies vendor approval.
+    vendorNameElement.textContent =
+        cartItems[0]?.vendorName || "Marketplace Vendor";
+    vendorCategoryElement.textContent =
+        cartItems[0]?.category || "Marketplace";
 }
-
 
 
 /*
@@ -578,9 +504,7 @@ function calculateTotals() {
 
 
     deliveryFeeElement.textContent =
-        formatMoney(
-            deliveryFee
-        );
+        "Quoted separately";
 
 
     grandTotalElement.textContent =
@@ -599,44 +523,10 @@ DELIVERY FEE
 */
 
 function calculateDeliveryFee() {
-
-    /*
-     * Temporary marketplace delivery fee.
-     *
-     * Replace this with Dreypella's
-     * actual delivery pricing engine.
-     */
-
-    const storedDeliveryFee =
-        localStorage.getItem(
-            "dreypellaMarketplaceDeliveryFee"
-        );
-
-
-    if (
-        storedDeliveryFee !== null
-    ) {
-
-        const fee =
-            Number(
-                storedDeliveryFee
-            );
-
-
-        if (
-            Number.isFinite(fee) &&
-            fee >= 0
-        ) {
-
-            return fee;
-
-        }
-
-    }
-
-
+    // Marketplace delivery is not yet quoted by the trusted delivery
+    // pricing service. Never trust a browser-stored fee or imply that
+    // delivery is free; the fee is confirmed separately before dispatch.
     return 0;
-
 }
 
 
@@ -956,6 +846,18 @@ async function submitOrder(event) {
 
     }
 
+    const cartVendorIds = new Set(
+        cartItems.map(item => String(item.vendorId || "").trim())
+    );
+
+    if (cartVendorIds.size !== 1 || cartVendorIds.has("")) {
+        showMessage(
+            "Your cart contains products from more than one store. Please place a separate order for each store.",
+            "error"
+        );
+        return;
+    }
+
 
     const name =
         document
@@ -1024,7 +926,7 @@ async function submitOrder(event) {
         document.querySelector(
             "input[name='paymentMethod']:checked"
         )?.value ||
-        "PAYSTACK";
+        "WALLET";
 
 
 
@@ -1057,289 +959,50 @@ async function submitOrder(event) {
 
     try {
 
-        /*
-         * Generate order reference.
-         */
-
-        const orderReference =
-            generateOrderReference();
-
-
-        /*
-         * Create immutable item snapshot.
-         *
-         * This is important because
-         * the vendor might change the
-         * product price later.
-         */
-
-        const orderItems =
-            cartItems.map(
-                function(item) {
-
-                    return {
-
-                        productId:
-                            item.productId,
-
-                        name:
-                            item.name,
-
-                        category:
-                            item.category,
-
-                        quantity:
-                            item.quantity,
-
-                        vendorPrice:
-                            Number(
-                                item.vendorPrice
-                            ),
-
-                        platformFee:
-                            Number(
-                                item.vendorPrice
-                            ) *
-                            0.05,
-
-                        customerPrice:
-                            Number(
-                                item.customerPrice
-                            ),
-
-                        unitPrice:
-                            Number(
-                                item.customerPrice
-                            ),
-
-                        total:
-                            Number(
-                                item.customerPrice
-                            ) *
-                            item.quantity
-
-                    };
-
-                }
-            );
-
-
-        /*
-         * Customer-facing order.
-         */
-
-        const orderData = {
-
-            orderReference:
-
-                orderReference,
-
-
-            customerId:
-
-                user.uid,
-
-
-            customerName:
-
-                name,
-
-
-            customerPhone:
-
-                phone,
-
-
-            customerEmail:
-
-                email,
-
-
-            vendorId:
-
-                vendorId,
-
-
-            vendorName:
-
-                vendorData?.businessName ||
-                vendorData?.storeName ||
-                cartItems[0]?.vendorName ||
-                "Marketplace Vendor",
-
-
-            vendorCategory:
-
-                vendorData?.category ||
-                cartItems[0]?.category ||
-                "Marketplace",
-
-
-            items:
-
-                orderItems,
-
-
-            subtotal:
-
-                subtotal,
-
-
-            /*
-             * 5% Dreypella platform charge.
-             */
-
-            platformFeeRate:
-
-                0.05,
-
-
-            platformFee:
-
-                platformFee,
-
-
-            // PRICING_BREAKDOWN
-
-            deliveryFee:
-
-                deliveryFee,
-
-
-            total:
-
-                grandTotal,
-
-
-            deliveryAddress: {
-
-                address:
-                    address,
-
-                city:
-                    city,
-
-                state:
-                    state
-
-            },
-
-
-            customerNote:
-
-                note,
-
-
-            paymentMethod:
-
-                paymentMethod,
-
-
-            paymentStatus:
-
-                "UNPAID",
-
-
-            orderStatus:
-
-                "PENDING_PAYMENT",
-
-
-            /*
-             * Important accounting
-             * information.
-             *
-             * Vendor should receive
-             * product subtotal.
-             *
-             * Dreypella receives
-             * 5% platform charge.
-             */
-
-            vendorGross:
-
-                subtotal,
-
-
-            dreypellaPlatformRevenue:
-
-                platformFee,
-
-
-            createdAt:
-
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp(),
-
-            updatedAt:
-
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp()
-
-        };
-
-
-        /*
-         * SAVE ORDER
-         */
-
-        const orderDocument =
-            await db
-                .collection(
-                    "marketplaceOrders"
-                )
-                .add(
-                    orderData
-                );
-
-
-        /*
-         * Clear cart only after
-         * Firestore successfully creates
-         * the order.
-         */
-
-        localStorage.removeItem(
-            "dreypellaCart"
-        );
-
-
-        localStorage.removeItem(
-            "cart"
-        );
-
-
-        /*
-         * PAYMENT
-         */
-
-        if (
-            paymentMethod ===
-            "WALLET"
-        ) {
-
-            await processWalletPayment(
-                orderDocument.id,
-                orderData
-            );
-
-            return;
-
+        let checkoutRequestId = localStorage.getItem("dreypellaCheckoutRequestId");
+        if (!checkoutRequestId) {
+            checkoutRequestId = "mkt-" + Date.now() + "-" + Math.random().toString(36).slice(2, 14);
+            localStorage.setItem("dreypellaCheckoutRequestId", checkoutRequestId);
         }
 
+        const createOrder = firebase.functions().httpsCallable("createMarketplaceOrder");
+        const result = await createOrder({
+            checkoutRequestId,
+            customerName: name,
+            customerPhone: phone,
+            customerEmail: email,
+            deliveryAddress: {
+                address,
+                city,
+                state
+            },
+            customerNote: note,
+            paymentMethod,
+            items: cartItems.map(item => ({
+                productId: item.productId,
+                quantity: Number(item.quantity)
+            }))
+        });
 
-        /*
-         * Paystack should be initialized
-         * here through your secure backend.
-         */
+        const orderId = result.data && result.data.orderId;
+        const orderTotal = Number(result.data && result.data.total);
 
-        await startPaystackPayment(
-            orderDocument.id,
-            orderData
-        );
+        if (!orderId || !Number.isFinite(orderTotal) || orderTotal <= 0) {
+            throw new Error("The server did not return a valid order. Please try again.");
+        }
 
+        // Keep the cart and idempotency key until payment succeeds. This lets
+        // the customer safely retry without creating duplicate orders.
+        const paymentSucceeded = await processWalletPayment(orderId, {
+            orderReference: result.data.orderReference,
+            total: orderTotal
+        });
+
+        if (paymentSucceeded) {
+            localStorage.removeItem("dreypellaCart");
+            localStorage.removeItem("cart");
+            localStorage.removeItem("dreypellaCheckoutRequestId");
+        }
 
     }
     catch(error) {
@@ -1351,7 +1014,9 @@ async function submitOrder(event) {
 
 
         showMessage(
-            "Unable to create your order. Please try again.",
+            error && error.message
+                ? error.message
+                : "Unable to create your order. Please try again.",
             "error"
         );
 
@@ -1436,6 +1101,7 @@ async function processWalletPayment(
             1200
         );
 
+        return true;
     }
     catch (error) {
 
@@ -1455,6 +1121,8 @@ async function processWalletPayment(
 
         placeOrderButton.textContent =
             "PLACE ORDER";
+
+        return false;
 
     }
 

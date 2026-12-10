@@ -1,6 +1,6 @@
 {
-  "functions": [
-    {
+  "functions": {
+    "0": {
       "source": "functions",
       "codebase": "default",
       "disallowLegacyRuntimeConfig": true,
@@ -14,8 +14,9 @@
       "predeploy": [
         "npm --prefix \"$RESOURCE_DIR\" run lint"
       ]
-    }
-  ],
+    },
+    "runtime": "nodejs22"
+  },
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
@@ -36,7 +37,16 @@
       "**/firestore-debug.log",
       "**/checkout-test.js",
       "**/support-step26-status.txt",
-      "**/| sed*"
+      "**/| sed*",
+      "index.js",
+      "package.json",
+      "package-lock.json",
+      "consolidation-smoke-test.js",
+      "**/qa/**",
+      "**/*.test.js",
+      "**/*.spec.js",
+      "firestore.rules",
+      "firestore.indexes.json"
     ]
   },
   "emulators": {

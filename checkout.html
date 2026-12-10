@@ -157,6 +157,28 @@
             line-height: 1.5;
         }
 
+        .cancel-booking-button {
+            display: block;
+            width: 100%;
+            margin-top: 12px;
+            padding: 13px 16px;
+            border: 1px solid #E31B23;
+            border-radius: 10px;
+            background: #fff;
+            color: #E31B23;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .cancel-booking-button[hidden] {
+            display: none;
+        }
+
+        .cancel-booking-button:disabled {
+            opacity: .6;
+            cursor: wait;
+        }
+
         .checkout-button {
             width: 100%;
             min-height: 50px;
@@ -388,6 +410,15 @@
                         CONTINUE
                     </button>
 
+                    <button
+                        type="button"
+                        id="cancelRideBookingButton"
+                        class="cancel-booking-button"
+                        hidden
+                    >
+                        CANCEL BOOKING
+                    </button>
+
 
                     <div
                         id="checkoutMessage"
@@ -432,6 +463,9 @@
                         "continuePaymentButton"
                     );
 
+                const cancelBookingButton =
+                    document.getElementById("cancelRideBookingButton");
+
                 const checkoutMessage =
                     document.getElementById(
                         "checkoutMessage"
@@ -460,6 +494,36 @@
 
                 }
 
+
+                if (cancelBookingButton) {
+                    cancelBookingButton.addEventListener("click", async function () {
+                        if (!window.confirm("Cancel this unpaid ride booking and release its seats?")) {
+                            return;
+                        }
+
+                        cancelBookingButton.disabled = true;
+                        cancelBookingButton.textContent = "CANCELLING...";
+
+                        try {
+                            const cancelRideBooking = firebase.functions().httpsCallable("cancelRideBooking");
+                            const result = await cancelRideBooking({ bookingId });
+                            if (!result.data || result.data.success !== true) {
+                                throw new Error("Unable to cancel this ride booking.");
+                            }
+
+                            sessionStorage.removeItem("dreypellaRideBookingRequestId");
+                            showMessage("Your unpaid ride booking has been cancelled and its seats released.", "success");
+                            setTimeout(() => {
+                                window.location.href = "ride.html";
+                            }, 900);
+                        } catch (error) {
+                            console.error("Ride booking cancellation error:", error);
+                            showMessage(error.message || "Unable to cancel this ride booking.", "error");
+                            cancelBookingButton.disabled = false;
+                            cancelBookingButton.textContent = "CANCEL BOOKING";
+                        }
+                    });
+                }
 
                 function formatMoney(
                     amount
@@ -599,6 +663,13 @@
 
                             }
 
+
+                            if (cancelBookingButton) {
+                                cancelBookingButton.hidden = !(
+                                    ["PENDING_PAYMENT", "RESERVED"].includes(String(booking.status || "").toUpperCase()) &&
+                                    booking.paymentStatus === "UNPAID"
+                                );
+                            }
 
                             const totalFare =
                                 Number(
@@ -854,6 +925,8 @@
                                                 );
                                             }
 
+                                            sessionStorage.removeItem("dreypellaRideBookingRequestId");
+
                                             showMessage(
                                                 "Payment successful. Your ride booking is confirmed.",
                                                 "success"
@@ -1067,6 +1140,8 @@
                                                     "Unable to reserve this ride."
                                                 );
                                             }
+
+                                            sessionStorage.removeItem("dreypellaRideBookingRequestId");
 
                                             window.location.href =
                                                 "ride-reservation-success.html?bookingId=" +

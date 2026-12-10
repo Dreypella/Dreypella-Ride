@@ -176,6 +176,19 @@
             </section>
 
 
+            <section class="referral-card">
+                <div>
+                    <p class="small-label">INVITE YOUR NETWORK</p>
+                    <h2>Share your Dreypella code</h2>
+                    <p>Friends can enter this code when creating their Dreypella account.</p>
+                </div>
+                <div class="referral-code-row">
+                    <strong id="myReferralCode">Loading...</strong>
+                    <button type="button" id="copyReferralCode">Copy code</button>
+                </div>
+                <p id="referralMessage" class="referral-message" aria-live="polite"></p>
+            </section>
+
             <!-- QUICK ACTIONS -->
             <section class="section">
 
@@ -255,11 +268,7 @@
             >
 
                 <div class="section-heading">
-                    <h2>Active Trip</h2>
-
-                    <a href="customer-delivery-tracking.html">
-                        Track
-                    </a>
+                    <h2>Upcoming Ride</h2>
                 </div>
 
                 <div class="active-trip-card">
@@ -302,28 +311,27 @@
                     </div>
 
                     <div class="tracking-preview">
-
-                        <div class="fake-map">
-
-                            <div class="map-label">
-                                📍 Live location
-                            </div>
-
-                            <div class="map-route"></div>
-
-                            <div class="map-marker">
-                                🚐
-                            </div>
-
-                        </div>
-
+                        <p id="activeTripTrackingNote">
+                            Ride tracking information will appear here when available.
+                        </p>
                     </div>
 
                     <a
-                        href="customer-delivery-tracking.html"
+                        href="#"
+                        id="activeTripPaymentLink"
                         class="primary-button"
+                        hidden
                     >
-                        TRACK CURRENT TRIP
+                        PAY NOW
+                    </a>
+
+                    <a
+                        href="#"
+                        id="activeTripTrackingLink"
+                        class="primary-button"
+                        hidden
+                    >
+                        TRACK LIVE RIDE
                     </a>
 
                 </div>

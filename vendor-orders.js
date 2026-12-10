@@ -742,42 +742,10 @@ async function updateOrderStatus(
 
     try {
 
-        const orderReference =
-            db
-                .collection(
-                    "marketplaceOrders"
-                )
-                .doc(
-                    orderId
-                );
-
-
-        await orderReference.update({
-
-            status:
-                newStatus,
-
-            updatedAt:
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp(),
-
-            statusHistory:
-                firebase.firestore
-                    .FieldValue
-                    .arrayUnion({
-
-                        status:
-                            newStatus,
-
-                        changedBy:
-                            currentVendor.uid,
-
-                        changedAt:
-                            new Date()
-
-                    })
-
+        const updateOrder = firebase.functions().httpsCallable("updateMarketplaceOrderStatus");
+        await updateOrder({
+            orderId,
+            status: newStatus
         });
 
 
@@ -827,46 +795,12 @@ async function rejectOrder(
 
     try {
 
-        await db
-            .collection(
-                "marketplaceOrders"
-            )
-            .doc(
-                orderId
-            )
-            .update({
-
-                status:
-                    "CANCELLED",
-
-                cancellationReason:
-                    "Rejected by vendor",
-
-                cancelledBy:
-                    "VENDOR",
-
-                updatedAt:
-                    firebase.firestore
-                        .FieldValue
-                        .serverTimestamp(),
-
-                statusHistory:
-                    firebase.firestore
-                        .FieldValue
-                        .arrayUnion({
-
-                            status:
-                                "CANCELLED",
-
-                            changedBy:
-                                currentVendor.uid,
-
-                            changedAt:
-                                new Date()
-
-                        })
-
-            });
+        const updateOrder = firebase.functions().httpsCallable("updateMarketplaceOrderStatus");
+        await updateOrder({
+            orderId,
+            status: "CANCELLED",
+            reason: "Rejected by vendor"
+        });
 
 
         showMessage(

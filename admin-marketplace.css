@@ -1176,3 +1176,17 @@ button {
     }
 
 }
+
+.settlements-link {
+    color: #081B5A;
+    font-size: 12px;
+    font-weight: 800;
+    text-decoration: none;
+    padding: 10px 12px;
+    border: 1px solid #dfe4ed;
+    border-radius: 8px;
+}
+
+.settlements-link:hover {
+    color: #E31B23;
+}
