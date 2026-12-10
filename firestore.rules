@@ -450,7 +450,18 @@ service cloud.firestore {
             "WALKER",
             "RIDER",
             "DRIVER"
-          ];
+          ]
+          && request.resource.data.referralCode is string
+          && request.resource.data.referralCode.size() >= 8
+          && (
+            request.resource.data.referredBy == null
+            || (
+              request.resource.data.referredBy != request.auth.uid
+              && request.resource.data.referredByCode is string
+              && exists(/databases/$(database)/documents/referralCodes/$(request.resource.data.referredByCode))
+              && get(/databases/$(database)/documents/referralCodes/$(request.resource.data.referredByCode)).data.userId == request.resource.data.referredBy
+            )
+          );
 
         // Users may update ordinary profile details, but cannot change
         // authorization, account standing, verification, agreement, or
@@ -475,7 +486,10 @@ service cloud.firestore {
             "privacyAccepted",
             "privacyVersion",
             "privacyAcceptedAt",
-            "createdAt"
+            "createdAt",
+            "referralCode",
+            "referredBy",
+            "referredByCode"
           ]);
 
         allow delete: if false;
@@ -507,15 +521,31 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      // REFERRAL CODES
+      match /referralCodes/{code} {
+        // Authenticated users may validate a code. Only its owner may create
+        // the immutable code record, matching the code on their profile.
+        allow read: if request.auth != null;
+        allow create: if request.auth != null
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.code == code
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.referralCode == code;
+        allow update, delete: if false;
+      }
+
       // REFERRALS
       match /referrals/{referralId} {
-        // A signed-in user may create a referral record for themselves.
         allow create: if request.auth != null
-          && request.resource.data.referredUserId == request.auth.uid;
+          && request.resource.data.referredUserId == request.auth.uid
+          && request.resource.data.referrerUserId != request.auth.uid
+          && request.resource.data.status == "ACTIVE"
+          && exists(/databases/$(database)/documents/referralCodes/$(request.resource.data.referralCode))
+          && get(/databases/$(database)/documents/referralCodes/$(request.resource.data.referralCode)).data.userId == request.resource.data.referrerUserId;
 
         allow read: if request.auth != null
           && (
             resource.data.referredUserId == request.auth.uid
+            || resource.data.referrerUserId == request.auth.uid
             || isAdmin()
           );
 
