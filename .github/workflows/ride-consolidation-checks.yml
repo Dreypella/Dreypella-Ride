@@ -1,6 +1,20 @@
 name: Ride Consolidation Checks
 
 on:
+  push:
+    branches:
+      - fix/customer-consolidation-offers
+    paths:
+      - "functions/**"
+      - "firestore.rules"
+      - "firebase.json"
+      - "firestore.indexes.json"
+      - "consolidation-smoke-test.js"
+      - ".github/workflows/ride-consolidation-checks.yml"
+      - "**/*.html"
+      - "**/*.js"
+      - "**/*.css"
+      - "qa/**"
   pull_request:
     branches:
       - main
@@ -18,7 +32,7 @@ on:
       - "qa/**"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   consolidation-checks:
@@ -31,13 +45,17 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: functions/package-lock.json
 
       - name: Install Functions dependencies
         run: npm install
         working-directory: functions
+
+      - name: Audit production Functions dependencies
+        working-directory: functions
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Commit refreshed Functions dependency lockfile
         if: github.event_name == 'push' && github.ref == 'refs/heads/fix/customer-consolidation-offers'
@@ -52,10 +70,6 @@ jobs:
             git commit -m "Update Functions dependency lockfile"
             git push
           fi
-
-      - name: Audit production Functions dependencies
-        working-directory: functions
-        run: npm audit --omit=dev --audit-level=high
 
       - name: Check Cloud Functions JavaScript syntax
         run: npm run lint
@@ -76,7 +90,7 @@ jobs:
         run: npx --yes firebase-tools emulators:exec --only firestore --project demo-dreypella-test "node functions/consolidation-integration-test.js"
 
       - name: Install QA dependencies
-        run: npm install
+        run: npm ci
         working-directory: qa
 
       - name: Install Playwright Chromium
