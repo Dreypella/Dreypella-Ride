@@ -512,8 +512,10 @@ document.addEventListener("DOMContentLoaded", function () {
             const trackingNote = document.getElementById("activeTripTrackingNote");
             if (trackingNote) {
                 trackingNote.textContent = isReserved
-                    ? "Your seat is reserved. Complete payment before boarding. Live driver tracking is not available for this booking yet."
-                    : "Your ride is confirmed. Live driver tracking is not available for this booking yet. Keep your booking reference for support.";
+                    ? "Your seat is reserved. Complete payment before boarding."
+                    : data.driverId
+                        ? "Your driver is assigned. Live location will appear after the driver starts sharing GPS."
+                        : "Your ride is confirmed. Live tracking will become available once a driver account is assigned.";
             }
 
             const paymentLink = document.getElementById("activeTripPaymentLink");
@@ -521,6 +523,16 @@ document.addEventListener("DOMContentLoaded", function () {
                 paymentLink.hidden = !isReserved;
                 if (isReserved) {
                     paymentLink.href = "checkout.html?bookingId=" + encodeURIComponent(data.id);
+                }
+            }
+
+            const trackingLink = document.getElementById("activeTripTrackingLink");
+            if (trackingLink) {
+                const canTrack = !isReserved && data.status === "CONFIRMED" &&
+                    data.paymentStatus === "PAID" && Boolean(data.driverId);
+                trackingLink.hidden = !canTrack;
+                if (canTrack) {
+                    trackingLink.href = "ride-tracking.html?bookingId=" + encodeURIComponent(data.id);
                 }
             }
 
