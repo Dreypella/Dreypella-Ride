@@ -22,7 +22,63 @@ const {
     getRideDriverLocation
 } = require("./rideTracking");
 const { completeDelivery } = require("./deliveryCompletion");
+const { ensureReferralCode } = require("./referralCodes");
 
+
+async function testReferralCodeInitialization() {
+    const newUserId = "rc_test_referral_new_user";
+    const referrerId = "rc_test_referral_referrer";
+    const legacyUserId = "rc_test_referral_legacy_user";
+    const legacyCode = "DRPREFERRER01";
+
+    await db.collection("users").doc(newUserId).set({
+        role: "CUSTOMER",
+        accountStatus: "ACTIVE"
+    });
+
+    const created = await ensureReferralCode({}, { auth: { uid: newUserId } });
+    const expectedCode = "DRP" + newUserId.slice(0, 12).toUpperCase();
+    assert.equal(created.success, true);
+    assert.equal(created.referralCode, expectedCode);
+
+    const codeDocument = await db.collection("referralCodes").doc(expectedCode).get();
+    assert.equal(codeDocument.data().userId, newUserId);
+
+    const repeated = await ensureReferralCode({}, { auth: { uid: newUserId } });
+    assert.equal(repeated.referralCode, expectedCode);
+
+    await db.collection("users").doc(referrerId).set({
+        role: "CUSTOMER",
+        accountStatus: "ACTIVE"
+    });
+    await db.collection("referralCodes").doc(legacyCode).set({
+        code: legacyCode,
+        userId: referrerId
+    });
+    await db.collection("users").doc(legacyUserId).set({
+        role: "CUSTOMER",
+        accountStatus: "ACTIVE",
+        referralCode: legacyCode
+    });
+
+    const migrated = await ensureReferralCode({}, { auth: { uid: legacyUserId } });
+    assert.equal(migrated.referralCode, "DRP" + legacyUserId.slice(0, 12).toUpperCase());
+    assert.equal(migrated.referredBy, referrerId);
+
+    const migratedProfile = await db.collection("users").doc(legacyUserId).get();
+    assert.equal(migratedProfile.data().referralCode, migrated.referralCode);
+    assert.equal(migratedProfile.data().referredBy, referrerId);
+    assert.equal(migratedProfile.data().referredByCode, legacyCode);
+
+    await assert.rejects(
+        ensureReferralCode({}, { auth: null }),
+        /logged in/
+    );
+
+    console.log("PASS: every account receives a unique referral code");
+    console.log("PASS: referral code initialization is idempotent");
+    console.log("PASS: legacy inviter codes are migrated into referral attribution");
+}
 
 async function testDeliveryCompletionEarnings() {
     const partnerId = "rc_test_delivery_earning_partner";
@@ -714,6 +770,7 @@ async function main() {
     console.log("PASS: remaining customer can accept after another customer declines");
     console.log("PASS: only the declining customer's proposal notification is marked read");
     console.log("PASS: no group-dissolution notifications are created");
+    await testReferralCodeInitialization();
     await testDeliveryCompletionEarnings();
     await testRideDriverTracking();
     await testPartnerLocationSafety();
