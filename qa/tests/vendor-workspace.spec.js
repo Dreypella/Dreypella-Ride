@@ -33,4 +33,14 @@ test.describe('Dreypella Ride — Vendor Workspace', () => {
     await expect(page.locator('#saveProfile')).toBeAttached();
     await expect(page.locator('body')).toContainText('Payout and bank details are not managed on this page');
   });
+
+  test('admin settlement page clearly distinguishes recording from paying', async ({ page }) => {
+    await page.route('**/admin-vendor-settlements.js', route => route.abort());
+    const response = await page.goto('./admin-vendor-settlements.html', { waitUntil: 'domcontentloaded' });
+    expect(response).not.toBeNull();
+    expect(response.status()).toBeLessThan(400);
+    await expect(page.getByRole('heading', { name: 'Vendor Settlements' })).toBeVisible();
+    await expect(page.locator('.notice')).toContainText('It does not send money or initiate a bank payment');
+    await expect(page.locator('#settlementRows')).toBeAttached();
+  });
 });
