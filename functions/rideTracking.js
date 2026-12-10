@@ -197,6 +197,14 @@ async function getRideDriverLocation(data, context) {
     }
 
     const trip = tripSnapshot.data();
+    if (!ACTIVE_TRIP_STATUSES.has(String(trip.status || "").toUpperCase())) {
+        return {
+            success: true,
+            trackingAvailable: false,
+            ...routeDetails,
+            message: "This trip is no longer active."
+        };
+    }
     const groups = Array.isArray(trip.groups) ? trip.groups : [];
     const assignedGroup = groups.find(group => String(group.groupId || "") === groupId);
     const driverId = String(assignedGroup && assignedGroup.driverId || "").trim();
