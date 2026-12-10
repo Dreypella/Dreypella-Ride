@@ -126,6 +126,8 @@ function startTracking(item, key, startButton, stopButton, status) {
             status.textContent = error.message || "Unable to share GPS location.";
             navigator.geolocation.clearWatch(watchId);
             activeWatches.delete(key);
+            startButton.hidden = false;
+            stopButton.hidden = true;
             startButton.disabled = false;
         }
     }, error => {
