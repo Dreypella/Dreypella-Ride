@@ -443,6 +443,9 @@ async function recordVendorSettlement(data, context) {
     const uid = requireUser(context);
     const earningId = requiredText(data.earningId, "vendor earning reference", 150);
     const bankTransferReference = requiredText(data.bankTransferReference, "bank transfer reference", 120);
+    if (earningId.includes("/")) {
+        throw new HttpsError("invalid-argument", "The vendor earning reference is invalid.");
+    }
     const amount = Number(data.amount);
 
     if (!Number.isFinite(amount) || amount <= 0) {
