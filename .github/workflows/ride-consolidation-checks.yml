@@ -32,7 +32,7 @@ on:
       - "qa/**"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   consolidation-checks:
@@ -50,30 +50,12 @@ jobs:
           cache-dependency-path: functions/package-lock.json
 
       - name: Install Functions dependencies
-        run: npm install
+        run: npm ci
         working-directory: functions
-
-      - name: Apply compatible dependency security updates
-        working-directory: functions
-        run: npm audit fix
 
       - name: Audit production Functions dependencies
         working-directory: functions
         run: npm audit --omit=dev --audit-level=high
-
-      - name: Commit refreshed Functions dependency lockfile
-        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/customer-consolidation-offers'
-        working-directory: .
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if ! git diff --quiet -- functions/package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add functions/package-lock.json
-            git commit -m "Update Functions dependency lockfile"
-            git push
-          fi
 
       - name: Check Cloud Functions JavaScript syntax
         run: npm run lint
