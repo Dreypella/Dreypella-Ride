@@ -1,4 +1,5 @@
 const admin = require("firebase-admin");
+const crypto = require("crypto");
 const { HttpsError } = require("firebase-functions/v2/https");
 
 const db = admin.firestore();
@@ -452,13 +453,18 @@ async function recordVendorSettlement(data, context) {
     const adminRef = db.collection("admins").doc(uid);
     const earningRef = db.collection("vendorEarnings").doc(earningId);
     const settlementRef = db.collection("vendorSettlements").doc(earningId);
+    const referenceKey = crypto.createHash("sha256")
+        .update(bankTransferReference.toUpperCase())
+        .digest("hex");
+    const referenceRef = db.collection("vendorSettlementReferences").doc(referenceKey);
 
     return db.runTransaction(async transaction => {
-        const [userSnapshot, adminSnapshot, earningSnapshot, settlementSnapshot] = await Promise.all([
+        const [userSnapshot, adminSnapshot, earningSnapshot, settlementSnapshot, referenceSnapshot] = await Promise.all([
             transaction.get(userRef),
             transaction.get(adminRef),
             transaction.get(earningRef),
-            transaction.get(settlementRef)
+            transaction.get(settlementRef),
+            transaction.get(referenceRef)
         ]);
 
         if (!isAdminProfile(userSnapshot, adminSnapshot)) {
@@ -500,6 +506,17 @@ async function recordVendorSettlement(data, context) {
         }
 
         const now = admin.firestore.FieldValue.serverTimestamp();
+        if (referenceSnapshot.exists && referenceSnapshot.data().earningId !== earningId) {
+            throw new HttpsError("already-exists", "This bank transfer reference has already been used for another vendor settlement.");
+        }
+
+        transaction.create(referenceRef, {
+            earningId,
+            vendorId: earning.vendorId,
+            bankTransferReference,
+            createdAt: now
+        });
+
         transaction.create(settlementRef, {
             settlementId: earningId,
             earningId,
