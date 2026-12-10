@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const admin = require("firebase-admin");
+const admin = require("./firebase-admin-compat");
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) {
     throw new Error("Safety stop: Firestore Emulator is not configured.");
