@@ -7,6 +7,7 @@ try {
         rideConsolidation: require("./functions/rideConsolidation"),
         rideBooking: require("./functions/rideBooking"),
         rideReservations: require("./functions/rideReservations"),
+        rideTracking: require("./functions/rideTracking"),
         ridePayments: require("./functions/ridePayments"),
         rideRequests: require("./functions/rideRequests"),
         deliveryCreation: require("./functions/deliveryCreation"),
@@ -26,6 +27,13 @@ try {
         ],
         rideBooking: ["createRideBooking"],
         rideReservations: ["reserveRideForPayOnDeparture", "cancelRideBooking"],
+        rideTracking: [
+            "updateRideDriverLocation",
+            "stopRideDriverTracking",
+            "getRideDriverLocation",
+            "isEligibleDriver",
+            "findAssignedGroup"
+        ],
         ridePayments: ["initializeRidePayment", "verifyRidePayment"],
         rideRequests: ["createCustomRideRequest"],
         deliveryCreation: ["createDelivery", "calculateDeliveryQuote"],
