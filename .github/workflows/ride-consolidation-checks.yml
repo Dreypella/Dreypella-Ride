@@ -74,7 +74,7 @@ jobs:
           exit 1
 
       - name: Run Playwright browser tests
-        run: npm test -- --project=desktop
+        run: npm test
         working-directory: qa
         env:
           CI: "true"
