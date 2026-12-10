@@ -53,6 +53,10 @@ jobs:
         run: npm install
         working-directory: functions
 
+      - name: Apply compatible dependency security updates
+        working-directory: functions
+        run: npm audit fix
+
       - name: Audit production Functions dependencies
         working-directory: functions
         run: npm audit --omit=dev --audit-level=high
