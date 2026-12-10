@@ -97,13 +97,24 @@ async function reserveRideForPayOnDeparture(
                     );
                 }
 
-                const departureDate =
-                    trip.departureTime &&
-                    typeof trip.departureTime.toDate === "function"
-                        ? trip.departureTime.toDate()
-                        : new Date(
-                            trip.departureTime || ""
-                        );
+                const departureValue = trip.departureAt || trip.departureTime;
+                let departureDate =
+                    departureValue && typeof departureValue.toDate === "function"
+                        ? departureValue.toDate()
+                        : new Date(departureValue || "");
+
+                // Admin trip forms keep the human-readable time as HH:mm.
+                // Support that schema by combining it with the trip date.
+                if (
+                    !Number.isFinite(departureDate.getTime()) &&
+                    (trip.travelDate || trip.date) &&
+                    typeof trip.departureTime === "string"
+                ) {
+                    departureDate = new Date(
+                        String(trip.travelDate || trip.date) + "T" +
+                        trip.departureTime + ":00"
+                    );
+                }
 
                 if (!Number.isFinite(departureDate.getTime())) {
                     throw new Error(
