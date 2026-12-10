@@ -65,6 +65,7 @@ const logoutButton =
    ===================================================== */
 
 let currentAdmin = null;
+let availableDrivers = [];
 
 let editingTripId = null;
 
@@ -156,6 +157,8 @@ auth.onAuthStateChanged(async function(user) {
 
         }
 
+
+        await loadAvailableDrivers();
 
         loadRequests();
 
@@ -299,6 +302,26 @@ function renderTripGroups(groups) {
 }
 
 
+async function loadAvailableDrivers() {
+    try {
+        const snapshot = await db.collection("users")
+            .where("role", "==", "DRIVER")
+            .get();
+
+        availableDrivers = snapshot.docs
+            .map(doc => ({ id: doc.id, ...doc.data() }))
+            .filter(driver =>
+                (!driver.accountStatus || String(driver.accountStatus).toUpperCase() === "ACTIVE") &&
+                driver.suspended !== true &&
+                driver.disabled !== true
+            )
+            .sort((a, b) => String(a.fullName || a.name || "").localeCompare(String(b.fullName || b.name || "")));
+    } catch (error) {
+        console.error("Available driver lookup failed:", error);
+        availableDrivers = [];
+    }
+}
+
 function addTripGroup(
     group = {},
     displayNumber = null
@@ -320,6 +343,21 @@ function addTripGroup(
             group.groupId ||
             createTripGroupId()
         );
+
+    const driverOptions = availableDrivers.map(driver => {
+        const driverName = driver.fullName || driver.name || driver.email || driver.id;
+        return '<option value="' + escapeHTML(driver.id) + '" ' +
+            (driver.id === group.driverId ? "selected" : "") + '>' +
+            escapeHTML(driverName) + ' — ' + escapeHTML(driver.id.slice(0, 8)) +
+            '</option>';
+    }).join("");
+
+    const selectedDriverExists = availableDrivers.some(driver => driver.id === group.driverId);
+    const legacyDriverOption = group.driverId && !selectedDriverExists
+        ? '<option value="' + escapeHTML(group.driverId) + '" selected>' +
+            escapeHTML(group.driverName || "Previously assigned driver") +
+            ' — ' + escapeHTML(group.driverId.slice(0, 8)) + '</option>'
+        : "";
 
     const card =
         document.createElement("div");
@@ -430,12 +468,11 @@ function addTripGroup(
                     Assigned Driver Account UID (optional)
                 </label>
 
-                <input
-                    type="text"
-                    class="trip-group-driver-id"
-                    placeholder="Paste an active DRIVER account UID"
-                    value="${escapeHTML(group.driverId || "")}"
-                >
+                <select class="trip-group-driver-id">
+                    <option value="">No driver assigned</option>
+                    ${legacyDriverOption}
+                    ${driverOptions}
+                </select>
 
             </div>
 
@@ -495,6 +532,15 @@ function addTripGroup(
     tripGroupsContainer.appendChild(
         card
     );
+
+    const driverSelect = card.querySelector(".trip-group-driver-id");
+    const driverNameInput = card.querySelector(".trip-group-driver");
+    driverSelect.addEventListener("change", function() {
+        const selected = availableDrivers.find(driver => driver.id === driverSelect.value);
+        if (selected) {
+            driverNameInput.value = selected.fullName || selected.name || selected.email || "";
+        }
+    });
 
 }
 
