@@ -2,7 +2,7 @@ const crypto =
     require("crypto");
 
 const admin =
-    require("firebase-admin");
+    require("./firebase-admin-compat");
 
 const {
     db,
