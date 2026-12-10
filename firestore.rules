@@ -176,6 +176,12 @@ service cloud.firestore {
         allow create, update, delete: if isAdmin();
       }
 
+      match /rideDriverLocations/{locationId} {
+        // Ride driver locations are read through getRideDriverLocation,
+        // which verifies that the caller owns the associated paid booking.
+        allow read, create, update, delete: if false;
+      }
+
       match /rideBookingRequests/{requestId} {
         // Booking idempotency keys are private backend records.
         allow read, write: if false;
