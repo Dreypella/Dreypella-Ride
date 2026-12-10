@@ -373,7 +373,7 @@ registerForm.addEventListener(
                 referrerUid = referralCodeData.userId;
             }
 
-            const ownReferralCode = "DRP" + uid.slice(0, 12).toUpperCase();
+            const ownReferralCode = "DRP" + uid.toUpperCase();
 
 
             console.log(
