@@ -103,6 +103,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         await loadUserProfile(user);
 
+        await loadReferralCode(user);
+
         await loadWallet(user);
 
         await loadNotifications(user);
@@ -465,6 +467,32 @@ document.addEventListener("DOMContentLoaded", function () {
             console.error("Consolidation proposals error:", error);
             container.textContent =
                 "Shared-ride offers are temporarily unavailable. Please try again later.";
+        }
+    }
+
+    async function loadReferralCode(user) {
+        const codeElement = document.getElementById("myReferralCode");
+        const copyButton = document.getElementById("copyReferralCode");
+        const message = document.getElementById("referralMessage");
+        if (!codeElement || !copyButton || !message) return;
+
+        try {
+            const snapshot = await db.collection("users").doc(user.uid).get();
+            const code = snapshot.exists ? String(snapshot.data().referralCode || "") : "";
+            codeElement.textContent = code || "Code not available";
+            copyButton.disabled = !code;
+            copyButton.onclick = async function () {
+                try {
+                    await navigator.clipboard.writeText(code);
+                    message.textContent = "Referral code copied.";
+                } catch (error) {
+                    message.textContent = "Copy is unavailable on this browser. Select the code to copy it.";
+                }
+            };
+        } catch (error) {
+            console.error("Referral code load error:", error);
+            codeElement.textContent = "Unable to load code";
+            copyButton.disabled = true;
         }
     }
 
