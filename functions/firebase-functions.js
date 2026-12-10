@@ -284,6 +284,8 @@ const {
     cancelRideBooking
 } = require("./rideReservations");
 
+const rideTracking = require("./rideTracking");
+
 exports.initializeRidePayment =
     onCall(
         async request => {
@@ -353,6 +355,33 @@ exports.cancelRideBooking = onCall(async request => {
             "failed-precondition",
             error.message || "Unable to cancel ride booking."
         );
+    }
+});
+
+exports.updateRideDriverLocation = onCall(async request => {
+    try {
+        return await rideTracking.updateRideDriverLocation(request.data || {}, { auth: request.auth });
+    } catch (error) {
+        console.error("Ride driver location update error:", error);
+        throw new HttpsError("failed-precondition", error.message || "Unable to update ride driver location.");
+    }
+});
+
+exports.stopRideDriverTracking = onCall(async request => {
+    try {
+        return await rideTracking.stopRideDriverTracking(request.data || {}, { auth: request.auth });
+    } catch (error) {
+        console.error("Ride driver tracking stop error:", error);
+        throw new HttpsError("failed-precondition", error.message || "Unable to stop ride driver tracking.");
+    }
+});
+
+exports.getRideDriverLocation = onCall(async request => {
+    try {
+        return await rideTracking.getRideDriverLocation(request.data || {}, { auth: request.auth });
+    } catch (error) {
+        console.error("Ride driver location lookup error:", error);
+        throw new HttpsError("failed-precondition", error.message || "Unable to load ride driver location.");
     }
 });
 
