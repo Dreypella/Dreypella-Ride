@@ -285,6 +285,7 @@ const {
 } = require("./rideReservations");
 
 const rideTracking = require("./rideTracking");
+const referralCodes = require("./referralCodes");
 
 exports.initializeRidePayment =
     onCall(
@@ -1154,3 +1155,19 @@ exports.updatePartnerLocation =
 
         }
     );
+
+
+exports.ensureReferralCode = onCall(async request => {
+    try {
+        return await referralCodes.ensureReferralCode(
+            request.data || {},
+            { auth: request.auth }
+        );
+    } catch (error) {
+        console.error("Referral code initialization error:", error);
+        throw new HttpsError(
+            "failed-precondition",
+            error.message || "Unable to initialize referral code."
+        );
+    }
+});
