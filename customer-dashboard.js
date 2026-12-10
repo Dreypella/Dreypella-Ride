@@ -477,8 +477,14 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!codeElement || !copyButton || !message) return;
 
         try {
-            const snapshot = await db.collection("users").doc(user.uid).get();
-            const code = snapshot.exists ? String(snapshot.data().referralCode || "") : "";
+            let snapshot = await db.collection("users").doc(user.uid).get();
+            let code = snapshot.exists ? String(snapshot.data().referralCode || "") : "";
+            if (!code) {
+                const ensureReferralCode = firebase.functions().httpsCallable("ensureReferralCode");
+                const result = await ensureReferralCode({});
+                code = result.data && result.data.referralCode ? String(result.data.referralCode) : "";
+                snapshot = await db.collection("users").doc(user.uid).get();
+            }
             codeElement.textContent = code || "Code not available";
             copyButton.disabled = !code;
             copyButton.onclick = async function () {
