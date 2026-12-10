@@ -42,6 +42,13 @@ async function ensureReferralCode(data, context) {
             }
         }
 
+        const legacyReferralRef = legacyReferrer
+            ? db.collection("referrals").doc(legacyReferrer.userId + "_" + uid)
+            : null;
+        const legacyReferralSnapshot = legacyReferralRef
+            ? await transaction.get(legacyReferralRef)
+            : null;
+
         const codeSnapshot = await transaction.get(codeRef);
         if (codeSnapshot.exists && codeSnapshot.data().userId !== uid) {
             throw new Error("A referral code conflict was detected.");
@@ -65,6 +72,17 @@ async function ensureReferralCode(data, context) {
                 code,
                 userId: uid,
                 createdAt: now
+            });
+        }
+
+        if (legacyReferralRef && !legacyReferralSnapshot.exists) {
+            transaction.create(legacyReferralRef, {
+                referredUserId: uid,
+                referrerUserId: legacyReferrer.userId,
+                referralCode: legacyReferrer.code,
+                status: "ACTIVE",
+                createdAt: now,
+                updatedAt: now
             });
         }
 
