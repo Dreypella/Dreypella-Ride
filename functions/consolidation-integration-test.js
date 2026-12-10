@@ -37,7 +37,7 @@ async function testReferralCodeInitialization() {
     });
 
     const created = await ensureReferralCode({}, { auth: { uid: newUserId } });
-    const expectedCode = "DRP" + newUserId.slice(0, 12).toUpperCase();
+    const expectedCode = "DRP" + newUserId.toUpperCase();
     assert.equal(created.success, true);
     assert.equal(created.referralCode, expectedCode);
 
@@ -62,7 +62,7 @@ async function testReferralCodeInitialization() {
     });
 
     const migrated = await ensureReferralCode({}, { auth: { uid: legacyUserId } });
-    assert.equal(migrated.referralCode, "DRP" + legacyUserId.slice(0, 12).toUpperCase());
+    assert.equal(migrated.referralCode, "DRP" + legacyUserId.toUpperCase());
     assert.equal(migrated.referredBy, referrerId);
 
     const migratedProfile = await db.collection("users").doc(legacyUserId).get();
