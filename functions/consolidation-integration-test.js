@@ -441,6 +441,70 @@ async function testMarketplaceLifecycle() {
     assert.equal(earning.data().settlementStatus, "PENDING");
 
     console.log("PASS: vendor earnings are recorded once after completed fulfilment, separate from Dreypella's platform fee");
+
+    const adminId = "rc_test_marketplace_admin";
+    await db.collection("users").doc(adminId).set({ role: "ADMIN" });
+
+    await assert.rejects(
+        marketplaceOrders.recordVendorSettlement({
+            earningId: completedOrder.orderId,
+            amount: 2000,
+            bankTransferReference: "RC-SETTLEMENT-001"
+        }, { auth: { uid: customerId } }),
+        /Only administrators/
+    );
+
+    await assert.rejects(
+        marketplaceOrders.recordVendorSettlement({
+            earningId: completedOrder.orderId,
+            amount: 1999,
+            bankTransferReference: "RC-SETTLEMENT-001"
+        }, { auth: { uid: adminId } }),
+        /exactly match/
+    );
+
+    const settlement = await marketplaceOrders.recordVendorSettlement({
+        earningId: completedOrder.orderId,
+        amount: 2000,
+        bankTransferReference: "RC-SETTLEMENT-001"
+    }, { auth: { uid: adminId } });
+    assert.equal(settlement.success, true);
+    assert.equal(settlement.alreadyProcessed, false);
+
+    const repeatedSettlement = await marketplaceOrders.recordVendorSettlement({
+        earningId: completedOrder.orderId,
+        amount: 2000,
+        bankTransferReference: "RC-SETTLEMENT-001"
+    }, { auth: { uid: adminId } });
+    assert.equal(repeatedSettlement.alreadyProcessed, true);
+
+    const settledEarning = await db.collection("vendorEarnings").doc(completedOrder.orderId).get();
+    assert.equal(settledEarning.data().status, "SETTLED");
+    assert.equal(settledEarning.data().settlementStatus, "PAID");
+
+    await db.collection("vendorEarnings").doc("rc_test_second_vendor_earning").set({
+        earningId: "rc_test_second_vendor_earning",
+        vendorId,
+        orderId: "rc_test_second_order",
+        vendorGross: 500,
+        platformFee: 25,
+        status: "PENDING_SETTLEMENT",
+        settlementStatus: "PENDING"
+    });
+
+    await assert.rejects(
+        marketplaceOrders.recordVendorSettlement({
+            earningId: "rc_test_second_vendor_earning",
+            amount: 500,
+            bankTransferReference: "RC-SETTLEMENT-001"
+        }, { auth: { uid: adminId } }),
+        /already been used/
+    );
+
+    console.log("PASS: only administrators can record vendor settlements");
+    console.log("PASS: settlement amount must match vendor earnings exactly");
+    console.log("PASS: repeated settlement recording is idempotent");
+    console.log("PASS: bank transfer references cannot be reused for another vendor settlement");
 }
 
 async function main() {
