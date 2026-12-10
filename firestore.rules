@@ -460,6 +460,8 @@ service cloud.firestore {
               && request.resource.data.referredByCode is string
               && exists(/databases/$(database)/documents/referralCodes/$(request.resource.data.referredByCode))
               && get(/databases/$(database)/documents/referralCodes/$(request.resource.data.referredByCode)).data.userId == request.resource.data.referredBy
+              && get(/databases/$(database)/documents/users/$(request.resource.data.referredBy)).data.accountStatus == "ACTIVE"
+              && get(/databases/$(database)/documents/users/$(request.resource.data.referredBy)).data.suspended != true
             )
           );
 
@@ -540,7 +542,9 @@ service cloud.firestore {
           && request.resource.data.referrerUserId != request.auth.uid
           && request.resource.data.status == "ACTIVE"
           && exists(/databases/$(database)/documents/referralCodes/$(request.resource.data.referralCode))
-          && get(/databases/$(database)/documents/referralCodes/$(request.resource.data.referralCode)).data.userId == request.resource.data.referrerUserId;
+          && get(/databases/$(database)/documents/referralCodes/$(request.resource.data.referralCode)).data.userId == request.resource.data.referrerUserId
+          && get(/databases/$(database)/documents/users/$(request.resource.data.referrerUserId)).data.accountStatus == "ACTIVE"
+          && get(/databases/$(database)/documents/users/$(request.resource.data.referrerUserId)).data.suspended != true;
 
         allow read: if request.auth != null
           && (
