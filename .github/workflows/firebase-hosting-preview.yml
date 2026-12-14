@@ -49,6 +49,6 @@ jobs:
         if: steps.credentials.outputs.available != 'true'
         shell: bash
         run: |
-          echo "::notice title=Firebase preview not deployed::Add the FIREBASE_SERVICE_ACCOUNT_DREYPELLA_RIDE_4 repository Actions secret, then rerun this workflow by pushing a new commit to the pull request."
+          echo "::notice title=Firebase preview not deployed::Add the FIREBASE_SERVICE_ACCOUNT_DREYPELLA_RIDE_4 repository Actions secret, then push a new commit to the pull request to trigger deployment."
           echo "No deployment was attempted because the Firebase service-account secret is not configured."
           echo "This workflow deploys only to an expiring preview channel; it does not deploy Cloud Functions or Firestore rules."
