@@ -110,7 +110,7 @@
                 PARTNERS ONLINE
             </span>
 
-            <strong id="partnersOnline">
+            <strong id="onlinePartners">
                 0
             </strong>
 
@@ -120,10 +120,10 @@
         <div class="summary-card">
 
             <span>
-                COMPLETED TODAY
+                NEEDS ATTENTION
             </span>
 
-            <strong id="completedToday">
+            <strong id="attentionCount">
                 0
             </strong>
 
@@ -162,6 +162,11 @@
 
         </div>
 
+
+        <div>
+            <label for="searchInput">SEARCH</label>
+            <input id="searchInput" type="search" placeholder="Booking, customer or location">
+        </div>
 
         <div>
 
@@ -224,6 +229,7 @@
                 <p id="connectionStatus">
                     Connecting to Firestore...
                 </p>
+                <small id="resultCount">0 operations</small>
 
             </div>
 
@@ -240,7 +246,7 @@
 
 
         <div
-            id="monitoringList"
+            id="operationsList"
             class="monitoring-list"
         >
 
@@ -261,6 +267,27 @@
 
     </section>
 
+    <section id="detailsModal" class="details-modal" aria-modal="true" role="dialog" aria-labelledby="modalReference">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <div class="modal-title-row">
+                <div><small>OPERATION DETAILS</small><h2 id="modalReference">Operation</h2></div>
+                <button id="closeModal" type="button" aria-label="Close details">×</button>
+            </div>
+            <div class="modal-details-grid">
+                <div><span>Type</span><strong id="modalType">—</strong></div>
+                <div><span>Status</span><strong id="modalStatus">—</strong></div>
+                <div><span>Customer</span><strong id="modalCustomer">—</strong></div>
+                <div><span>Partner</span><strong id="modalPartner">—</strong></div>
+                <div><span>Pickup</span><strong id="modalPickup">—</strong></div>
+                <div><span>Destination</span><strong id="modalDestination">—</strong></div>
+                <div><span>Partner latitude</span><strong id="modalLatitude">—</strong></div>
+                <div><span>Partner longitude</span><strong id="modalLongitude">—</strong></div>
+                <div><span>Last location update</span><strong id="modalUpdated">—</strong></div>
+            </div>
+            <button id="openTracking" type="button" class="tracking-open-button">Open customer tracking</button>
+        </div>
+    </section>
 
 </main>
 
