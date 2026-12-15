@@ -1285,11 +1285,9 @@ deliveryForm.addEventListener(
         };
 
         /*
-            Save temporary booking locally.
-
-            Firebase booking storage will be added
-            when we connect this page to your
-            Firestore database.
+            Carry the calculated quote to confirmation.
+            The secure delivery record and final server-priced
+            amount are created at the payment-selection step.
         */
 
         localStorage.setItem(
