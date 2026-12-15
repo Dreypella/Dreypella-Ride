@@ -305,6 +305,7 @@ service cloud.firestore {
         allow create: if request.auth != null
           && request.resource.data.vendorId == request.auth.uid
           && request.resource.data.status == "PENDING_REVIEW"
+          && !request.resource.data.keys().hasAny(["marketplaceSlideEnabled", "marketplaceSlideOrder"])
           && request.resource.data.vendorPrice is number
           && request.resource.data.vendorPrice > 0
           && request.resource.data.stockQuantity is int
