@@ -22,6 +22,22 @@ test.describe('Dreypella Ride — Navigation', () => {
     });
   }
 
+  test('homepage service cards connect to their service pages', async ({ page }) => {
+    await page.goto('./', { waitUntil: 'domcontentloaded' });
+
+    const destinations = await page.locator('a.service-card').evaluateAll(cards =>
+      Object.fromEntries(cards.map(card => [
+        (card.querySelector('h3')?.textContent || '').trim(),
+        card.getAttribute('href')
+      ]))
+    );
+
+    expect(destinations.Ride).toBe('ride.html');
+    expect(destinations.Delivery).toBe('delivery.html');
+    expect(destinations.Marketplace).toBe('marketplace.html');
+    expect(destinations.Earn).toBe('earn.html');
+  });
+
   test('homepage navigation links have destinations', async ({ page }) => {
     await page.goto('./', { waitUntil: 'domcontentloaded' });
 
