@@ -28,3 +28,23 @@ test.describe('Dreypella Ride — Homepage Actions', () => {
     }
   });
 });
+
+
+test.describe('Marketplace category browsing', () => {
+  test('category buttons respond and update the selected category', async ({ page }) => {
+    await page.goto('./marketplace.html', { waitUntil: 'domcontentloaded' });
+    const categories = page.locator('#categoryList button[data-category]');
+    await expect(categories).toHaveCount(10);
+
+    const food = page.locator('#categoryList button[data-category="FOOD"]');
+    await food.click();
+    await expect(food).toHaveClass(/active/);
+    await expect(food).toHaveAttribute('aria-pressed', 'true');
+
+    const all = page.locator('#categoryList button[data-category="ALL"]');
+    await all.click();
+    await expect(all).toHaveClass(/active/);
+    await expect(all).toHaveAttribute('aria-pressed', 'true');
+    await expect(food).toHaveAttribute('aria-pressed', 'false');
+  });
+});
