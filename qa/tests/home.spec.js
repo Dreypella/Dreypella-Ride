@@ -23,7 +23,7 @@ test.describe('Dreypella Ride — Homepage', () => {
       await expect(menuToggle).toHaveAttribute('aria-expanded', 'true');
     }
     await expect(nav).toBeVisible();
-    for (const label of ['Home', 'Login', 'Register']) {
+    for (const label of ['Home', 'Marketplace', 'Login', 'Create account']) {
       await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible();
     }
   });
@@ -31,16 +31,19 @@ test.describe('Dreypella Ride — Homepage', () => {
   test('login and registration controls are present', async ({ page }) => {
     await page.goto('./', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('link', { name: 'Login', exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Register', exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Create account', exact: true }).first()).toBeVisible();
   });
 
   test('important homepage sections are present', async ({ page }) => {
     await page.goto('./', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('.hero h1')).toContainText('BY STUDENTS');
-    await expect(page.locator('.hero h1')).toContainText('FOR STUDENTS');
+    await expect(page.locator('.hero h1')).toContainText('Move. Deliver.');
+    await expect(page.locator('.hero h1')).toContainText('Shop. Earn.');
     for (const label of ['Ride', 'Delivery', 'Marketplace', 'Earn']) {
       await expect(page.locator('a.service-card').getByRole('heading', { name: label, exact: true })).toBeVisible();
     }
-    await expect(page.getByRole('heading', { name: 'How Dreypella works' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeVisible();
+    await expect(page.locator('.hero-card')).toHaveCount(0);
+    await expect(page.locator('.hero-secondary')).toHaveCount(0);
+    await expect(page.locator('.final-cta')).toHaveCount(0);
   });
 });
