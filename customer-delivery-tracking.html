@@ -14,10 +14,8 @@
         Track Delivery | Dreypella Ride
     </title>
 
-    <link
-        rel="stylesheet"
-        href="customer-delivery-tracking.css"
-    >
+    <link rel="stylesheet" href="customer-delivery-tracking.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
 </head>
 
@@ -203,49 +201,8 @@
             so you don't need a Google Maps API key.
         -->
 
-        <div
-            id="liveMap"
-            class="live-map"
-        >
-
-            <div
-                id="mapGrid"
-                class="map-grid"
-            ></div>
-
-
-            <div
-                id="pickupMarker"
-                class="map-marker pickup-marker"
-            >
-                P
-            </div>
-
-
-            <div
-                id="partnerMarker"
-                class="map-marker partner-marker"
-            >
-                🚚
-            </div>
-
-
-            <div
-                id="destinationMarker"
-                class="map-marker destination-marker"
-            >
-                D
-            </div>
-
-
-            <div
-                id="mapMessage"
-                class="map-message"
-            >
-                Waiting for live location
-            </div>
-
-        </div>
+        <div id="liveMap" class="live-map" role="region" aria-label="Live delivery map"></div>
+        <p id="mapMessage" class="map-message">Map will show the route when location coordinates are available.</p>
 
 
         <div class="coordinates">
@@ -501,6 +458,7 @@
 
 <script src="delivery-firebase.js"></script>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="customer-delivery-tracking.js"></script>
 
 
