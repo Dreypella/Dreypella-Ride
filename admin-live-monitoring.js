@@ -27,6 +27,9 @@
    GLOBAL VARIABLES
 ========================================================= */
 
+const db = firebase.firestore();
+const auth = firebase.auth();
+
 let deliveryUnsubscribe = null;
 let rideUnsubscribe = null;
 
@@ -169,9 +172,29 @@ const openTracking =
    START MONITORING
 ========================================================= */
 
-startDeliveryMonitoring();
+auth.onAuthStateChanged(async function(user) {
+    if (!user) {
+        window.location.replace("login.html");
+        return;
+    }
 
-startRideMonitoring();
+    try {
+        const profile = await db.collection("users").doc(user.uid).get();
+        const role = profile.exists ? String(profile.data().role || "").toUpperCase() : "";
+
+        if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
+            await auth.signOut();
+            window.location.replace("login.html");
+            return;
+        }
+
+        startDeliveryMonitoring();
+        startRideMonitoring();
+    } catch (error) {
+        console.error("Admin monitoring access check failed:", error);
+        showConnectionError();
+    }
+});
 
 
 /* =========================================================
