@@ -41,6 +41,17 @@ let pickupLocation = null;
 let destinationLocations = [];
 let deliveryRouteMap = null;
 let deliveryRouteLayers = [];
+let lastCalculatedQuote = null;
+
+function buildDeliveryQuoteSnapshot(method) {
+    return JSON.stringify({
+        pickup: pickupLocation ? [Number(pickupLocation.lat), Number(pickupLocation.lon)] : null,
+        destinations: destinationLocations.map(location => location ? [Number(location.lat), Number(location.lon)] : null),
+        method: String(method || "WALKER").toUpperCase(),
+        size: document.getElementById("packageSize")?.value || "",
+        weight: document.getElementById("packageWeight")?.value || ""
+    });
+}
 
 function renderDeliveryRouteMap(route) {
     const mapElement = document.getElementById("deliveryRouteMap");
@@ -977,6 +988,13 @@ calculateBtn.addEventListener(
             ).textContent =
                 formatCurrency(price);
 
+            lastCalculatedQuote = {
+                snapshot: buildDeliveryQuoteSnapshot(method),
+                distanceKm: route.distanceKm,
+                durationMinutes: route.durationMinutes,
+                customerPrice: price
+            };
+
             deliveryResult.classList.remove(
                 "hidden"
             );
@@ -1225,6 +1243,12 @@ deliveryForm.addEventListener(
                 'input[name="deliveryMethod"]:checked'
             )?.value || "WALKER";
 
+        const currentQuoteSnapshot = buildDeliveryQuoteSnapshot(method);
+        if (!lastCalculatedQuote || lastCalculatedQuote.snapshot !== currentQuoteSnapshot) {
+            showMessage("Your route or delivery details have changed. Please calculate the delivery fee again.");
+            return;
+        }
+
         const booking = {
 
             pickup:
@@ -1251,6 +1275,10 @@ deliveryForm.addEventListener(
                 ).value,
 
             method,
+
+            distanceKm: lastCalculatedQuote.distanceKm,
+            durationMinutes: lastCalculatedQuote.durationMinutes,
+            customerPrice: lastCalculatedQuote.customerPrice,
 
             createdAt:
                 new Date().toISOString()
