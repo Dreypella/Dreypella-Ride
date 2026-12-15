@@ -129,6 +129,31 @@ async function getUserRole(uid) {
 
 function redirectUser(role) {
 
+    const requestedReturnUrl =
+        new URLSearchParams(window.location.search).get("returnUrl") ||
+        new URLSearchParams(window.location.search).get("redirect");
+
+    if (role === "CUSTOMER" && requestedReturnUrl) {
+        try {
+            const requestedTarget = new URL(
+                requestedReturnUrl,
+                window.location.origin
+            );
+
+            const targetPage = requestedTarget.pathname.split("/").pop();
+
+            if (
+                requestedTarget.origin === window.location.origin &&
+                targetPage === "customer-checkout.html"
+            ) {
+                window.location.replace(requestedTarget.href);
+                return;
+            }
+        } catch (error) {
+            console.warn("Ignoring invalid post-login return URL.");
+        }
+    }
+
     switch (role) {
 
 
