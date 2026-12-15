@@ -42,9 +42,10 @@ let destinationLocations = [];
 let deliveryRouteMap = null;
 let deliveryRouteLayers = [];
 
-function renderDeliveryRouteMap() {
+function renderDeliveryRouteMap(route) {
     const mapElement = document.getElementById("deliveryRouteMap");
     if (!mapElement || !window.L || !pickupLocation || !destinationLocations.length) return;
+
     if (!deliveryRouteMap) {
         deliveryRouteMap = L.map(mapElement, { scrollWheelZoom: false }).setView(
             [Number(pickupLocation.lat), Number(pickupLocation.lon)], 14
@@ -54,20 +55,38 @@ function renderDeliveryRouteMap() {
             attribution: '&copy; OpenStreetMap contributors'
         }).addTo(deliveryRouteMap);
     }
+
     deliveryRouteLayers.forEach(layer => deliveryRouteMap.removeLayer(layer));
     deliveryRouteLayers = [];
-    const points = [pickupLocation, ...destinationLocations].map(location => [
+
+    const stopPoints = [pickupLocation, ...destinationLocations].map(location => [
         Number(location.lat), Number(location.lon)
     ]).filter(point => point.every(Number.isFinite));
-    if (points.length < 2) return;
-    points.forEach((point, index) => {
+
+    if (stopPoints.length < 2) return;
+
+    stopPoints.forEach((point, index) => {
         const marker = L.marker(point).addTo(deliveryRouteMap)
             .bindPopup(index === 0 ? "Pickup" : "Destination " + index);
         deliveryRouteLayers.push(marker);
     });
-    const routeLine = L.polyline(points, { color: "#E31B23", weight: 4, opacity: .85 }).addTo(deliveryRouteMap);
-    deliveryRouteLayers.push(routeLine);
-    deliveryRouteMap.fitBounds(routeLine.getBounds(), { padding: [28, 28] });
+
+    const roadPoints = Array.isArray(route?.legs)
+        ? route.legs.flatMap(leg => Array.isArray(leg.geometry) ? leg.geometry : [])
+        : [];
+
+    if (roadPoints.length > 1) {
+        const routeLine = L.polyline(roadPoints, {
+            color: "#E31B23",
+            weight: 5,
+            opacity: .9
+        }).addTo(deliveryRouteMap);
+        deliveryRouteLayers.push(routeLine);
+        deliveryRouteMap.fitBounds(routeLine.getBounds(), { padding: [28, 28] });
+    } else {
+        deliveryRouteMap.fitBounds(L.latLngBounds(stopPoints), { padding: [28, 28] });
+    }
+
     window.setTimeout(() => deliveryRouteMap.invalidateSize(), 100);
 }
 
@@ -692,7 +711,8 @@ async function calculateRoute() {
                 from: currentLocation,
                 to: nextLocation,
                 distanceKm: route.distanceKm,
-                durationMinutes: route.durationMinutes
+                durationMinutes: route.durationMinutes,
+                geometry: Array.isArray(route.geometry) ? route.geometry : []
             });
 
             currentLocation =
@@ -926,7 +946,8 @@ calculateBtn.addEventListener(
             deliveryResult.classList.remove(
                 "hidden"
             );
-            renderDeliveryRouteMap();
+            renderDeliveryRouteMap(route);
+            updateGoogleMapsNavigationLink();
 
             deliveryResult.scrollIntoView({
                 behavior: "smooth",
