@@ -41,6 +41,7 @@ let allOperations = [];
 let selectedOperation = null;
 let operationsMap = null;
 let operationsMapLayers = [];
+let operationsMapRenderVersion = 0;
 
 
 /* =========================================================
@@ -165,6 +166,11 @@ const modalUpdated =
 const openTracking =
     document.getElementById(
         "openTracking"
+    );
+
+const openGoogleMapsRoute =
+    document.getElementById(
+        "openGoogleMapsRoute"
     );
 
 
@@ -378,9 +384,12 @@ function readMapPoint(location) {
     return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null;
 }
 
-function renderOperationsMap() {
+async function renderOperationsMap() {
     const element = document.getElementById("adminOperationsMap");
     if (!element || !window.L) return;
+
+    const renderVersion = ++operationsMapRenderVersion;
+
     if (!operationsMap) {
         operationsMap = L.map(element, { scrollWheelZoom: false }).setView([7.85, 3.93], 7);
         L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -388,15 +397,20 @@ function renderOperationsMap() {
             attribution: '&copy; OpenStreetMap contributors'
         }).addTo(operationsMap);
     }
+
     operationsMapLayers.forEach(layer => operationsMap.removeLayer(layer));
     operationsMapLayers = [];
+
     const points = [];
-    allOperations.filter(isActiveOperation).forEach(operation => {
+    const activeOperations = allOperations.filter(isActiveOperation).slice(0, 25);
+
+    for (const operation of activeOperations) {
         const pickup = readMapPoint(operation.pickup || operation.origin);
         const destination = readMapPoint(operation.destination);
         const tracking = readMapPoint(operation.tracking || operation.partnerLocation);
         const label = (operation.operationType || "OPERATION") + " · " +
             (operation.bookingReference || operation.id || "Unreferenced");
+
         if (pickup) {
             points.push(pickup);
             operationsMapLayers.push(L.marker(pickup).addTo(operationsMap).bindPopup(label + " — Pickup"));
@@ -409,16 +423,38 @@ function renderOperationsMap() {
             points.push(tracking);
             operationsMapLayers.push(L.marker(tracking).addTo(operationsMap).bindPopup(label + " — Partner GPS"));
         }
-        if (pickup && destination) {
-            operationsMapLayers.push(L.polyline([pickup, destination], {
-                color: operation.operationType === "RIDE" ? "#081B5A" : "#E31B23",
-                weight: 3,
-                opacity: .75
-            }).addTo(operationsMap));
+
+        if (pickup && destination && window.DreypellaLocation?.calculateRoute) {
+            try {
+                const roadRoute = await window.DreypellaLocation.calculateRoute(
+                    { lat: pickup[0], lon: pickup[1] },
+                    { lat: destination[0], lon: destination[1] },
+                    "DRIVER"
+                );
+
+                if (renderVersion !== operationsMapRenderVersion) return;
+
+                if (Array.isArray(roadRoute.geometry) && roadRoute.geometry.length > 1) {
+                    operationsMapLayers.push(L.polyline(roadRoute.geometry, {
+                        color: operation.operationType === "RIDE" ? "#081B5A" : "#E31B23",
+                        weight: 4,
+                        opacity: .85
+                    }).addTo(operationsMap).bindPopup(label + " — Road route"));
+                }
+            } catch (error) {
+                console.warn("Could not draw road route for operation:", operation.id, error);
+            }
         }
+    }
+
+    if (renderVersion !== operationsMapRenderVersion) return;
+    if (points.length) operationsMap.fitBounds(L.latLngBounds(points), {
+        padding: [30, 30],
+        maxZoom: 14
     });
-    if (points.length) operationsMap.fitBounds(L.latLngBounds(points), { padding: [30, 30], maxZoom: 14 });
-    window.setTimeout(() => operationsMap.invalidateSize(), 100);
+    window.setTimeout(() => {
+        if (renderVersion === operationsMapRenderVersion) operationsMap.invalidateSize();
+    }, 100);
 }
 
 /* =========================================================
@@ -1207,6 +1243,25 @@ function openOperationDetails(
 
     }
 
+
+    if (openGoogleMapsRoute) {
+        const pickupPoint = readMapPoint(operation.pickup || operation.origin);
+        const destinationPoint = readMapPoint(operation.destination);
+
+        if (pickupPoint && destinationPoint) {
+            const params = new URLSearchParams({
+                api: "1",
+                origin: pickupPoint[0] + "," + pickupPoint[1],
+                destination: destinationPoint[0] + "," + destinationPoint[1],
+                travelmode: "driving"
+            });
+            openGoogleMapsRoute.href = "https://www.google.com/maps/dir/?" + params.toString();
+            openGoogleMapsRoute.hidden = false;
+        } else {
+            openGoogleMapsRoute.hidden = true;
+            openGoogleMapsRoute.removeAttribute("href");
+        }
+    }
 
     detailsModal.classList.add(
         "show"
