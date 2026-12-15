@@ -6,6 +6,7 @@ test.describe('Dreypella Ride — Delivery booking', () => {
     await page.route('https://unpkg.com/leaflet/**', route => route.abort());
     await page.route('**/firebase-config.js', route => route.abort());
     await page.route('**/auth-guard.js', route => route.abort());
+    await page.route('**/delivery-firebase.js', route => route.abort());
     await page.route('**/location-service.js', route => route.fulfill({
       status: 200,
       contentType: 'application/javascript',
