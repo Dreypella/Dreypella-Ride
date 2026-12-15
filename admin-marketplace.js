@@ -858,11 +858,11 @@ function renderProducts() {
                         ?
                         `
                         <button
-                            class="action-button ${product.marketplaceSlideEnabled === true ? "reject" : "approve"}"
-                            data-action="${product.marketplaceSlideEnabled === true ? "remove-marketplace-slide" : "feature-marketplace-slide"}"
+                            class="action-button ${product.marketplaceSlideEnabled === false ? "approve" : "reject"}"
+                            data-action="${product.marketplaceSlideEnabled === false ? "feature-marketplace-slide" : "remove-marketplace-slide"}"
                             data-id="${product.id}"
                         >
-                            ${product.marketplaceSlideEnabled === true ? "REMOVE FROM SLIDESHOW" : "FEATURE IN SLIDESHOW"}
+                            ${product.marketplaceSlideEnabled === false ? "FEATURE IN SLIDESHOW" : "REMOVE FROM SLIDESHOW"}
                         </button>
                         `
                         :
