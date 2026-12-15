@@ -52,4 +52,7 @@ test('vendors cannot publish their own products in the Marketplace slideshow', (
   expect(createRule).toContain('!request.resource.data.keys().hasAny(["marketplaceSlideEnabled", "marketplaceSlideOrder"])');
   expect(updateRule).not.toContain('"marketplaceSlideEnabled"');
   expect(updateRule).not.toContain('"marketplaceSlideOrder"');
+  expect(updateRule).toContain('request.resource.data.status == "PENDING_REVIEW"');
+  expect(updateRule).toContain('"description"');
+  expect(updateRule).toContain('"imageUrl"');
 });
