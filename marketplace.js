@@ -168,46 +168,28 @@ function loadProducts() {
     CATEGORY
 */
 
-categoryList.addEventListener(
-    "click",
-    function(event) {
+if (categoryList) {
+    categoryList.addEventListener("click", function(event) {
+        const button = event.target.closest("button[data-category]");
+        if (!button || !categoryList.contains(button)) return;
 
-        const button =
-            event.target.closest(
-                "button"
-            );
+        activeCategory = String(button.dataset.category || "ALL").trim().toUpperCase();
 
-        if (!button) {
-
-            return;
-
-        }
-
-        activeCategory =
-            button.dataset.category;
-
-        document
-            .querySelectorAll(
-                ".category-list button"
-            )
-            .forEach(
-                function(item) {
-
-                    item.classList.remove(
-                        "active"
-                    );
-
-                }
-            );
-
-        button.classList.add(
-            "active"
-        );
+        categoryList.querySelectorAll("button[data-category]").forEach(function(item) {
+            const isActive = item === button;
+            item.classList.toggle("active", isActive);
+            item.setAttribute("aria-pressed", String(isActive));
+        });
 
         applyFilters();
+    });
 
+    const initialCategory = categoryList.querySelector('button[data-category="ALL"]');
+    if (initialCategory) {
+        initialCategory.classList.add("active");
+        initialCategory.setAttribute("aria-pressed", "true");
     }
-);
+}
 
 
 /*
@@ -244,10 +226,22 @@ function applyFilters() {
         products.filter(
             function(product) {
 
+                const productCategory = String(product.category || "OTHER")
+                    .trim()
+                    .toUpperCase()
+                    .replace(/[\\s-]+/g, "_");
+                const categoryAliases = {
+                    CLOTHING: "FASHION",
+                    APPAREL: "FASHION",
+                    GROCERY: "GROCERIES",
+                    GENERAL: "OTHER",
+                    MISCELLANEOUS: "OTHER"
+                };
+                const normalizedCategory =
+                    categoryAliases[productCategory] || productCategory;
                 const matchesCategory =
                     activeCategory === "ALL" ||
-                    product.category ===
-                    activeCategory;
+                    normalizedCategory === activeCategory;
 
 
                 const searchableText = (
