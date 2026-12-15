@@ -509,6 +509,19 @@ service cloud.firestore {
         // withdrawal amounts, or an inactive/privileged wallet state.
         allow create: if request.auth != null
           && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly([
+            "userId",
+            "availableBalance",
+            "pendingBalance",
+            "pendingWithdrawal",
+            "totalEarnings",
+            "totalSpent",
+            "withdrawableBalance",
+            "currency",
+            "status",
+            "createdAt",
+            "updatedAt"
+          ])
           && request.resource.data.userId == request.auth.uid
           && request.resource.data.availableBalance == 0
           && request.resource.data.pendingBalance == 0
