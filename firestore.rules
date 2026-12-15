@@ -4,441 +4,311 @@ service cloud.firestore {
 
   match /databases/{database}/documents {
 
-    // =====================================================
-    // SUPPORT TICKETS
-    // =====================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid))
+            .data.get('role', '') in ['ADMIN', 'SUPER_ADMIN'];
+    }
 
     match /supportTickets/{ticketId} {
 
-      // Authenticated users can create their own tickets.
-      allow create: if request.auth != null
+      allow create: if isSignedIn()
         && request.resource.data.userId == request.auth.uid;
 
-      // Customers can read only their own tickets.
-      // Admins and Super Admins can read all tickets.
-      allow read: if request.auth != null
+      allow read: if isSignedIn()
         && (
           resource.data.userId == request.auth.uid
           || isAdmin()
         );
 
-      // Customers cannot modify tickets after creation.
-      // Admins and Super Admins can manage any ticket.
-      allow update: if request.auth != null
-        && isAdmin();
-
-      // Tickets should normally never be deleted by customers.
-      // Admins can delete if necessary.
-      allow delete: if request.auth != null
-        && isAdmin();
-
-      // -----------------------------------------------------
-      // SUPPORT TICKET MESSAGES
-      // -----------------------------------------------------
+      allow update, delete: if isAdmin();
 
       match /messages/{messageId} {
 
-        // Ticket owner and admins can read messages.
-        allow read: if request.auth != null
+        function ticket() {
+          return get(/databases/$(database)/documents/supportTickets/$(ticketId));
+        }
+
+        allow read: if isSignedIn()
           && (
-            get(/databases/$(database)/documents/supportTickets/$(ticketId))
-              .data.userId == request.auth.uid
+            ticket().data.userId == request.auth.uid
             || isAdmin()
           );
 
-        // Customers can create only their own CUSTOMER messages.
-        // Admins can create staff messages.
-        allow create: if request.auth != null
+        allow create: if isSignedIn()
           && (
             (
-              get(/databases/$(database)/documents/supportTickets/$(ticketId))
-                .data.userId == request.auth.uid
+              ticket().data.userId == request.auth.uid
               && request.resource.data.senderId == request.auth.uid
               && request.resource.data.senderRole == "CUSTOMER"
             )
             || isAdmin()
           );
 
-        // Messages should not be modified by customers.
-        allow update: if request.auth != null
-          && isAdmin();
-
-        allow delete: if request.auth != null
-          && isAdmin();
+        allow update, delete: if isAdmin();
       }
     }
 
+    match /settings/pricing {
+      allow read, write: if isAdmin();
+    }
 
-    // =====================================================
-    // ADMIN CHECK
-    // =====================================================
+    match /settings/deliveryPricing {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
 
-    function isAdmin() {
+    match /deliveries/{deliveryId} {
 
-      return request.auth != null
-        && exists(
-          /databases/$(database)/documents/users/$(request.auth.uid)
-        )
+      allow read, update, delete: if isAdmin();
+
+      allow create: if isSignedIn()
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.get('partnerId', null) == null
+        && request.resource.data.status == "PAYMENT_PENDING"
+        && request.resource.data.paymentStatus == "PAYMENT_PENDING";
+
+      allow read: if isSignedIn()
+        && resource.data.customerId == request.auth.uid;
+
+      allow read: if isSignedIn()
+        && resource.data.get('partnerId', '') == request.auth.uid;
+
+      allow update, delete: if false;
+    }
+
+    match /rides/{rideId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /rideBookings/{bookingId} {
+
+      allow read: if isSignedIn()
         && (
-          get(
-            /databases/$(database)/documents/users/$(request.auth.uid)
-          ).data.role == "ADMIN"
-
-          || get(
-            /databases/$(database)/documents/users/$(request.auth.uid)
-          ).data.role == "SUPER_ADMIN"
+          resource.data.userId == request.auth.uid
+          || isAdmin()
         );
+
+      allow create, update, delete: if isAdmin();
     }
 
-
-    // =====================================================
-    // TEMPORARY FALLBACK
-    // =====================================================
-    //
-    // Existing application collections are not changed by
-    // this Step 26 support rule file yet.
-    //
-    // We will inspect and secure those collections separately
-    // rather than accidentally breaking existing functionality.
-    //
-
-
-        // =====================================================
-        // CUSTOMER DELIVERY PRICING
-        // =====================================================
-
-        match /settings/pricing {
-          // Private Admin/platform pricing configuration.
-          allow read, write: if isAdmin();
-        }
-
-        match /settings/deliveryPricing {
-          // Customers need only the rates required to calculate
-          // their delivery quote.
-          allow read: if request.auth != null;
-
-          // Only Admins and Super Admins may change these rates.
-          allow write: if isAdmin();
-        }
-
-      // =====================================================
-      // DELIVERIES
-      // =====================================================
-
-      match /deliveries/{deliveryId} {
-
-        // Admins and Super Admins can manage deliveries.
-        allow read, update, delete: if isAdmin();
-
-        // Customers can create only their own new, unassigned,
-        // payment-pending delivery.
-        allow create: if request.auth != null
-          && request.resource.data.customerId == request.auth.uid
-          && request.resource.data.partnerId == null
-          && request.resource.data.status == "PAYMENT_PENDING"
-          && request.resource.data.paymentStatus == "PAYMENT_PENDING";
-
-        // Customers can read only their own deliveries.
-        allow read: if request.auth != null
-          && request.auth.uid == resource.data.customerId;
-
-        // Assigned partners can read only deliveries assigned to them.
-        allow read: if request.auth != null
-          && request.auth.uid == resource.data.partnerId;
-
-        // Sensitive delivery updates must go through trusted
-        // backend functions.
-        allow update, delete: if false;
-      }
-
-
-      // =====================================================
-      // LEGACY RIDES
-      // =====================================================
-
-      match /rides/{rideId} {
-
-        allow read: if request.auth != null;
-
-        allow create: if request.auth != null
-          && request.resource.data.createdBy == request.auth.uid;
-
-        allow update, delete: if request.auth != null
-          && isAdmin();
-      }
-
-
-      // =====================================================
-      // RIDE BOOKINGS
-      // =====================================================
-
-      match /rideBookings/{bookingId} {
-
-        // Customers may only read their own ride bookings.
-        allow read: if request.auth != null
-          && (
-            resource.data.userId == request.auth.uid
-            || isAdmin()
-          );
-
-        // Ride bookings are created and changed only by
-        // trusted Cloud Functions or Admin operations.
-        allow create, update, delete: if isAdmin();
-      }
-
-      // =====================================================
-      // RIDE SEAT HOLDS
-      // =====================================================
-
-      match /rideSeatHolds/{holdId} {
-
-        // Seat holds are fully server-controlled.
-        // Cloud Functions use the Admin SDK and bypass rules.
-        allow read, create, update, delete: if false;
-      }
-
-
-      // =====================================================
-      // RIDE TRIPS
-      // =====================================================
-
-      match /trips/{tripId} {
-
-        // Signed-in customers and admins can view trips.
-        allow read: if request.auth != null;
-
-        // Only Admins and Super Admins may create trips.
-        allow create: if request.auth != null
-          && isAdmin()
-          && request.resource.data.createdBy == request.auth.uid;
-
-        // Only Admins and Super Admins may update trips.
-        allow update: if request.auth != null
-          && isAdmin();
-
-        // Only Admins and Super Admins may delete trips.
-        allow delete: if request.auth != null
-          && isAdmin();
-      }
-
-
-      // =====================================================
-      // ADMIN VENDORS
-      // =====================================================
-
-      match /vendors/{vendorId} {
-        allow read, create, update, delete: if isAdmin();
-      }
-
-
-      // =====================================================
-      // ADMIN WITHDRAWALS
-      // =====================================================
-
-      match /withdrawals/{withdrawalId} {
-        allow read, create, update, delete: if isAdmin();
-      }
-
-
-      // =====================================================
-      // ADMIN AUDIT LOGS
-      // =====================================================
-
-      match /auditLogs/{auditLogId} {
-        allow read, create, update, delete: if isAdmin();
-      }
-
-
-      // =====================================================
-      // ADMIN WALLET TRANSACTIONS
-      // =====================================================
-
-      match /walletTransactions/{transactionId} {
-        allow read, create, update, delete: if isAdmin();
-      }
-
-
-      // =====================================================
-      // ADMIN EXPENSES
-      // =====================================================
-
-      match /expenses/{expenseId} {
-        allow read, create, update, delete: if isAdmin();
-      }
-
-
-      // USER PROFILES
-      match /users/{userId} {
-        // Users can read only their own profile.
-        allow read: if request.auth != null
-          && (
-            request.auth.uid == userId
-            || isAdmin()
-          );
-
-        // A newly authenticated user may create only their own profile.
-        // The role must be a normal user role. Admin roles are never
-        // accepted from the client.
-        allow create: if request.auth != null
-          && request.auth.uid == userId
-          && request.resource.data.uid == request.auth.uid
-          && request.resource.data.get('role', '') in [
-            'CUSTOMER', 'AMBASSADOR', 'VENDOR', 'WALKER', 'RIDER', 'DRIVER'
-          ];
-
-        // A user may edit their own profile, but never these protected
-        // fields: role, accountStatus, verificationStatus, emailVerified,
-        // phoneVerified, uid and email. Only an admin may change them.
-        allow update: if request.auth != null
-          && request.auth.uid == userId
-          && request.resource.data.get('role', null) == resource.data.get('role', null)
-          && request.resource.data.get('accountStatus', null) == resource.data.get('accountStatus', null)
-          && request.resource.data.get('verificationStatus', null) == resource.data.get('verificationStatus', null)
-          && request.resource.data.get('emailVerified', null) == resource.data.get('emailVerified', null)
-          && request.resource.data.get('phoneVerified', null) == resource.data.get('phoneVerified', null)
-          && request.resource.data.get('uid', null) == resource.data.get('uid', null)
-          && request.resource.data.get('email', null) == resource.data.get('email', null);
-
-        // Admins and Super Admins may update any profile.
-        allow update: if isAdmin();
-
-        allow delete: if false;
-      }
-
-      // USER WALLETS
-      match /wallets/{userId} {
-        // Users may read only their own wallet.
-        allow read: if request.auth != null
-          && request.auth.uid == userId;
-
-        // Registration may create the user's initial wallet, but only
-        // with an empty balance. Balances are set only by Cloud Functions.
-        allow create: if request.auth != null
-          && request.auth.uid == userId
-          && request.resource.data.userId == request.auth.uid
-          && request.resource.data.get('availableBalance', 0) == 0
-          && request.resource.data.get('pendingWithdrawal', 0) == 0
-          && request.resource.data.get('balance', 0) == 0;
-
-        // Wallet balances must not be changed directly by clients.
-        allow update, delete: if false;
-      }
-
-      // REFERRALS
-      match /referrals/{referralId} {
-        // A signed-in user may create a referral record for themselves.
-        // Only the signup fields are accepted. Reward fields are set by
-        // Cloud Functions (Admin SDK).
-        allow create: if request.auth != null
-          && request.resource.data.referredUserId == request.auth.uid
-          && request.resource.data.get('status', '') == 'PENDING'
-          && request.resource.data.keys().hasOnly([
-            'referredUserId', 'referralCode', 'referredRole',
-            'status', 'createdAt', 'updatedAt'
-          ]);
-
-        allow read: if request.auth != null
-          && (
-            resource.data.referredUserId == request.auth.uid
-            || isAdmin()
-          );
-
-        allow update, delete: if isAdmin();
-      }
-
-      // NOTIFICATIONS
-      match /notifications/{notificationId} {
-        // A user reads only their own notifications.
-        allow read: if request.auth != null
-          && resource.data.get('userId', '') == request.auth.uid;
-
-        // A user may only mark their own notification as read.
-        allow update: if request.auth != null
-          && resource.data.get('userId', '') == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
-
-        // Notifications are created and deleted by Cloud Functions or admins.
-        allow create, delete: if isAdmin();
-      }
-
-      // MARKETPLACE PRODUCTS
-      match /products/{productId} {
-        // The catalogue is public. Only approved or active products are
-        // visible to visitors; a vendor sees their own; admins see all.
-        allow read: if resource.data.get('status', '') in ['APPROVED', 'ACTIVE']
-          || (request.auth != null && (
-            resource.data.get('vendorId', '') == request.auth.uid
-            || isAdmin()
-          ));
-
-        // A vendor adds products only under their own vendorId.
-        // A vendor can never set a product to APPROVED.
-        allow create: if request.auth != null
-          && request.resource.data.get('vendorId', '') == request.auth.uid
-          && request.resource.data.get('status', '') != 'APPROVED';
-
-        // A vendor edits only their own products, cannot move them to
-        // another vendor, and cannot self-approve.
-        allow update: if request.auth != null
-          && resource.data.get('vendorId', '') == request.auth.uid
-          && request.resource.data.get('vendorId', '') == request.auth.uid
-          && (
-            request.resource.data.get('status', '') != 'APPROVED'
-            || resource.data.get('status', '') == 'APPROVED'
-          );
-
-        allow delete: if request.auth != null
-          && resource.data.get('vendorId', '') == request.auth.uid;
-
-        allow create, update, delete: if isAdmin();
-      }
-
-      // LEGACY ORDERS (read only for the owner and the vendor)
-      match /orders/{orderId} {
-        allow read: if request.auth != null
-          && (
-            resource.data.get('customerId', '') == request.auth.uid
-            || resource.data.get('vendorId', '') == request.auth.uid
-            || isAdmin()
-          );
-
-        allow create, update, delete: if isAdmin();
-      }
-
-      // MARKETPLACE ORDERS
-      match /marketplaceOrders/{orderId} {
-        // The customer sees their own orders, the vendor sees their own
-        // orders, and admins see all orders.
-        allow read: if request.auth != null
-          && (
-            resource.data.get('customerId', '') == request.auth.uid
-            || resource.data.get('vendorId', '') == request.auth.uid
-            || isAdmin()
-          );
-
-        // A signed-in customer creates an order only under their own
-        // customerId and only as an unpaid order. Payment status is
-        // confirmed by the backend.
-        allow create: if request.auth != null
-          && request.resource.data.get('customerId', '') == request.auth.uid
-          && request.resource.data.get('paymentStatus', '') in ['UNPAID', 'PAYMENT_PENDING']
-          && request.resource.data.get('orderStatus', 'PENDING_PAYMENT') in ['PENDING_PAYMENT', 'PENDING'];
-
-        // The vendor moves the order status only. Money fields stay locked.
-        allow update: if request.auth != null
-          && resource.data.get('vendorId', '') == request.auth.uid
-          && request.resource.data.get('vendorId', '') == resource.data.get('vendorId', '')
-          && request.resource.data.get('customerId', '') == resource.data.get('customerId', '')
-          && request.resource.data.get('total', null) == resource.data.get('total', null)
-          && request.resource.data.get('subtotal', null) == resource.data.get('subtotal', null)
-          && request.resource.data.get('paymentStatus', null) == resource.data.get('paymentStatus', null)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'status', 'orderStatus', 'updatedAt', 'statusHistory'
-          ]);
-
-        // Cloud Functions and admins use the Admin SDK and bypass rules.
-        allow update, delete: if isAdmin();
-      }
+    match /rideSeatHolds/{holdId} {
+      allow read, write: if false;
+    }
+
+    match /trips/{tripId} {
+
+      allow read: if isSignedIn();
+
+      allow create: if isAdmin()
+        && request.resource.data.createdBy == request.auth.uid;
+
+      allow update, delete: if isAdmin();
+    }
+
+    match /vendors/{vendorId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /withdrawals/{withdrawalId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /auditLogs/{auditLogId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /adminAuditLogs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /walletTransactions/{transactionId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /expenses/{expenseId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /users/{userId} {
+
+      allow read: if isSignedIn()
+        && (
+          request.auth.uid == userId
+          || isAdmin()
+        );
+
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.get('role', '') in [
+          'CUSTOMER', 'AMBASSADOR', 'VENDOR',
+          'WALKER', 'RIDER', 'DRIVER'
+        ];
+
+      allow update: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.get('role', null) == resource.data.get('role', null)
+        && request.resource.data.get('accountStatus', null) == resource.data.get('accountStatus', null)
+        && request.resource.data.get('verificationStatus', null) == resource.data.get('verificationStatus', null)
+        && request.resource.data.get('emailVerified', null) == resource.data.get('emailVerified', null)
+        && request.resource.data.get('phoneVerified', null) == resource.data.get('phoneVerified', null)
+        && request.resource.data.get('uid', null) == resource.data.get('uid', null)
+        && request.resource.data.get('email', null) == resource.data.get('email', null);
+
+      allow update: if isAdmin();
+
+      allow delete: if false;
+    }
+
+    match /wallets/{userId} {
+
+      allow read: if isSignedIn()
+        && request.auth.uid == userId;
+
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.get('availableBalance', 0) == 0
+        && request.resource.data.get('pendingWithdrawal', 0) == 0
+        && request.resource.data.get('balance', 0) == 0;
+
+      allow update, delete: if false;
+    }
+
+    match /referrals/{referralId} {
+
+      allow create: if isSignedIn()
+        && request.resource.data.referredUserId == request.auth.uid
+        && request.resource.data.get('status', '') == 'PENDING'
+        && request.resource.data.keys().hasOnly([
+          'referredUserId', 'referralCode', 'referredRole',
+          'status', 'createdAt', 'updatedAt'
+        ]);
+
+      allow read: if isSignedIn()
+        && (
+          resource.data.referredUserId == request.auth.uid
+          || isAdmin()
+        );
+
+      allow update, delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+
+      allow read: if isSignedIn()
+        && resource.data.get('userId', '') == request.auth.uid;
+
+      allow update: if isSignedIn()
+        && resource.data.get('userId', '') == request.auth.uid
+        && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['read']);
+
+      allow create, delete: if isAdmin();
+    }
+
+    match /products/{productId} {
+
+      allow read: if resource.data.get('status', '') in ['APPROVED', 'ACTIVE']
+        || (isSignedIn() && (
+          resource.data.get('vendorId', '') == request.auth.uid
+          || isAdmin()
+        ));
+
+      allow create: if isSignedIn()
+        && request.resource.data.get('vendorId', '') == request.auth.uid
+        && request.resource.data.get('status', '') != 'APPROVED';
+
+      allow update: if isSignedIn()
+        && resource.data.get('vendorId', '') == request.auth.uid
+        && request.resource.data.get('vendorId', '') == request.auth.uid
+        && (
+          request.resource.data.get('status', '') != 'APPROVED'
+          || resource.data.get('status', '') == 'APPROVED'
+        );
+
+      allow delete: if isSignedIn()
+        && resource.data.get('vendorId', '') == request.auth.uid;
+
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /orders/{orderId} {
+
+      allow read: if isSignedIn()
+        && (
+          resource.data.get('customerId', '') == request.auth.uid
+          || resource.data.get('vendorId', '') == request.auth.uid
+          || isAdmin()
+        );
+
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /marketplaceOrders/{orderId} {
+
+      allow read: if isSignedIn()
+        && (
+          resource.data.get('customerId', '') == request.auth.uid
+          || resource.data.get('vendorId', '') == request.auth.uid
+          || isAdmin()
+        );
+
+      allow create: if isSignedIn()
+        && request.resource.data.get('customerId', '') == request.auth.uid
+        && request.resource.data.get('paymentStatus', '') in ['UNPAID', 'PAYMENT_PENDING']
+        && request.resource.data.get('orderStatus', 'PENDING_PAYMENT') in ['PENDING_PAYMENT', 'PENDING'];
+
+      allow update: if isSignedIn()
+        && resource.data.get('vendorId', '') == request.auth.uid
+        && request.resource.data.get('vendorId', '') == resource.data.get('vendorId', '')
+        && request.resource.data.get('customerId', '') == resource.data.get('customerId', '')
+        && request.resource.data.get('total', null) == resource.data.get('total', null)
+        && request.resource.data.get('subtotal', null) == resource.data.get('subtotal', null)
+        && request.resource.data.get('paymentStatus', null) == resource.data.get('paymentStatus', null)
+        && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly([
+              'status', 'orderStatus', 'updatedAt', 'statusHistory'
+            ]);
+
+      allow update, delete: if isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow read: if isSignedIn()
+        && (
+          request.auth.uid == adminId
+          || isAdmin()
+        );
+
+      allow write: if false;
+    }
+
+    match /walletFundings/{fundingId} {
+      allow read, write: if false;
+    }
+
+    match /ridePayments/{paymentId} {
+      allow read, write: if false;
+    }
+
+    match /deliveryPayments/{paymentId} {
+      allow read, write: if false;
+    }
+
+    match /receiverPaymentReconciliations/{reconciliationId} {
+      allow read, write: if false;
+    }
+
+    match /partnerLocations/{locationId} {
+      allow read, write: if false;
+    }
 
   }
 }
