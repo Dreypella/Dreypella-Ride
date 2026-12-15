@@ -19,10 +19,12 @@ function sectionBetween(start, end) {
 test('users cannot grant themselves administrator privileges', () => {
   const users = sectionBetween('match /users/{userId}', 'match /wallets/{userId}');
   expect(users).toContain('request.resource.data.role in [');
-  expect(users).not.toMatch(/request.resource.data.role in [\\s\\S]*?"ADMIN"/);
+  const allowedRoles = users.slice(users.indexOf('request.resource.data.role in ['), users.indexOf('&& request.resource.data.referralCode'));
+  expect(allowedRoles).not.toContain('"ADMIN"');
+  expect(allowedRoles).not.toContain('"SUPER_ADMIN"');
   expect(users).toContain('"role"');
   expect(users).toContain('"accountStatus"');
-  expect(rules).not.toMatch(/match\\s+\\/admins\\/\\{[^}]+\\}/);
+  expect(rules).not.toContain('match /admins/{');
 });
 
 test('new wallets can only be created with an allowlisted zero balance', () => {
