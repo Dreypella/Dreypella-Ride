@@ -936,7 +936,8 @@ async function updateProductStatus(
             status:
                 status,
 
-            ...(["APPROVED", "REJECTED"].includes(status) ? { marketplaceSlideEnabled: false } : {}),
+            ...(status === "APPROVED" ? { marketplaceSlideEnabled: firebase.firestore.FieldValue.delete() } : {}),
+            ...(status === "REJECTED" ? { marketplaceSlideEnabled: false } : {}),
 
 
             updatedAt:
