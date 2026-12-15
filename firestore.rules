@@ -326,10 +326,15 @@ service cloud.firestore {
                 "stockQuantity", "variants", "imageUrl", "status", "updatedAt"
               ])
               && (
-                request.resource.data.status == resource.data.status
+                request.resource.data.status == "PENDING_REVIEW"
                 || (
-                  resource.data.status in ["APPROVED", "INACTIVE"]
-                  && request.resource.data.status in ["APPROVED", "INACTIVE"]
+                  request.resource.data.status in ["APPROVED", "INACTIVE"]
+                  && resource.data.status in ["APPROVED", "INACTIVE"]
+                  && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                    "name", "category", "description", "vendorPrice",
+                    "platformFeeRate", "platformFee", "customerPrice",
+                    "variants", "imageUrl"
+                  ])
                 )
               )
             )
