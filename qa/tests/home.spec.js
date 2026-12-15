@@ -30,6 +30,12 @@ test.describe('Dreypella Ride — Homepage', () => {
 
   test('login and registration controls are present', async ({ page }) => {
     await page.goto('./', { waitUntil: 'domcontentloaded' });
+    if (page.viewportSize().width <= 768) {
+      const menuToggle = page.locator('#menuToggle');
+      await expect(menuToggle).toBeVisible();
+      await menuToggle.click();
+      await expect(menuToggle).toHaveAttribute('aria-expanded', 'true');
+    }
     await expect(page.getByRole('link', { name: 'Login', exact: true }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: 'Create account', exact: true }).first()).toBeVisible();
   });
