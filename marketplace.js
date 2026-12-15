@@ -229,7 +229,7 @@ function applyFilters() {
                 const productCategory = String(product.category || "OTHER")
                     .trim()
                     .toUpperCase()
-                    .replace(/[\\s-]+/g, "_");
+                    .replace(/[\s-]+/g, "_");
                 const categoryAliases = {
                     CLOTHING: "FASHION",
                     APPAREL: "FASHION",
