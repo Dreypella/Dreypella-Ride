@@ -282,7 +282,10 @@
                 <div><span>Partner longitude</span><strong id="modalLongitude">—</strong></div>
                 <div><span>Last location update</span><strong id="modalUpdated">—</strong></div>
             </div>
-            <button id="openTracking" type="button" class="tracking-open-button">Open customer tracking</button>
+            <div class="monitoring-modal-actions">
+                <button id="openTracking" type="button" class="tracking-open-button">Open customer tracking</button>
+                <a id="openGoogleMapsRoute" class="tracking-open-button" href="#" target="_blank" rel="noopener noreferrer" hidden>Open route in Google Maps</a>
+            </div>
         </div>
     </section>
 
@@ -298,6 +301,7 @@
 
 
 <script src="firebase-config.js"></script>
+<script src="location-service.js"></script>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="admin-live-monitoring.js"></script>
