@@ -869,3 +869,14 @@ body {
         padding: 7px 8px;
     }
 }
+
+
+.monitoring-modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+}
+.monitoring-modal-actions [hidden] {
+    display: none;
+}
