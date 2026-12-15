@@ -19,7 +19,7 @@ test('all local page links point to existing website pages', async () => {
 
   for (const pageFile of pages) {
     const html = fs.readFileSync(pageFile, 'utf8');
-    const hrefs = [...html.matchAll(/<a\\b[^>]*?href\\s*=\\s*["']([^"']+)["']/gi)].map(match => match[1]);
+    const hrefs = [...html.matchAll(/<a[^>]*href="([^"]+)"/gi), ...html.matchAll(/<a[^>]*href='([^']+)'/gi)].map(match => match[1]);
 
     for (const href of hrefs) {
       if (!href || href.startsWith('#') || /^(https?:|mailto:|tel:|javascript:|data:)/i.test(href)) continue;
