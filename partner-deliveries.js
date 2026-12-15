@@ -451,6 +451,19 @@ function renderDeliveries(
     CREATE DELIVERY CARD
 */
 
+function getDeliveryNavigationUrl(delivery) {
+    const pickup = delivery?.pickup || {};
+    const rawDestinations = Array.isArray(delivery?.destinations) && delivery.destinations.length
+        ? delivery.destinations.map(item => item?.destination || item)
+        : [delivery?.destination || {}];
+    const last = rawDestinations[rawDestinations.length - 1] || {};
+    const start = [pickup.latitude ?? pickup.lat, pickup.longitude ?? pickup.lon].map(Number);
+    const end = [last.latitude ?? last.lat, last.longitude ?? last.lon].map(Number);
+    if (![...start, ...end].every(Number.isFinite)) return "";
+    return "https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=" +
+        encodeURIComponent(start[0] + "," + start[1] + ";" + end[0] + "," + end[1]);
+}
+
 function createDeliveryCard(
     id,
     delivery,
@@ -573,7 +586,7 @@ function createDeliveryCard(
 
 
         <div class="card-bottom">
-
+            ${getDeliveryNavigationUrl(delivery) ? `<a class="navigation-link" href="${getDeliveryNavigationUrl(delivery)}" target="_blank" rel="noopener">Open route map ↗</a>` : `<span class="navigation-unavailable">Map coordinates not provided</span>`}
             <span class="price">
                 ₦${formatMoney(
                     delivery.customerPrice
@@ -975,6 +988,8 @@ function renderActiveDelivery(
 
         </div>
 
+
+        ${getDeliveryNavigationUrl(delivery) ? `<a class="navigation-link" href="${getDeliveryNavigationUrl(delivery)}" target="_blank" rel="noopener">Open route map ↗</a>` : `<p class="navigation-unavailable">Map coordinates are not available for this booking.</p>`}
 
         <div class="delivery-meta">
 
