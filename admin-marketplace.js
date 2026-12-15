@@ -936,7 +936,7 @@ async function updateProductStatus(
             status:
                 status,
 
-            ...(status === "REJECTED" ? { marketplaceSlideEnabled: false } : {}),
+            ...(["APPROVED", "REJECTED"].includes(status) ? { marketplaceSlideEnabled: false } : {}),
 
 
             updatedAt:
