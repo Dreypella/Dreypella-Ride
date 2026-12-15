@@ -55,6 +55,14 @@ const cartTotal =
 const checkoutButton =
     document.getElementById("checkoutButton");
 
+const marketplaceShowcase = document.getElementById("marketplaceShowcase");
+const marketplaceShowcaseViewport = document.getElementById("marketplaceShowcaseViewport");
+const marketplaceShowcaseTrack = document.getElementById("marketplaceShowcaseTrack");
+const marketplaceShowcaseIndicators = document.getElementById("marketplaceShowcaseIndicators");
+const marketplaceSlidePrevious = document.getElementById("marketplaceSlidePrevious");
+const marketplaceSlideNext = document.getElementById("marketplaceSlideNext");
+
+
 
 let products = [];
 
@@ -63,6 +71,15 @@ let filteredProducts = [];
 let cart = [];
 
 let activeCategory = "ALL";
+let marketplaceSlides = [];
+let currentMarketplaceSlideIndex = 0;
+let showcaseTimer = null;
+let showcaseResumeTimer = null;
+let showcasePointerStartX = null;
+let showcasePointerStartY = null;
+let showcaseIsHovering = false;
+let showcaseIsFocused = false;
+let showcaseIsPaused = false;
 
 
 /*
@@ -105,6 +122,8 @@ catch(error) {
     LOAD PRODUCTS
 */
 
+initializeMarketplaceShowcase();
+
 loadProducts();
 
 
@@ -143,6 +162,8 @@ function loadProducts() {
                     }
                 );
 
+                renderMarketplaceShowcase();
+
                 applyFilters();
 
             },
@@ -161,6 +182,239 @@ function loadProducts() {
 
         );
 
+}
+
+
+
+/*
+    FEATURED MARKETPLACE SLIDESHOW
+    Only approved products explicitly featured by an administrator appear.
+*/
+function initializeMarketplaceShowcase() {
+    if (!marketplaceShowcase || !marketplaceShowcaseViewport) return;
+
+    marketplaceSlidePrevious.addEventListener("click", function() {
+        moveMarketplaceSlide(-1, true);
+    });
+    marketplaceSlideNext.addEventListener("click", function() {
+        moveMarketplaceSlide(1, true);
+    });
+
+    marketplaceShowcaseTrack.addEventListener("click", function(event) {
+        const slide = event.target.closest("[data-product-id]");
+        if (!slide) return;
+        const product = marketplaceSlides.find(function(item) {
+            return item.id === slide.dataset.productId;
+        });
+        if (!product) return;
+
+        activeCategory = String(product.category || "OTHER").trim().toUpperCase().replace(/[\s-]+/g, "_");
+        const aliases = { CLOTHING: "FASHION", APPAREL: "FASHION", GROCERY: "GROCERIES" };
+        activeCategory = aliases[activeCategory] || activeCategory;
+        categoryList.querySelectorAll("button[data-category]").forEach(function(button) {
+            const active = button.dataset.category === activeCategory;
+            button.classList.toggle("active", active);
+            button.setAttribute("aria-pressed", String(active));
+        });
+        searchInput.value = "";
+        applyFilters();
+        const productCard = productGrid.querySelector('[data-product-card-id="' + product.id.replace(/["\\]/g, "") + '"]');
+        if (productCard) productCard.scrollIntoView({ behavior: "smooth", block: "center" });
+        pauseMarketplaceShowcaseForInteraction();
+    });
+
+    marketplaceShowcaseViewport.addEventListener("pointerdown", function(event) {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        showcasePointerStartX = event.clientX;
+        showcasePointerStartY = event.clientY;
+        pauseMarketplaceShowcaseForInteraction();
+    });
+    marketplaceShowcaseViewport.addEventListener("pointerup", function(event) {
+        if (showcasePointerStartX === null) return;
+        const deltaX = event.clientX - showcasePointerStartX;
+        const deltaY = event.clientY - showcasePointerStartY;
+        showcasePointerStartX = null;
+        showcasePointerStartY = null;
+        if (Math.abs(deltaX) > 45 && Math.abs(deltaX) > Math.abs(deltaY)) {
+            moveMarketplaceSlide(deltaX < 0 ? 1 : -1, true);
+        } else {
+            resumeMarketplaceShowcaseSoon();
+        }
+    });
+    marketplaceShowcaseViewport.addEventListener("pointercancel", function() {
+        showcasePointerStartX = null;
+        showcasePointerStartY = null;
+        resumeMarketplaceShowcaseSoon();
+    });
+
+    marketplaceShowcase.addEventListener("mouseenter", function() {
+        showcaseIsHovering = true;
+        stopMarketplaceShowcaseTimer();
+    });
+    marketplaceShowcase.addEventListener("mouseleave", function() {
+        showcaseIsHovering = false;
+        resumeMarketplaceShowcaseSoon();
+    });
+    marketplaceShowcase.addEventListener("focusin", function() {
+        showcaseIsFocused = true;
+        stopMarketplaceShowcaseTimer();
+    });
+    marketplaceShowcase.addEventListener("focusout", function() {
+        window.setTimeout(function() {
+            showcaseIsFocused = marketplaceShowcase.contains(document.activeElement);
+            if (!showcaseIsFocused) resumeMarketplaceShowcaseSoon();
+        }, 0);
+    });
+    marketplaceShowcaseViewport.addEventListener("keydown", function(event) {
+        if (event.key === "ArrowLeft") {
+            event.preventDefault();
+            moveMarketplaceSlide(-1, true);
+        } else if (event.key === "ArrowRight") {
+            event.preventDefault();
+            moveMarketplaceSlide(1, true);
+        }
+    });
+    document.addEventListener("visibilitychange", function() {
+        if (document.hidden) stopMarketplaceShowcaseTimer();
+        else resumeMarketplaceShowcaseSoon();
+    });
+}
+
+function renderMarketplaceShowcase() {
+    if (!marketplaceShowcase || !marketplaceShowcaseTrack) return;
+    marketplaceSlides = products.filter(function(product) {
+        if (String(product.status || "").toUpperCase() !== "APPROVED") return false;
+        if (product.marketplaceSlideEnabled !== true) return false;
+        if (product.isActive === false || product.isDeleted === true) return false;
+        const stock = product.stockQuantity ?? product.stock;
+        if (stock !== undefined && stock !== null && Number(stock) <= 0) return false;
+        return true;
+    }).sort(function(a, b) {
+        return Number(a.marketplaceSlideOrder || 0) - Number(b.marketplaceSlideOrder || 0);
+    });
+
+    marketplaceShowcase.hidden = marketplaceSlides.length === 0;
+    if (!marketplaceSlides.length) {
+        marketplaceShowcaseTrack.innerHTML = "";
+        marketplaceShowcaseIndicators.innerHTML = "";
+        stopMarketplaceShowcaseTimer();
+        return;
+    }
+    if (currentMarketplaceSlideIndex >= marketplaceSlides.length) currentMarketplaceSlideIndex = 0;
+
+    marketplaceShowcaseTrack.innerHTML = marketplaceSlides.map(function(product, index) {
+        const imageUrl = getSafeMarketplaceImage(product.imageUrl || product.image || "");
+        const name = product.name || product.productName || "Marketplace product";
+        const description = String(product.description || "").trim().slice(0, 170);
+        const category = product.category || "Marketplace";
+        const offer = getValidMarketplaceOffer(product);
+        const price = Number(product.customerPrice ?? product.vendorPrice ?? product.price ?? 0);
+        const image = imageUrl
+            ? '<img src="' + escapeHTML(imageUrl) + '" alt="" loading="' + (index === 0 ? "eager" : "lazy") + '">'
+            : '<span class="marketplace-showcase-placeholder" aria-hidden="true">🛍️</span>';
+
+        return '<button type="button" class="marketplace-slide-link" data-product-id="' + escapeHTML(product.id) + '" aria-label="View ' + escapeHTML(name) + '">' +
+            '<span class="marketplace-slide-image">' + image + '</span>' +
+            '<span class="marketplace-slide-copy">' +
+                '<span class="marketplace-slide-kicker">' + escapeHTML(category) + '</span>' +
+                (offer ? '<span class="marketplace-slide-offer">' + escapeHTML(offer.label) + '</span>' : '') +
+                '<strong>' + escapeHTML(name) + '</strong>' +
+                (description ? '<span class="marketplace-slide-description">' + escapeHTML(description) + '</span>' : '') +
+                '<span class="marketplace-slide-price">₦' + formatMoney(price) + '</span>' +
+                '<span class="marketplace-slide-cta">View product <span aria-hidden="true">→</span></span>' +
+            '</span></button>';
+    }).join("");
+
+    marketplaceShowcaseIndicators.innerHTML = marketplaceSlides.map(function(product, index) {
+        return '<span class="marketplace-showcase-indicator' +
+            (index === currentMarketplaceSlideIndex ? ' active' : '') + '"></span>';
+    }).join("");
+    updateMarketplaceShowcasePosition();
+    scheduleMarketplaceShowcase();
+}
+
+function updateMarketplaceShowcasePosition() {
+    if (!marketplaceShowcaseTrack) return;
+    marketplaceShowcaseTrack.style.transform = "translateX(-" + (currentMarketplaceSlideIndex * 100) + "%)";
+    marketplaceShowcaseIndicators.querySelectorAll(".marketplace-showcase-indicator").forEach(function(dot, index) {
+        dot.classList.toggle("active", index === currentMarketplaceSlideIndex);
+    });
+    const multiple = marketplaceSlides.length > 1;
+    marketplaceSlidePrevious.hidden = !multiple;
+    marketplaceSlideNext.hidden = !multiple;
+}
+
+function moveMarketplaceSlide(direction, userInitiated) {
+    if (marketplaceSlides.length < 2) return;
+    currentMarketplaceSlideIndex = (currentMarketplaceSlideIndex + direction + marketplaceSlides.length) % marketplaceSlides.length;
+    updateMarketplaceShowcasePosition();
+    if (userInitiated) pauseMarketplaceShowcaseForInteraction();
+    else scheduleMarketplaceShowcase();
+}
+
+function stopMarketplaceShowcaseTimer() {
+    if (showcaseTimer) window.clearTimeout(showcaseTimer);
+    showcaseTimer = null;
+}
+
+function scheduleMarketplaceShowcase() {
+    stopMarketplaceShowcaseTimer();
+    if (marketplaceSlides.length < 2 || showcaseIsHovering || showcaseIsFocused ||
+        showcaseIsPaused || document.hidden || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    showcaseTimer = window.setTimeout(function() {
+        moveMarketplaceSlide(1, false);
+    }, 5000);
+}
+
+function pauseMarketplaceShowcaseForInteraction() {
+    showcaseIsPaused = true;
+    stopMarketplaceShowcaseTimer();
+    if (showcaseResumeTimer) window.clearTimeout(showcaseResumeTimer);
+    showcaseResumeTimer = window.setTimeout(function() {
+        showcaseIsPaused = false;
+        scheduleMarketplaceShowcase();
+    }, 9000);
+}
+
+function resumeMarketplaceShowcaseSoon() {
+    if (showcaseResumeTimer) window.clearTimeout(showcaseResumeTimer);
+    showcaseResumeTimer = window.setTimeout(function() {
+        if (!showcaseIsHovering && !showcaseIsFocused) {
+            showcaseIsPaused = false;
+            scheduleMarketplaceShowcase();
+        }
+    }, 1500);
+}
+
+function getMarketplaceOfferExpiry(product) {
+    const value = product.offerEndsAt || product.discountEndsAt || product.promotionEndsAt;
+    if (!value) return null;
+    if (typeof value.toMillis === "function") return value.toMillis();
+    if (typeof value.toDate === "function") return value.toDate().getTime();
+    if (value instanceof Date) return value.getTime();
+    if (typeof value === "number") return value < 1000000000000 ? value * 1000 : value;
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : null;
+}
+
+function getValidMarketplaceOffer(product) {
+    const expiry = getMarketplaceOfferExpiry(product);
+    if (!expiry || expiry <= Date.now()) return null;
+    const original = Number(product.originalPrice ?? product.compareAtPrice ?? product.regularPrice ?? 0);
+    const current = Number(product.vendorPrice ?? product.price ?? 0);
+    if (!Number.isFinite(original) || !Number.isFinite(current) || original <= current || current <= 0) return null;
+    const percentage = Math.round(((original - current) / original) * 100);
+    if (percentage <= 0 || percentage >= 100) return null;
+    return { label: percentage + "% OFF" };
+}
+
+function getSafeMarketplaceImage(value) {
+    try {
+        const url = new URL(String(value), window.location.origin);
+        return ["http:", "https:"].includes(url.protocol) ? url.href : "";
+    } catch (error) {
+        return "";
+    }
 }
 
 
@@ -435,6 +689,7 @@ function createProductCard(product) {
 
     card.className =
         "product-card";
+    card.dataset.productCardId = product.id;
 
 
     card.innerHTML = `
