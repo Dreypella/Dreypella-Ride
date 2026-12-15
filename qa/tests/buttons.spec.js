@@ -15,10 +15,10 @@ test.describe('Dreypella Ride — Homepage Actions', () => {
     await page.goto('./', { waitUntil: 'domcontentloaded' });
 
     const expected = [
-      { label: 'Ride', href: 'login.html' },
-      { label: 'Delivery', href: 'login.html' },
-      { label: 'Marketplace', href: 'login.html' },
-      { label: 'Earn', href: 'register.html' }
+      { label: 'Ride', href: 'ride.html' },
+      { label: 'Delivery', href: 'delivery.html' },
+      { label: 'Marketplace', href: 'marketplace.html' },
+      { label: 'Earn', href: 'earn.html' }
     ];
 
     for (const item of expected) {
