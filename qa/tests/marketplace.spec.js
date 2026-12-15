@@ -25,7 +25,8 @@ test.describe('Dreypella Ride — Marketplace', () => {
           { id: 'slide-two', data: () => ({ status: 'APPROVED', marketplaceSlideEnabled: true, name: 'Featured Shoes', category: 'SHOES', vendorPrice: 4500, stockQuantity: 3 }) },
           { id: 'not-approved', data: () => ({ status: 'PENDING', marketplaceSlideEnabled: true, name: 'Unapproved item' }) },
           { id: 'not-featured', data: () => ({ status: 'APPROVED', marketplaceSlideEnabled: false, name: 'Hidden item' }) },
-          { id: 'expired-offer', data: () => ({ status: 'APPROVED', marketplaceSlideEnabled: true, name: 'Expired offer', offerEndsAt: '2020-01-01T00:00:00Z' }) }
+          { id: 'expired-offer', data: () => ({ status: 'APPROVED', marketplaceSlideEnabled: true, name: 'Expired offer', offerEndsAt: '2020-01-01T00:00:00Z' }) },
+          { id: 'default-approved', data: () => ({ status: 'APPROVED', name: 'Default approved product', category: 'BOOKS', vendorPrice: 800, stockQuantity: 4 }) }
         ];
         window.firebase = {
           auth: () => ({ currentUser: null, onAuthStateChanged: () => {} }),
@@ -45,7 +46,7 @@ test.describe('Dreypella Ride — Marketplace', () => {
     await page.goto('./marketplace.html', { waitUntil: 'domcontentloaded' });
     const showcase = page.locator('#marketplaceShowcase');
     await expect(showcase).toBeVisible();
-    await expect(showcase.locator('.marketplace-slide-link')).toHaveCount(2);
+    await expect(showcase.locator('.marketplace-slide-link')).toHaveCount(3);
     await expect(showcase).toHaveAttribute('data-active-product-id', 'slide-one');
 
     await page.locator('#marketplaceSlideNext').click();
