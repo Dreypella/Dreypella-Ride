@@ -96,7 +96,41 @@ function renderDeliveryRouteMap(route) {
     LOCATION SEARCH
 */
 
-async function searchLocation(query) {
+async function updateGoogleMapsNavigationLink() {
+    const link = document.getElementById("googleMapsNavigation");
+    if (!link || !pickupLocation || !destinationLocations.length) return;
+
+    const coordinate = location => {
+        const lat = Number(location?.lat);
+        const lon = Number(location?.lon);
+        return Number.isFinite(lat) && Number.isFinite(lon)
+            ? lat + "," + lon
+            : "";
+    };
+
+    const origin = coordinate(pickupLocation);
+    const stops = destinationLocations.map(coordinate).filter(Boolean);
+    if (!origin || !stops.length) {
+        link.hidden = true;
+        link.removeAttribute("href");
+        return;
+    }
+
+    const destination = stops[stops.length - 1];
+    const waypoints = stops.slice(0, -1);
+    const params = new URLSearchParams({
+        api: "1",
+        origin,
+        destination,
+        travelmode: "driving"
+    });
+    if (waypoints.length) params.set("waypoints", waypoints.join("|"));
+
+    link.href = "https://www.google.com/maps/dir/?" + params.toString();
+    link.hidden = false;
+}
+
+function searchLocation(query) {
     return window.DreypellaLocation.searchLocation(query);
 }
 /*
