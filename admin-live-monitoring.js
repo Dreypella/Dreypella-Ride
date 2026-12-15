@@ -36,6 +36,8 @@ let rides = [];
 let allOperations = [];
 
 let selectedOperation = null;
+let operationsMap = null;
+let operationsMapLayers = [];
 
 
 /* =========================================================
@@ -341,9 +343,60 @@ function rebuildOperations() {
 
 
     renderOperations();
+    renderOperationsMap();
 
 }
 
+
+function readMapPoint(location) {
+    if (!location) return null;
+    const lat = Number(location.latitude ?? location.lat);
+    const lng = Number(location.longitude ?? location.lon ?? location.lng);
+    return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null;
+}
+
+function renderOperationsMap() {
+    const element = document.getElementById("adminOperationsMap");
+    if (!element || !window.L) return;
+    if (!operationsMap) {
+        operationsMap = L.map(element, { scrollWheelZoom: false }).setView([7.85, 3.93], 7);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(operationsMap);
+    }
+    operationsMapLayers.forEach(layer => operationsMap.removeLayer(layer));
+    operationsMapLayers = [];
+    const points = [];
+    allOperations.filter(isActiveOperation).forEach(operation => {
+        const pickup = readMapPoint(operation.pickup || operation.origin);
+        const destination = readMapPoint(operation.destination);
+        const tracking = readMapPoint(operation.tracking || operation.partnerLocation);
+        const label = (operation.operationType || "OPERATION") + " · " +
+            (operation.bookingReference || operation.id || "Unreferenced");
+        if (pickup) {
+            points.push(pickup);
+            operationsMapLayers.push(L.marker(pickup).addTo(operationsMap).bindPopup(label + " — Pickup"));
+        }
+        if (destination) {
+            points.push(destination);
+            operationsMapLayers.push(L.marker(destination).addTo(operationsMap).bindPopup(label + " — Destination"));
+        }
+        if (tracking) {
+            points.push(tracking);
+            operationsMapLayers.push(L.marker(tracking).addTo(operationsMap).bindPopup(label + " — Partner GPS"));
+        }
+        if (pickup && destination) {
+            operationsMapLayers.push(L.polyline([pickup, destination], {
+                color: operation.operationType === "RIDE" ? "#081B5A" : "#E31B23",
+                weight: 3,
+                opacity: .75
+            }).addTo(operationsMap));
+        }
+    });
+    if (points.length) operationsMap.fitBounds(L.latLngBounds(points), { padding: [30, 30], maxZoom: 14 });
+    window.setTimeout(() => operationsMap.invalidateSize(), 100);
+}
 
 /* =========================================================
    SUMMARY
