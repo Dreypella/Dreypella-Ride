@@ -1008,6 +1008,8 @@ function formatMethod(method) {
 
         WALKER: "Walker",
 
+        BICYCLIST: "Bicyclist",
+
         RIDER: "Rider",
 
         VEHICLE: "Vehicle"
