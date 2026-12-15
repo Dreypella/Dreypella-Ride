@@ -12,6 +12,53 @@ test.describe('Dreypella Ride — Marketplace', () => {
     await expect(page.locator('#checkoutButton')).toBeAttached();
   });
 
+  test('featured marketplace slideshow supports previous/next controls and manual swipes', async ({ page }) => {
+    await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({
+      status: 200, contentType: 'application/javascript', body: ''
+    }));
+    await page.route('**/firebase-config.js', route => route.fulfill({
+      status: 200,
+      contentType: 'application/javascript',
+      body: `
+        const demoProducts = [
+          { id: 'slide-one', data: () => ({ status: 'APPROVED', marketplaceSlideEnabled: true, name: 'Featured Food', category: 'FOOD', vendorPrice: 1200, stockQuantity: 5 }) },
+          { id: 'slide-two', data: () => ({ status: 'APPROVED', marketplaceSlideEnabled: true, name: 'Featured Shoes', category: 'SHOES', vendorPrice: 4500, stockQuantity: 3 }) },
+          { id: 'not-approved', data: () => ({ status: 'PENDING', marketplaceSlideEnabled: true, name: 'Unapproved item' }) },
+          { id: 'not-featured', data: () => ({ status: 'APPROVED', marketplaceSlideEnabled: false, name: 'Hidden item' }) }
+        ];
+        window.firebase = {
+          auth: () => ({ currentUser: null, onAuthStateChanged: () => {} }),
+          firestore: () => ({
+            collection: () => ({
+              where: () => ({
+                onSnapshot: callback => callback({
+                  forEach: visit => demoProducts.forEach(visit)
+                })
+              })
+            })
+          })
+        };
+      `
+    }));
+
+    await page.goto('./marketplace.html', { waitUntil: 'domcontentloaded' });
+    const showcase = page.locator('#marketplaceShowcase');
+    await expect(showcase).toBeVisible();
+    await expect(showcase.locator('.marketplace-slide-link')).toHaveCount(2);
+    await expect(showcase).toHaveAttribute('data-active-product-id', 'slide-one');
+
+    await page.locator('#marketplaceSlideNext').click();
+    await expect(showcase).toHaveAttribute('data-active-product-id', 'slide-two');
+
+    await page.locator('#marketplaceSlidePrevious').click();
+    await expect(showcase).toHaveAttribute('data-active-product-id', 'slide-one');
+
+    const viewport = page.locator('#marketplaceShowcaseViewport');
+    await viewport.dispatchEvent('pointerdown', { clientX: 240, clientY: 120, pointerId: 1, pointerType: 'touch' });
+    await viewport.dispatchEvent('pointerup', { clientX: 120, clientY: 120, pointerId: 1, pointerType: 'touch' });
+    await expect(showcase).toHaveAttribute('data-active-product-id', 'slide-two');
+  });
+
   test('checkout exposes the wallet payment and server-priced order summary', async ({ page }) => {
     await page.route('**/customer-checkout.js', route => route.abort());
     await page.route('**/auth-guard.js', route => route.abort());
