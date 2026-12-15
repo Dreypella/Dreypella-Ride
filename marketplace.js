@@ -218,7 +218,9 @@ function initializeMarketplaceShowcase() {
         });
         searchInput.value = "";
         applyFilters();
-        const productCard = productGrid.querySelector('[data-product-card-id="' + product.id.replace(/["\\]/g, "") + '"]');
+        const productCard = Array.from(productGrid.querySelectorAll(".product-card")).find(function(card) {
+            return card.dataset.productCardId === product.id;
+        });
         if (productCard) productCard.scrollIntoView({ behavior: "smooth", block: "center" });
         pauseMarketplaceShowcaseForInteraction();
     });
@@ -336,6 +338,13 @@ function renderMarketplaceShowcase() {
 function updateMarketplaceShowcasePosition() {
     if (!marketplaceShowcaseTrack) return;
     marketplaceShowcaseTrack.style.transform = "translateX(-" + (currentMarketplaceSlideIndex * 100) + "%)";
+    marketplaceShowcase.dataset.activeProductId =
+        marketplaceSlides[currentMarketplaceSlideIndex].id;
+    marketplaceShowcaseTrack.querySelectorAll(".marketplace-slide-link").forEach(function(slide, index) {
+        const active = index === currentMarketplaceSlideIndex;
+        slide.setAttribute("aria-hidden", String(!active));
+        slide.tabIndex = active ? 0 : -1;
+    });
     marketplaceShowcaseIndicators.querySelectorAll(".marketplace-showcase-indicator").forEach(function(dot, index) {
         dot.classList.toggle("active", index === currentMarketplaceSlideIndex);
     });
