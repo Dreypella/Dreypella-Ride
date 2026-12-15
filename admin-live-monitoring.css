@@ -841,3 +841,31 @@ body {
 .modal-details-grid strong { display: block; color: var(--navy); overflow-wrap: anywhere; font-size: 13px; }
 .tracking-open-button { margin-top: 18px; width: 100%; border: 0; border-radius: 9px; padding: 13px; background: var(--navy); color: white; font-weight: 700; cursor: pointer; }
 @media (max-width: 650px) { .modal-details-grid { grid-template-columns: 1fr; } .filter-card { flex-wrap: wrap; } .filter-card > div { min-width: 100%; } }
+
+
+/* Clear cross-navigation for the live operations workspace. */
+.monitoring-nav-link {
+    color: #FFFFFF;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 8px 10px;
+    border: 1px solid rgba(255,255,255,.28);
+    border-radius: 8px;
+}
+.monitoring-nav-link:hover,
+.monitoring-nav-link:focus-visible {
+    background: rgba(255,255,255,.12);
+    outline: 2px solid #FFFFFF;
+    outline-offset: 2px;
+}
+@media (max-width: 620px) {
+    .header-right {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .monitoring-nav-link {
+        font-size: 11px;
+        padding: 7px 8px;
+    }
+}
