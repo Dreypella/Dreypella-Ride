@@ -67,6 +67,11 @@ function updatePartnerAgreementVisibility() {
     }
 }
 
+const requestedRole = new URLSearchParams(window.location.search).get("role");
+if (requestedRole && Array.from(roleInput.options).some(option => option.value === requestedRole.toUpperCase())) {
+    roleInput.value = requestedRole.toUpperCase();
+}
+
 roleInput.addEventListener(
     "change",
     updatePartnerAgreementVisibility
