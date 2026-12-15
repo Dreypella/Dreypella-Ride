@@ -1242,18 +1242,14 @@ checkoutButton.addEventListener(
         ) {
 
             window.location.href =
-                "login.html?redirect=marketplace.html";
+                "login.html?returnUrl=customer-checkout.html";
 
             return;
 
         }
 
 
-        /*
-            We will connect this to
-            the secure checkout/payment
-            system next.
-        */
+        /* Continue to the existing customer checkout flow. */
 
         window.location.href =
             "customer-checkout.html";
