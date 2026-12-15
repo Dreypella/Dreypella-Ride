@@ -14,10 +14,8 @@
         Live Monitoring | Dreypella Ride Admin
     </title>
 
-    <link
-        rel="stylesheet"
-        href="admin-live-monitoring.css"
-    >
+    <link rel="stylesheet" href="admin-live-monitoring.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
 </head>
 
@@ -205,6 +203,11 @@
 
 
 
+    <section class="admin-map-card">
+        <div class="card-header"><div><h2>Operations Map</h2><p>Map pins appear when operation coordinates are available.</p></div></div>
+        <div id="adminOperationsMap" role="region" aria-label="Map of active rides and deliveries"></div>
+    </section>
+
     <!-- MONITORING LIST -->
 
     <section class="monitoring-card">
@@ -272,6 +275,7 @@
 
 <script src="firebase-config.js"></script>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="admin-live-monitoring.js"></script>
 
 
