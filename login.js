@@ -26,6 +26,18 @@ const loginMessage =
 const togglePassword =
     document.getElementById("togglePassword");
 
+const verifyPanel =
+    document.getElementById("verifyPanel");
+
+const verifyText =
+    document.getElementById("verifyText");
+
+const resendButton =
+    document.getElementById("resendButton");
+
+const verifyMessage =
+    document.getElementById("verifyMessage");
+
 
 // =====================================================
 // SHOW MESSAGE
@@ -347,33 +359,19 @@ loginForm.addEventListener(
             if (!user.emailVerified) {
 
                 showLoginMessage(
-                    "Please verify your email before continuing. Check your inbox for the verification email.",
+                    "You have not verified your email yet. Open the link we sent when you signed up. If the link expired or did not arrive, request a new one below.",
                     "warning"
                 );
 
-
-                // Send another verification email
-
-                try {
-
-                    await user.sendEmailVerification();
-
-                } catch (verificationError) {
-
-                    console.log(
-                        "Verification email:",
-                        verificationError
-                    );
-
-                }
-
+                showVerifyPanel(email);
 
                 await dreypellaAuth.signOut();
-
 
                 return;
 
             }
+
+            hideVerifyPanel();
 
 
             // =========================================
@@ -524,6 +522,265 @@ loginForm.addEventListener(
 
             loginButton.textContent =
                 "LOGIN";
+
+        }
+
+    }
+);
+
+// =====================================================
+// EMAIL VERIFICATION RESEND
+// =====================================================
+
+let resendCooldownTimer = null;
+
+
+function showVerifyPanel(email) {
+
+    verifyText.textContent =
+        "We will send the verification link to: " + email;
+
+    verifyMessage.textContent = "";
+
+    verifyMessage.className =
+        "verify-message";
+
+    resendButton.disabled = false;
+
+    resendButton.textContent =
+        "Resend verification email";
+
+    verifyPanel.hidden = false;
+
+}
+
+
+function hideVerifyPanel() {
+
+    verifyPanel.hidden = true;
+
+    verifyMessage.textContent = "";
+
+    verifyMessage.className =
+        "verify-message";
+
+    if (resendCooldownTimer) {
+
+        clearInterval(resendCooldownTimer);
+
+        resendCooldownTimer = null;
+
+    }
+
+    resendButton.disabled = false;
+
+    resendButton.textContent =
+        "Resend verification email";
+
+}
+
+
+function showVerifyMessage(
+    message,
+    type
+) {
+
+    verifyMessage.textContent = message;
+
+    verifyMessage.className =
+        "verify-message show " + type;
+
+}
+
+
+function startResendCooldown(seconds) {
+
+    let remaining = seconds;
+
+    resendButton.disabled = true;
+
+    resendButton.textContent =
+        "Resend in " + remaining + "s";
+
+    if (resendCooldownTimer) {
+
+        clearInterval(resendCooldownTimer);
+
+    }
+
+    resendCooldownTimer =
+        setInterval(
+            function() {
+
+                remaining -= 1;
+
+                if (remaining <= 0) {
+
+                    clearInterval(resendCooldownTimer);
+
+                    resendCooldownTimer = null;
+
+                    resendButton.disabled = false;
+
+                    resendButton.textContent =
+                        "Resend verification email";
+
+                } else {
+
+                    resendButton.textContent =
+                        "Resend in " + remaining + "s";
+
+                }
+
+            },
+            1000
+        );
+
+}
+
+
+resendButton.addEventListener(
+    "click",
+    async function() {
+
+        const email =
+            emailInput.value.trim();
+
+        const password =
+            passwordInput.value;
+
+
+        if (!email) {
+
+            showVerifyMessage(
+                "Enter your email address above first.",
+                "error"
+            );
+
+            return;
+
+        }
+
+
+        if (!password) {
+
+            showVerifyMessage(
+                "Enter your password above first. We need it to send a new link.",
+                "error"
+            );
+
+            return;
+
+        }
+
+
+        resendButton.disabled = true;
+
+        resendButton.textContent =
+            "SENDING...";
+
+
+        try {
+
+            const credential =
+                await dreypellaAuth
+                    .signInWithEmailAndPassword(
+                        email,
+                        password
+                    );
+
+            const user =
+                credential.user;
+
+            await user.reload();
+
+
+            if (user.emailVerified) {
+
+                await dreypellaAuth.signOut();
+
+                hideVerifyPanel();
+
+                showLoginMessage(
+                    "Your email is already verified. You can log in now.",
+                    "success"
+                );
+
+                return;
+
+            }
+
+
+            await user.sendEmailVerification();
+
+            await dreypellaAuth.signOut();
+
+
+            showVerifyMessage(
+                "A new verification email was sent to " + email + ". Check your inbox and spam folder. Open the link, then log in again.",
+                "success"
+            );
+
+            startResendCooldown(60);
+
+        }
+
+        catch (error) {
+
+            console.error(
+                "Resend verification error:",
+                error
+            );
+
+
+            let message =
+                "Could not send the email. Please try again.";
+
+
+            switch (error.code) {
+
+                case "auth/too-many-requests":
+
+                    message =
+                        "Too many requests. Wait a minute and try again.";
+
+                    break;
+
+                case "auth/network-request-failed":
+
+                    message =
+                        "Network connection failed. Check your internet connection.";
+
+                    break;
+
+                case "auth/wrong-password":
+
+                case "auth/invalid-credential":
+
+                    message =
+                        "Incorrect email or password.";
+
+                    break;
+
+                case "auth/user-not-found":
+
+                    message =
+                        "No Dreypella account was found with this email.";
+
+                    break;
+
+            }
+
+
+            showVerifyMessage(
+                message,
+                "error"
+            );
+
+            resendButton.disabled = false;
+
+            resendButton.textContent =
+                "Resend verification email";
 
         }
 
