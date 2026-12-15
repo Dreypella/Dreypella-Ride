@@ -1074,6 +1074,23 @@ async function saveProduct(
             : [];
 
 
+    const existingProduct = productId.value
+        ? allProducts.find(item => item.id === productId.value)
+        : null;
+
+    const publicContentChanged = Boolean(existingProduct) && (
+        String(existingProduct.name || "") !== name ||
+        String(existingProduct.category || "") !== category ||
+        String(existingProduct.description || "") !== description ||
+        Number(existingProduct.vendorPrice ?? existingProduct.price ?? 0) !== price ||
+        String(existingProduct.imageUrl || "") !== String(productImage.value.trim() || "") ||
+        JSON.stringify(existingProduct.variants || []) !== JSON.stringify(variants)
+    );
+
+    const requiresReview = Boolean(existingProduct) &&
+        ["APPROVED", "INACTIVE"].includes(existingProduct.status) &&
+        publicContentChanged;
+
     const productData = {
 
         name:
@@ -1111,14 +1128,12 @@ async function saveProduct(
             "",
 
         status: (function () {
-            const existingProduct = productId.value
-                ? allProducts.find(item => item.id === productId.value)
-                : null;
             if (!existingProduct) return "PENDING_REVIEW";
             if (!["APPROVED", "INACTIVE"].includes(existingProduct.status)) {
                 return existingProduct.status || "PENDING_REVIEW";
             }
-            return productStatus.value === "INACTIVE" ? "INACTIVE" : "APPROVED";
+            if (publicContentChanged) return "PENDING_REVIEW";
+            return productStatus.value === "INACTIVE" ? "INACTIVE" : existingProduct.status;
         })(),
 
         updatedAt:
@@ -1158,7 +1173,9 @@ async function saveProduct(
 
 
             showFormMessage(
-                "Product updated successfully.",
+                requiresReview
+                    ? "Your product changes were submitted for administrator review. The updated listing will appear after approval."
+                    : "Product updated successfully.",
                 "success"
             );
 
