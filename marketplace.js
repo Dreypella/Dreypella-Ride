@@ -288,6 +288,9 @@ function renderMarketplaceShowcase() {
         if (String(product.status || "").toUpperCase() !== "APPROVED") return false;
         if (product.marketplaceSlideEnabled !== true) return false;
         if (product.isActive === false || product.isDeleted === true) return false;
+        const offerExpiry = getMarketplaceOfferExpiry(product);
+        const hasOfferExpiry = Boolean(product.offerEndsAt || product.discountEndsAt || product.promotionEndsAt);
+        if (hasOfferExpiry && (!offerExpiry || offerExpiry <= Date.now())) return false;
         const stock = product.stockQuantity ?? product.stock;
         if (stock !== undefined && stock !== null && Number(stock) <= 0) return false;
         return true;
