@@ -17,6 +17,10 @@
     href="customer-orders.css"
 >
 
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app-shell.css">
+<script>try{if(localStorage.getItem("dreypella-theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
 </head>
 
 <body>
@@ -104,6 +108,19 @@
     </section>
 
 
+    <section class="order-search">
+
+        <input
+            type="search"
+            id="orderSearch"
+            placeholder="Search by order number, vendor or item"
+            aria-label="Search orders"
+            autocomplete="off"
+        >
+
+    </section>
+
+
     <section
         id="ordersList"
         class="orders-list"
@@ -152,6 +169,7 @@
 <script src="customer-orders.js"></script>
 
 <script src="auth-guard.js"></script>
+<script src="app-shell.js"></script>
 </body>
 
 </html>

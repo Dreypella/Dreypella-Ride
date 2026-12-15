@@ -15,6 +15,8 @@ let allOrders = [];
 
 let currentFilter = "ALL";
 
+let searchTerm = "";
+
 let unsubscribeOrders = null;
 
 
@@ -34,6 +36,12 @@ const ordersList =
 const orderMessage =
     document.getElementById(
         "orderMessage"
+    );
+
+
+const orderSearch =
+    document.getElementById(
+        "orderSearch"
     );
 
 
@@ -294,6 +302,38 @@ function renderOrders() {
     }
 
 
+    if (searchTerm) {
+
+        const term = searchTerm.toLowerCase();
+
+        orders = orders.filter(
+            function(order) {
+
+                const items = Array.isArray(order.items) ? order.items : [];
+
+                const text = [
+                    order.orderNumber,
+                    order.orderReference,
+                    order.id,
+                    order.vendorName,
+                    order.vendor && order.vendor.name,
+                    order.status
+                ]
+                    .concat(items.map(function(item) {
+                        return (item.name || item.productName || "");
+                    }))
+                    .filter(Boolean)
+                    .join(" ")
+                    .toLowerCase();
+
+                return text.indexOf(term) !== -1;
+
+            }
+        );
+
+    }
+
+
     if (
         orders.length === 0
     ) {
@@ -307,8 +347,7 @@ function renderOrders() {
                 </h3>
 
                 <p>
-                    You have no marketplace orders
-                    in this category yet.
+                    ${searchTerm ? "No orders match your search. Try another word or clear the search box." : "You have no marketplace orders in this category yet."}
                 </p>
 
                 <a
@@ -1562,6 +1601,25 @@ window.addEventListener(
             unsubscribeOrders();
 
         }
+
+    }
+);
+
+/*
+==================================================
+ORDER SEARCH
+==================================================
+*/
+
+
+orderSearch.addEventListener(
+    "input",
+    function() {
+
+        searchTerm =
+            orderSearch.value.trim();
+
+        renderOrders();
 
     }
 );
