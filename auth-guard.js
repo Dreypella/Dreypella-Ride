@@ -20,6 +20,7 @@ Every other customer-facing page requires authentication.
         "register.html",
         "forgot-password.html",
         "contact.html",
+        "marketplace.html",
     ];
 
     const currentPage =
