@@ -450,6 +450,11 @@ if (categoryList) {
         applyFilters();
     });
 
+    categoryList.querySelectorAll("button[data-category]").forEach(function(button) {
+        button.classList.remove("active");
+        button.setAttribute("aria-pressed", "false");
+    });
+
     const initialCategory = categoryList.querySelector('button[data-category="ALL"]');
     if (initialCategory) {
         initialCategory.classList.add("active");
