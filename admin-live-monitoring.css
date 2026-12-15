@@ -818,3 +818,10 @@ body {
     }
 
 }
+.admin-map-card { background: #fff; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; margin-bottom: 20px; }
+.admin-map-card .card-header { padding: 16px 20px; }
+#adminOperationsMap { width: 100%; height: 360px; background: #E9EEF5; }
+.navigation-link { display: inline-flex; align-items: center; margin: 10px 0; color: #081B5A; font-weight: 700; text-decoration: none; }
+.navigation-link:hover { text-decoration: underline; }
+.navigation-unavailable { color: #6B7280; font-size: 12px; }
+@media (max-width: 650px) { #adminOperationsMap { height: 270px; } }
