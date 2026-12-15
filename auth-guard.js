@@ -62,6 +62,19 @@ Every other customer-facing page requires authentication.
                 return;
             }
 
+            if (!user.emailVerified) {
+                window.location.replace(
+                    "login.html?unverified=1"
+                );
+                auth.signOut().catch(function (error) {
+                    console.error(
+                        "Dreypella sign out error:",
+                        error
+                    );
+                });
+                return;
+            }
+
             document.documentElement.classList.add(
                 "dreypella-authenticated"
             );

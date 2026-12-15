@@ -510,6 +510,8 @@ registerForm.addEventListener(
 
             await user.sendEmailVerification();
 
+            await dreypellaAuth.signOut();
+
 
             // ==========================================
             // 6. SUCCESS

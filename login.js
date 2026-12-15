@@ -786,3 +786,21 @@ resendButton.addEventListener(
 
     }
 );
+
+
+// =====================================================
+// CHECK UNVERIFIED REDIRECT
+// =====================================================
+
+if (
+    new URLSearchParams(
+        window.location.search
+    ).get("unverified") === "1"
+) {
+
+    showLoginMessage(
+        "Your email is not verified yet. Log in below to get a new verification link.",
+        "warning"
+    );
+
+}
