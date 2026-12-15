@@ -6,7 +6,7 @@
     "node": "20"
   },
   "scripts": {
-    "lint": "echo 'lint skipped'",
+    "lint": "for f in *.js; do node --check \"$f\" || exit 1; done",
     "serve": "firebase emulators:start --only functions",
     "deploy": "firebase deploy --only functions"
   },

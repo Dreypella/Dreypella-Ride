@@ -36,7 +36,15 @@
       "**/firestore-debug.log",
       "**/checkout-test.js",
       "**/support-step26-status.txt",
-      "**/| sed*"
+      "qa/**",
+      "**/qa/**",
+      "**/*.test.js",
+      "**/*.md",
+      "firestore.rules",
+      "firestore.indexes.json",
+      "firebase.json",
+      "package.json",
+      "package-lock.json"
     ]
   },
   "emulators": {

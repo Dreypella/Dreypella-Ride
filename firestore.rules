@@ -277,13 +277,30 @@ service cloud.firestore {
           );
 
         // A newly authenticated user may create only their own profile.
-        // Existing profiles cannot be overwritten from the client.
+        // The role must be a normal user role. Admin roles are never
+        // accepted from the client.
         allow create: if request.auth != null
           && request.auth.uid == userId
-          && request.resource.data.uid == request.auth.uid;
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.get('role', '') in [
+            'CUSTOMER', 'AMBASSADOR', 'VENDOR', 'WALKER', 'RIDER', 'DRIVER'
+          ];
 
+        // A user may edit their own profile, but never these protected
+        // fields: role, accountStatus, verificationStatus, emailVerified,
+        // phoneVerified, uid and email. Only an admin may change them.
         allow update: if request.auth != null
-          && request.auth.uid == userId;
+          && request.auth.uid == userId
+          && request.resource.data.get('role', null) == resource.data.get('role', null)
+          && request.resource.data.get('accountStatus', null) == resource.data.get('accountStatus', null)
+          && request.resource.data.get('verificationStatus', null) == resource.data.get('verificationStatus', null)
+          && request.resource.data.get('emailVerified', null) == resource.data.get('emailVerified', null)
+          && request.resource.data.get('phoneVerified', null) == resource.data.get('phoneVerified', null)
+          && request.resource.data.get('uid', null) == resource.data.get('uid', null)
+          && request.resource.data.get('email', null) == resource.data.get('email', null);
+
+        // Admins and Super Admins may update any profile.
+        allow update: if isAdmin();
 
         allow delete: if false;
       }
@@ -294,10 +311,14 @@ service cloud.firestore {
         allow read: if request.auth != null
           && request.auth.uid == userId;
 
-        // Registration may create the user's initial wallet.
+        // Registration may create the user's initial wallet, but only
+        // with an empty balance. Balances are set only by Cloud Functions.
         allow create: if request.auth != null
           && request.auth.uid == userId
-          && request.resource.data.userId == request.auth.uid;
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.get('availableBalance', 0) == 0
+          && request.resource.data.get('pendingWithdrawal', 0) == 0
+          && request.resource.data.get('balance', 0) == 0;
 
         // Wallet balances must not be changed directly by clients.
         allow update, delete: if false;
@@ -306,8 +327,15 @@ service cloud.firestore {
       // REFERRALS
       match /referrals/{referralId} {
         // A signed-in user may create a referral record for themselves.
+        // Only the signup fields are accepted. Reward fields are set by
+        // Cloud Functions (Admin SDK).
         allow create: if request.auth != null
-          && request.resource.data.referredUserId == request.auth.uid;
+          && request.resource.data.referredUserId == request.auth.uid
+          && request.resource.data.get('status', '') == 'PENDING'
+          && request.resource.data.keys().hasOnly([
+            'referredUserId', 'referralCode', 'referredRole',
+            'status', 'createdAt', 'updatedAt'
+          ]);
 
         allow read: if request.auth != null
           && (
@@ -315,6 +343,100 @@ service cloud.firestore {
             || isAdmin()
           );
 
+        allow update, delete: if isAdmin();
+      }
+
+      // NOTIFICATIONS
+      match /notifications/{notificationId} {
+        // A user reads only their own notifications.
+        allow read: if request.auth != null
+          && resource.data.get('userId', '') == request.auth.uid;
+
+        // A user may only mark their own notification as read.
+        allow update: if request.auth != null
+          && resource.data.get('userId', '') == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+
+        // Notifications are created and deleted by Cloud Functions or admins.
+        allow create, delete: if isAdmin();
+      }
+
+      // MARKETPLACE PRODUCTS
+      match /products/{productId} {
+        // The catalogue is public. Only approved or active products are
+        // visible to visitors; a vendor sees their own; admins see all.
+        allow read: if resource.data.get('status', '') in ['APPROVED', 'ACTIVE']
+          || (request.auth != null && (
+            resource.data.get('vendorId', '') == request.auth.uid
+            || isAdmin()
+          ));
+
+        // A vendor adds products only under their own vendorId.
+        // A vendor can never set a product to APPROVED.
+        allow create: if request.auth != null
+          && request.resource.data.get('vendorId', '') == request.auth.uid
+          && request.resource.data.get('status', '') != 'APPROVED';
+
+        // A vendor edits only their own products, cannot move them to
+        // another vendor, and cannot self-approve.
+        allow update: if request.auth != null
+          && resource.data.get('vendorId', '') == request.auth.uid
+          && request.resource.data.get('vendorId', '') == request.auth.uid
+          && (
+            request.resource.data.get('status', '') != 'APPROVED'
+            || resource.data.get('status', '') == 'APPROVED'
+          );
+
+        allow delete: if request.auth != null
+          && resource.data.get('vendorId', '') == request.auth.uid;
+
+        allow create, update, delete: if isAdmin();
+      }
+
+      // LEGACY ORDERS (read only for the owner and the vendor)
+      match /orders/{orderId} {
+        allow read: if request.auth != null
+          && (
+            resource.data.get('customerId', '') == request.auth.uid
+            || resource.data.get('vendorId', '') == request.auth.uid
+            || isAdmin()
+          );
+
+        allow create, update, delete: if isAdmin();
+      }
+
+      // MARKETPLACE ORDERS
+      match /marketplaceOrders/{orderId} {
+        // The customer sees their own orders, the vendor sees their own
+        // orders, and admins see all orders.
+        allow read: if request.auth != null
+          && (
+            resource.data.get('customerId', '') == request.auth.uid
+            || resource.data.get('vendorId', '') == request.auth.uid
+            || isAdmin()
+          );
+
+        // A signed-in customer creates an order only under their own
+        // customerId and only as an unpaid order. Payment status is
+        // confirmed by the backend.
+        allow create: if request.auth != null
+          && request.resource.data.get('customerId', '') == request.auth.uid
+          && request.resource.data.get('paymentStatus', '') in ['UNPAID', 'PAYMENT_PENDING']
+          && request.resource.data.get('orderStatus', 'PENDING_PAYMENT') in ['PENDING_PAYMENT', 'PENDING'];
+
+        // The vendor moves the order status only. Money fields stay locked.
+        allow update: if request.auth != null
+          && resource.data.get('vendorId', '') == request.auth.uid
+          && request.resource.data.get('vendorId', '') == resource.data.get('vendorId', '')
+          && request.resource.data.get('customerId', '') == resource.data.get('customerId', '')
+          && request.resource.data.get('total', null) == resource.data.get('total', null)
+          && request.resource.data.get('subtotal', null) == resource.data.get('subtotal', null)
+          && request.resource.data.get('paymentStatus', null) == resource.data.get('paymentStatus', null)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'orderStatus', 'updatedAt', 'statusHistory'
+          ]);
+
+        // Cloud Functions and admins use the Admin SDK and bypass rules.
         allow update, delete: if isAdmin();
       }
 
