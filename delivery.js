@@ -39,6 +39,38 @@ const deliveryMessage =
 
 let pickupLocation = null;
 let destinationLocations = [];
+let deliveryRouteMap = null;
+let deliveryRouteLayers = [];
+
+function renderDeliveryRouteMap() {
+    const mapElement = document.getElementById("deliveryRouteMap");
+    if (!mapElement || !window.L || !pickupLocation || !destinationLocations.length) return;
+    if (!deliveryRouteMap) {
+        deliveryRouteMap = L.map(mapElement, { scrollWheelZoom: false }).setView(
+            [Number(pickupLocation.lat), Number(pickupLocation.lon)], 14
+        );
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(deliveryRouteMap);
+    }
+    deliveryRouteLayers.forEach(layer => deliveryRouteMap.removeLayer(layer));
+    deliveryRouteLayers = [];
+    const points = [pickupLocation, ...destinationLocations].map(location => [
+        Number(location.lat), Number(location.lon)
+    ]).filter(point => point.every(Number.isFinite));
+    if (points.length < 2) return;
+    points.forEach((point, index) => {
+        const marker = L.marker(point).addTo(deliveryRouteMap)
+            .bindPopup(index === 0 ? "Pickup" : "Destination " + index);
+        deliveryRouteLayers.push(marker);
+    });
+    const routeLine = L.polyline(points, { color: "#E31B23", weight: 4, opacity: .85 }).addTo(deliveryRouteMap);
+    deliveryRouteLayers.push(routeLine);
+    deliveryRouteMap.fitBounds(routeLine.getBounds(), { padding: [28, 28] });
+    window.setTimeout(() => deliveryRouteMap.invalidateSize(), 100);
+}
+
 
 
 /*
@@ -894,6 +926,7 @@ calculateBtn.addEventListener(
             deliveryResult.classList.remove(
                 "hidden"
             );
+            renderDeliveryRouteMap();
 
             deliveryResult.scrollIntoView({
                 behavior: "smooth",
