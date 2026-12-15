@@ -1,14 +1,15 @@
 const { test, expect } = require('@playwright/test');
 
 test.describe('Dreypella Ride — Homepage Actions', () => {
-  test('primary account actions are visible and actionable', async ({ page }) => {
+  test('homepage presents one clear primary journey without repeated hero or CTA sections', async ({ page }) => {
     await page.goto('./', { waitUntil: 'domcontentloaded' });
 
-    for (const label of ['Login to Get Started', 'Create an Account']) {
-      const control = page.getByRole('link', { name: label }).first();
-      await expect(control).toBeVisible();
-      await expect(control).toHaveAttribute('href', /login|register/);
-    }
+    await expect(page.getByRole('heading', { name: 'Move. Deliver. Shop. Earn.' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Explore services' })).toHaveAttribute('href', '#services');
+    await expect(page.getByRole('link', { name: 'Create an account' }).first()).toHaveAttribute('href', 'register.html');
+    await expect(page.locator('.hero-secondary')).toHaveCount(0);
+    await expect(page.locator('.final-cta')).toHaveCount(0);
+    await expect(page.locator('.hero-card')).toHaveCount(0);
   });
 
   test('service cards link to the correct account entry points', async ({ page }) => {
