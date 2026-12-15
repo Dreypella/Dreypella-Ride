@@ -18,7 +18,7 @@
 
         .support-page {
             min-height: 100vh;
-            background: #f5f7fb;
+            background:var(--background, #F5F7FA);
             padding: 30px 0 60px;
         }
 
@@ -38,16 +38,16 @@
         .support-back {
             text-decoration: none;
             font-size: 26px;
-            color: #081b5a;
+            color:var(--heading, #081B5A);
         }
 
         .support-header h1 {
             margin: 0;
-            color: #081b5a;
+            color:var(--heading, #081B5A);
         }
 
         .support-card {
-            background: #ffffff;
+            background:var(--white, #FFFFFF);
             border-radius: 18px;
             padding: 25px;
             margin-bottom: 20px;
@@ -56,24 +56,24 @@
 
         .support-card h2 {
             margin-top: 0;
-            color: #081b5a;
+            color:var(--heading, #081B5A);
         }
 
         .bot-box {
-            background: #081b5a;
-            color: #ffffff;
+            background:var(--navy, #081B5A);
+            color:#FFFFFF;
             border-radius: 18px;
             padding: 25px;
             margin-bottom: 20px;
         }
 
         .bot-box h2 {
-            color: #ffffff;
+            color:#FFFFFF;
             margin-top: 0;
         }
 
         .bot-message {
-            background: rgba(255,255,255,.12);
+            background:rgba(255,255,255,.12);
             border-radius: 12px;
             padding: 15px;
             margin: 15px 0;
@@ -87,7 +87,7 @@
 
         .support-form label {
             font-weight: 700;
-            color: #081b5a;
+            color:var(--heading, #081B5A);
         }
 
         .support-form input,
@@ -95,7 +95,7 @@
         .support-form textarea {
             width: 100%;
             padding: 13px 14px;
-            border: 1px solid #dfe4ee;
+            border:1px solid #dfe4ee;
             border-radius: 10px;
             font-size: 15px;
             font-family: inherit;
@@ -110,13 +110,13 @@
         .support-form input:focus,
         .support-form select:focus,
         .support-form textarea:focus {
-            border-color: #081b5a;
+            border-color:var(--navy, #081B5A);
         }
 
         .support-submit {
-            border: none;
-            background: #e31b23;
-            color: #ffffff;
+            border:none;
+            background:var(--red, #E31B23);
+            color:#FFFFFF;
             padding: 14px 20px;
             border-radius: 10px;
             font-weight: 700;
@@ -130,7 +130,7 @@
         }
 
         .ticket-card {
-            border: 1px solid #e5e9f0;
+            border:1px solid var(--border, #E5E7EB);
             border-radius: 14px;
             padding: 18px;
             margin-bottom: 12px;
@@ -146,7 +146,7 @@
 
         .ticket-subject {
             font-weight: 700;
-            color: #081b5a;
+            color:var(--heading, #081B5A);
         }
 
         .ticket-status {
@@ -154,18 +154,18 @@
             border-radius: 20px;
             font-size: 12px;
             font-weight: 700;
-            background: #edf1f7;
+            background:var(--soft-neutral, #EEF1F8);
         }
 
         .ticket-meta {
-            color: #6b7280;
+            color:var(--muted, #6B7280);
             font-size: 13px;
             margin-top: 7px;
         }
 
         .ticket-messages {
             margin-top: 15px;
-            border-top: 1px solid #edf0f5;
+            border-top:1px solid var(--border, #E5E7EB);
             padding-top: 15px;
         }
 
@@ -177,15 +177,15 @@
         }
 
         .message.bot {
-            background: #f1f4f9;
+            background:var(--soft-neutral, #EEF1F8);
         }
 
         .message.customer {
-            background: #eef3ff;
+            background:var(--soft-info, #EEF2FF);
         }
 
         .message.admin {
-            background: #fff3f3;
+            background:var(--soft-danger, #FDECEC);
         }
 
         .message-label {
@@ -196,7 +196,7 @@
         }
 
         .empty-support {
-            color: #6b7280;
+            color:var(--muted, #6B7280);
             text-align: center;
             padding: 20px 0;
         }
@@ -214,19 +214,19 @@
         }
 
         .support-alert.success {
-            background: #eaf7ee;
-            color: #176b36;
+            background:#eaf7ee;
+            color:#176b36;
         }
 
         .support-alert.error {
-            background: #fff0f0;
-            color: #a31319;
+            background:var(--soft-danger, #FDECEC);
+            color:#a31319;
         }
 
         .escalate-button {
-            border: 1px solid #ffffff;
-            background: transparent;
-            color: #ffffff;
+            border:1px solid #ffffff;
+            background:transparent;
+            color:#FFFFFF;
             padding: 10px 15px;
             border-radius: 9px;
             font-weight: 700;
@@ -252,6 +252,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="app-shell.css">
 <script>try{if(localStorage.getItem("dreypella-theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
+<link rel="icon" type="image/png" href="favicon.png">
 </head>
 
 <body>

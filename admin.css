@@ -351,7 +351,7 @@ body {
 .page-heading h1 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         29px;
@@ -469,7 +469,7 @@ body {
 .stat-card {
 
     background:
-        white;
+        var(--white);
 
     padding:
         22px;
@@ -509,7 +509,7 @@ body {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         27px;
@@ -541,7 +541,7 @@ body {
 .panel {
 
     background:
-        white;
+        var(--white);
 
     border-radius:
         14px;
@@ -578,7 +578,7 @@ body {
         17px;
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -615,10 +615,10 @@ body {
 .data-table th {
 
     background:
-        #F5F7FA;
+        var(--light);
 
     color:
-        var(--navy);
+        var(--heading);
 
     text-align:
         left;
@@ -672,7 +672,7 @@ body {
 .status.paid {
 
     background:
-        #E8F7EE;
+        var(--soft-success);
 
     color:
         var(--green);
@@ -684,7 +684,7 @@ body {
 .status.review {
 
     background:
-        #FFF5E6;
+        var(--soft-warning);
 
     color:
         var(--orange);
@@ -697,7 +697,7 @@ body {
 .status.declined {
 
     background:
-        #FFF0F0;
+        var(--soft-danger);
 
     color:
         var(--red);
@@ -784,7 +784,7 @@ body {
         30px 0 18px;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         17px;
@@ -827,7 +827,7 @@ body {
 .finance-card {
 
     background:
-        white;
+        var(--white);
 
     padding:
         25px;
@@ -855,7 +855,7 @@ body {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         24px;
@@ -907,7 +907,7 @@ body {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         12px;
@@ -982,7 +982,7 @@ body {
         auto;
 
     background:
-        white;
+        var(--white);
 
     padding:
         28px;
@@ -999,7 +999,7 @@ body {
 .modal-card h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin-bottom:
         8px;

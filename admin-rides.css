@@ -7,8 +7,8 @@
 
 body {
     font-family: Arial, Helvetica, sans-serif;
-    background: #f5f7fa;
-    color: #081B5A;
+    background: var(--light);
+    color: var(--heading);
 }
 
 
@@ -48,7 +48,7 @@ body {
 
 .admin-logo small {
     display: block;
-    color: #bbb;
+    color: var(--muted);
     margin-top: 5px;
     font-size: 10px;
     letter-spacing: 2px;
@@ -116,7 +116,7 @@ body {
 
 
 .topbar p {
-    color: #777;
+    color: var(--muted);
     font-size: 14px;
     margin-top: 5px;
 }
@@ -145,7 +145,7 @@ body {
 
 
 .stat-card {
-    background: white;
+    background: var(--white);
     padding: 20px;
     border-radius: 12px;
     box-shadow: 0 4px 15px rgba(0,0,0,.05);
@@ -153,7 +153,7 @@ body {
 
 
 .stat-card span {
-    color: #777;
+    color: var(--muted);
     font-size: 12px;
 }
 
@@ -169,7 +169,7 @@ body {
 /* PANEL */
 
 .panel {
-    background: white;
+    background: var(--white);
     border-radius: 14px;
     margin-bottom: 25px;
     padding: 22px;
@@ -188,7 +188,7 @@ body {
 
 
 .panel-header p {
-    color: #777;
+    color: var(--muted);
     font-size: 13px;
     margin-top: 4px;
 }
@@ -227,7 +227,7 @@ body {
 
 
 .reference {
-    color: #777;
+    color: var(--muted);
     font-size: 11px;
     margin-top: 5px;
 }
@@ -243,7 +243,7 @@ body {
 
 
 .detail {
-    background: #f5f7fa;
+    background: var(--light);
     padding: 10px;
     border-radius: 7px;
 }
@@ -251,7 +251,7 @@ body {
 
 .detail small {
     display: block;
-    color: #777;
+    color: var(--muted);
     font-size: 10px;
     margin-bottom: 4px;
 }
@@ -281,7 +281,7 @@ body {
     gap: 8px;
     align-items: center;
     padding: 9px;
-    background: #ffffff;
+    background: var(--white);
     border: 1px solid #e1e4e8;
     border-radius: 6px;
     font-size: 11px;
@@ -292,7 +292,7 @@ body {
 }
 
 .admin-trip-group span {
-    color: #555;
+    color: var(--muted);
     line-height: 1.4;
 }
 
@@ -303,20 +303,20 @@ body {
     border-radius: 20px;
     font-size: 10px;
     font-weight: bold;
-    background: #fff2f2;
+    background: var(--soft-danger);
     color: #E31B23;
 }
 
 
 .status.available {
-    background: #eef7f0;
-    color: #187333;
+    background: var(--soft-success);
+    color: var(--green);
 }
 
 
 .status.active {
-    background: #fff5df;
-    color: #a86c00;
+    background: var(--soft-warning);
+    color: var(--orange);
 }
 
 
@@ -351,8 +351,8 @@ body {
 
 
 .edit {
-    background: #f1f3f6;
-    color: #081B5A;
+    background: var(--soft-neutral);
+    color: var(--heading);
 }
 
 
@@ -383,7 +383,7 @@ body {
 
 
 .modal-card {
-    background: white;
+    background: var(--white);
     width: 100%;
     max-width: 750px;
     max-height: 92vh;
@@ -406,7 +406,7 @@ body {
 
 
 .modal-header p {
-    color: #777;
+    color: var(--muted);
     font-size: 13px;
     margin-top: 4px;
 }
@@ -416,7 +416,7 @@ body {
     width: 35px;
     height: 35px;
     border: none;
-    background: #f2f3f5;
+    background: var(--soft-neutral);
     border-radius: 50%;
     font-size: 22px;
     cursor: pointer;
@@ -453,7 +453,7 @@ body {
     border: 1px solid #ddd;
     border-radius: 8px;
     outline: none;
-    background: white;
+    background: var(--white);
 }
 
 
@@ -496,7 +496,7 @@ body {
 .trip-groups-header small {
     display: block;
     margin-top: 5px;
-    color: #777;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.5;
 }
@@ -511,7 +511,7 @@ body {
     padding: 16px;
     border: 1px solid #ddd;
     border-radius: 10px;
-    background: #F5F7FA;
+    background: var(--light);
 }
 
 .trip-group-card-header {
@@ -552,9 +552,9 @@ body {
     border: 1px dashed #ccc;
     border-radius: 8px;
     text-align: center;
-    color: #777;
+    color: var(--muted);
     font-size: 13px;
-    background: white;
+    background: var(--white);
 }
 
 
@@ -562,7 +562,7 @@ body {
 .empty {
     text-align: center;
     padding: 30px;
-    color: #777;
+    color: var(--muted);
 }
 
 

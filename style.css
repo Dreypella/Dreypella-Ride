@@ -117,7 +117,7 @@ img {
         var(--red);
 
     color:
-        var(--white);
+        #FFFFFF;
 
     font-size:
         13px;
@@ -192,7 +192,7 @@ img {
         10px;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-weight:
         800;
@@ -244,7 +244,7 @@ img {
         var(--navy);
 
     color:
-        var(--white);
+        #FFFFFF;
 
     font-size:
         20px;
@@ -278,7 +278,7 @@ img {
         600;
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -329,7 +329,7 @@ img {
         1px solid var(--navy);
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -340,7 +340,7 @@ img {
         var(--red);
 
     color:
-        var(--white);
+        #FFFFFF;
 
 }
 
@@ -360,7 +360,7 @@ img {
         28px;
 
     color:
-        var(--navy);
+        var(--heading);
 
     cursor:
         pointer;
@@ -427,7 +427,7 @@ img {
 .hero h1 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         clamp(
@@ -528,7 +528,7 @@ img {
         var(--red);
 
     color:
-        var(--white);
+        #FFFFFF;
 
 }
 
@@ -547,7 +547,7 @@ img {
         2px solid var(--navy);
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -569,7 +569,7 @@ img {
         var(--navy);
 
     color:
-        var(--white);
+        #FFFFFF;
 
 }
 
@@ -594,7 +594,7 @@ img {
 .hero-secondary a {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         13px;
@@ -623,7 +623,7 @@ img {
         var(--navy);
 
     color:
-        var(--white);
+        #FFFFFF;
 
     border-radius:
         28px;
@@ -790,7 +790,7 @@ img {
         block;
 
     color:
-        var(--white);
+        #FFFFFF;
 
 }
 
@@ -861,7 +861,7 @@ img {
 .section-heading h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         34px;
@@ -949,7 +949,7 @@ img {
 .service-card h3 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin-bottom:
         8px;
@@ -1043,7 +1043,7 @@ img {
 .step h3 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin-bottom:
         8px;
@@ -1097,7 +1097,7 @@ img {
 .why-grid strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         17px;
@@ -1129,7 +1129,7 @@ img {
         var(--red);
 
     color:
-        var(--white);
+        #FFFFFF;
 
     padding:
         70px 0;
@@ -1187,7 +1187,7 @@ img {
         var(--navy);
 
     color:
-        var(--white);
+        #FFFFFF;
 
     padding-top:
         60px;
@@ -1281,7 +1281,7 @@ img {
 .footer a:hover {
 
     color:
-        var(--white);
+        #FFFFFF;
 
 }
 
@@ -1338,7 +1338,7 @@ img {
     border: 1px solid var(--border);
     border-radius: 999px;
     background: var(--light);
-    color: var(--navy);
+    color: var(--heading);
     font-size: 12px;
     font-weight: 700;
 }
@@ -1350,7 +1350,7 @@ img {
 
 .earn-band {
     background: var(--navy);
-    color: var(--white);
+    color: #FFFFFF;
     padding: 60px 0;
 }
 
@@ -1414,7 +1414,7 @@ img {
 
 .faq-item summary {
     cursor: pointer;
-    color: var(--navy);
+    color: var(--heading);
     font-weight: 700;
     font-size: 15px;
     list-style: none;

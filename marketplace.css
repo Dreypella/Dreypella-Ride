@@ -289,7 +289,7 @@ body {
 .categories-section {
 
     background:
-        white;
+        var(--white);
 
     padding:
         20px;
@@ -305,7 +305,7 @@ body {
 .categories-section h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin-bottom:
         15px;
@@ -334,7 +334,7 @@ body {
         1px solid var(--border);
 
     background:
-        white;
+        var(--white);
 
     padding:
         10px 14px;
@@ -389,7 +389,7 @@ body {
 .section-heading h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -425,7 +425,7 @@ body {
 .product-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -477,7 +477,7 @@ body {
 .product-name {
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin:
         5px 0;
@@ -503,7 +503,7 @@ body {
         10px 0;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         18px;
@@ -575,7 +575,7 @@ body {
         100vh;
 
     background:
-        white;
+        var(--white);
 
     z-index:
         100;
@@ -687,7 +687,7 @@ body {
         18px;
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 

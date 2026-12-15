@@ -183,7 +183,7 @@ body {
 .checkout-heading h1 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         32px;
@@ -305,7 +305,7 @@ body {
 .card-heading h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         20px;
@@ -426,7 +426,7 @@ body {
 .product-info h3 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         15px;
@@ -494,7 +494,7 @@ body {
         1px solid var(--border);
 
     background:
-        white;
+        var(--white);
 
     border-radius:
         7px;
@@ -522,7 +522,7 @@ body {
 .item-total {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-weight:
         900;
@@ -564,7 +564,7 @@ body {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         12px;
@@ -701,7 +701,7 @@ body {
 .payment-option strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         13px;
@@ -743,7 +743,7 @@ body {
 .summary-card h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         20px;
@@ -785,7 +785,7 @@ body {
 .summary-row strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -849,7 +849,7 @@ body {
 .total-row span {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         15px;
@@ -968,7 +968,7 @@ body {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         16px;
@@ -1016,7 +1016,7 @@ body {
         block;
 
     background:
-        #E8F7EE;
+        var(--soft-success);
 
     color:
         var(--green);
@@ -1030,7 +1030,7 @@ body {
         block;
 
     background:
-        #FDECEC;
+        var(--soft-danger);
 
     color:
         var(--red);
@@ -1055,7 +1055,7 @@ body {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin-bottom:
         7px;

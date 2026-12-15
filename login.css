@@ -120,7 +120,7 @@ body {
     text-decoration: none;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size: 15px;
 
@@ -159,7 +159,7 @@ body {
 .logo-main {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size: 28px;
 
@@ -191,7 +191,7 @@ body {
 h1 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size: 38px;
 
@@ -314,7 +314,7 @@ input:focus {
     background: transparent;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-weight: 700;
 
@@ -381,7 +381,7 @@ input:focus {
         var(--red);
 
     color:
-        var(--white);
+        #FFFFFF;
 
     font-size: 15px;
 
@@ -457,7 +457,7 @@ input:focus {
         var(--danger);
 
     background:
-        #FEF2F2;
+        var(--soft-danger);
 
     border: 1px solid #FECACA;
 
@@ -470,7 +470,7 @@ input:focus {
         var(--success);
 
     background:
-        #F0FDF4;
+        var(--soft-success);
 
     border: 1px solid #BBF7D0;
 
@@ -480,10 +480,10 @@ input:focus {
 .message.warning {
 
     color:
-        #92400E;
+        var(--orange);
 
     background:
-        #FFFBEB;
+        var(--soft-warning);
 
     border: 1px solid #FDE68A;
 
@@ -516,7 +516,7 @@ input:focus {
 .register-section a {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-weight: 700;
 
@@ -729,7 +729,7 @@ input:focus {
 
     color: var(--success);
 
-    background: #F0FDF4;
+    background: var(--soft-success);
 
     border: 1px solid #BBF7D0;
 
@@ -740,7 +740,7 @@ input:focus {
 
     color: var(--danger);
 
-    background: #FEF2F2;
+    background: var(--soft-danger);
 
     border: 1px solid #FECACA;
 

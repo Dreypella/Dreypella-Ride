@@ -1,4 +1,4 @@
-const CACHE_NAME = "dreypella-ride-v1";
+const CACHE_NAME = "dreypella-ride-v2";
 
 const CORE_ASSETS = [
     "./index.html",
@@ -7,7 +7,9 @@ const CORE_ASSETS = [
     "./app-shell.css",
     "./app-shell.js",
     "./icon-192.png",
-    "./icon-512.png"
+    "./icon-512.png",
+    "./favicon.png",
+    "./images/logo-mark.png"
 ];
 
 self.addEventListener("install", function (event) {

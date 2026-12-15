@@ -1,10 +1,26 @@
 :root {
     --shell-bottom-nav-height: 64px;
+    --heading: var(--navy, #081B5A);
+    --background: #F5F7FA;
+    --soft-success: #E8F7EE;
+    --soft-danger: #FDECEC;
+    --soft-warning: #FFF7E6;
+    --soft-info: #EEF2FF;
+    --soft-neutral: #EEF1F8;
 }
 
 html[data-theme="dark"] {
     color-scheme: dark;
 
+    --heading: #E8ECF5;
+    --background: #0B1020;
+    --navy-light: #102B79;
+    --orange: #FBBF24;
+    --soft-success: rgba(74, 222, 128, 0.16);
+    --soft-danger: rgba(248, 113, 113, 0.16);
+    --soft-warning: rgba(251, 191, 36, 0.16);
+    --soft-info: rgba(129, 140, 248, 0.18);
+    --soft-neutral: #1A2340;
     --navy: #0A1740;
     --red: #F0424A;
     --gold: #FFD700;
@@ -314,4 +330,365 @@ html[data-theme="dark"] .app-onboarding-box h2 {
 .order-search input:focus {
     outline: none;
     border-color: var(--red, #E31B23);
+}
+
+/* =====================================================
+   DARK MODE FOR ADMIN, VENDOR, PARTNER, AUTH, LEGAL AND
+   INLINE-STYLED PAGES
+===================================================== */
+
+html[data-theme="dark"] :is(.logo, .brand, .brand strong, .back, .back-link,
+    .back-login, .value, .label, .subtitle, .notification-title, .page-title h1,
+    .page-title p, .sidebar-logo, .header-title, .section-title h2,
+    .page-heading h1, .page-heading p, .form-title, .auth-title) {
+    color: #E8ECF5;
+}
+
+html[data-theme="dark"] :is(.brand span, .logo span) {
+    color: var(--red, #E31B23);
+}
+
+html[data-theme="dark"] :is(.row, .detail-row, .legal-card, .auth-card, .login-card,
+    .register-card, .card, .modal-box) {
+    border-color: #2A3552;
+}
+
+html[data-theme="dark"] :is(.row, .notification-item) {
+    border-bottom-color: #2A3552;
+}
+
+html[data-theme="dark"] :is(.label, .notification-text, .notification-date,
+    .footer, .subtitle, .page-heading p, .wallet-status-card small,
+    .form-hint, .help-text) {
+    color: #A3ADC2;
+}
+
+html[data-theme="dark"] :is(.message.success, .form-message.success) {
+    background: rgba(74, 222, 128, 0.16);
+    color: #4ADE80;
+}
+
+html[data-theme="dark"] :is(.message.error, .form-message.error) {
+    background: rgba(248, 113, 113, 0.16);
+    color: #F87171;
+}
+
+html[data-theme="dark"] .avatar {
+    background: var(--red, #E31B23);
+    color: #FFFFFF;
+}
+
+html[data-theme="dark"] .welcome-card {
+    background: linear-gradient(135deg, #102B79, #0A1740);
+}
+
+html[data-theme="dark"] :is(.legal-card, .card, .login-card, .register-card,
+    .modal-box, .welcome-card) {
+    box-shadow: 0 15px 45px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="dark"] :is(.sidebar, .top-bar, .admin-header, .vendor-header,
+    .partner-header, .orders-header, .wallet-header, .tracking-header, .topbar,
+    .main-header, .login-card, .register-card) {
+    border-color: #2A3552;
+}
+
+html[data-theme="dark"] .main-header {
+    background: #141B30;
+}
+
+/* Keep status text readable on soft dark badges */
+html[data-theme="dark"] :is(.badge, .status, .status-badge, .order-status,
+    .wallet-type, .pill) {
+    color: #E8ECF5;
+}
+
+/* =====================================================
+   ANIMATIONS, 3D DEPTH AND MOTION
+===================================================== */
+
+@keyframes appFadeUp {
+    from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes appFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-9px);
+    }
+}
+
+@keyframes appGlow {
+    0%, 100% {
+        opacity: 0.45;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.8;
+        transform: scale(1.08);
+    }
+}
+
+@keyframes appShimmer {
+    0% {
+        background-position: 0% 50%;
+    }
+    100% {
+        background-position: 200% 50%;
+    }
+}
+
+@keyframes appPop {
+    0% {
+        transform: scale(0.7);
+        opacity: 0;
+    }
+    70% {
+        transform: scale(1.05);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.app-reveal {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+    transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: opacity, transform;
+}
+
+.app-reveal.app-visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+/* 3D hover lift and tilt for cards */
+.app-tilt {
+    transform-style: preserve-3d;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.app-tilt:hover {
+    box-shadow: 0 18px 40px rgba(8, 27, 90, 0.16), 0 4px 12px rgba(8, 27, 90, 0.08);
+}
+
+html[data-theme="dark"] .app-tilt:hover {
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.hero-card,
+.hero-photo-card,
+.service-card {
+    transform-style: preserve-3d;
+}
+
+.hero-card {
+    animation: appFloat 6s ease-in-out infinite;
+}
+
+.hero-card::after,
+.app-photo-card::after {
+    content: "";
+    position: absolute;
+    inset: -30px;
+    background: radial-gradient(circle at 30% 20%, rgba(255, 215, 0, 0.25), transparent 60%);
+    filter: blur(18px);
+    z-index: -1;
+    animation: appGlow 7s ease-in-out infinite;
+    pointer-events: none;
+    border-radius: 30px;
+}
+
+.hero-card,
+.app-photo-card {
+    position: relative;
+}
+
+.btn,
+button,
+.service-card,
+.action-card,
+.stat-card,
+.card {
+    transition: transform 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.btn:hover,
+.primary-button:hover,
+.app-onboarding-next:hover {
+    transform: translateY(-2px);
+}
+
+.btn-primary,
+.nav-signup {
+    background-size: 200% 200%;
+    animation: appShimmer 6s linear infinite;
+}
+
+/* Photos */
+.hero-photo,
+.service-photo,
+.app-photo {
+    width: 100%;
+    display: block;
+    object-fit: cover;
+    border-radius: 16px;
+}
+
+.hero-photo {
+    aspect-ratio: 16 / 10;
+    margin-bottom: 16px;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.28);
+}
+
+.service-photo {
+    height: 150px;
+    margin-bottom: 14px;
+    border-radius: 14px;
+    box-shadow: 0 10px 24px rgba(8, 27, 90, 0.14);
+}
+
+.welcome-photo {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 42%;
+    object-fit: cover;
+    opacity: 0.9;
+    border-radius: 0 18px 18px 0;
+    mask-image: linear-gradient(to right, transparent, #000 35%);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 35%);
+    pointer-events: none;
+}
+
+.profile-notice {
+    background: var(--soft-warning, #FFF7E6);
+    color: var(--heading, #081B5A);
+    border: 1px solid var(--border, #DDE2EA);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 13px;
+    margin-bottom: 16px;
+}
+
+.app-empty {
+    text-align: center;
+    padding: 28px 16px;
+    color: var(--muted, #6B7280);
+    font-size: 14px;
+}
+
+/* App shell SVG icons */
+.app-fab svg,
+.app-bottom-nav svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+}
+
+.app-bottom-nav a .app-nav-icon {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.app-fab-badge {
+    animation: appPop 0.35s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    .app-reveal {
+        opacity: 1;
+        transform: none;
+    }
+
+    .hero-card {
+        animation: none;
+    }
+}
+
+@media (max-width: 700px) {
+    .welcome-photo {
+        width: 38%;
+        opacity: 0.35;
+    }
+
+    .service-photo {
+        height: 130px;
+    }
+}
+
+.logo-img {
+    width: 44px;
+    height: auto;
+    display: block;
+    flex-shrink: 0;
+}
+
+.logo-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: #FFFFFF;
+    padding: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.logo-chip img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.welcome-card > div {
+    position: relative;
+    z-index: 3;
+}
+
+html[data-theme="dark"] .welcome-card::after {
+    opacity: 0.35;
+}
+
+html[data-theme="dark"] .empty,
+html[data-theme="dark"] .loading {
+    color: #A3ADC2;
+}
+
+html[data-theme="dark"] .logo-img {
+    background: #FFFFFF;
+    border-radius: 10px;
+    padding: 3px;
+    width: 50px;
+    box-sizing: border-box;
+}
+
+html[data-theme="dark"] :is(.checkout-page, .support-page) {
+    background: #0B1020;
 }

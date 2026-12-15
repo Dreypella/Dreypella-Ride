@@ -156,7 +156,7 @@ body {
 .page-heading h1 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         30px;
@@ -223,7 +223,7 @@ body {
         1px solid var(--border);
 
     background:
-        white;
+        var(--white);
 
     color:
         var(--muted);
@@ -277,7 +277,7 @@ body {
 .order-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -320,7 +320,7 @@ body {
 .order-number {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         15px;
@@ -380,10 +380,10 @@ body {
 .status.processing {
 
     background:
-        #E8EEFF;
+        var(--soft-info);
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -392,7 +392,7 @@ body {
 .status.out-for-delivery {
 
     background:
-        #FFF0F0;
+        var(--soft-danger);
 
     color:
         var(--red);
@@ -403,7 +403,7 @@ body {
 .status.delivered {
 
     background:
-        #E8F7EE;
+        var(--soft-success);
 
     color:
         var(--green);
@@ -414,10 +414,10 @@ body {
 .status.cancelled {
 
     background:
-        #F1F1F1;
+        var(--soft-neutral);
 
     color:
-        #666;
+        var(--muted);
 
 }
 
@@ -500,7 +500,7 @@ body {
 .item-price {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         13px;
@@ -548,7 +548,7 @@ body {
 .order-total strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         18px;
@@ -588,7 +588,7 @@ body {
 .empty-state {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -608,7 +608,7 @@ body {
 .empty-state h3 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin-bottom:
         8px;
@@ -662,7 +662,7 @@ body {
 .loading {
 
     background:
-        white;
+        var(--white);
 
     padding:
         35px;
@@ -724,7 +724,7 @@ body {
 .modal-box {
 
     background:
-        white;
+        var(--white);
 
     width:
         min(
@@ -788,7 +788,7 @@ body {
 .details-title {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         21px;
@@ -847,7 +847,7 @@ body {
 .detail-row strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
     text-align:
         right;
@@ -875,7 +875,7 @@ body {
 .tracking-box h3 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         14px;
@@ -912,7 +912,7 @@ body {
 .tracking-step.active {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-weight:
         800;
@@ -932,7 +932,7 @@ body {
         50%;
 
     background:
-        #D5D9E2;
+        var(--soft-neutral);
 
 }
 

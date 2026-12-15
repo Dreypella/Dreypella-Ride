@@ -16,9 +16,9 @@ body {
         Helvetica,
         sans-serif;
 
-    background: #F5F7FA;
+    background: var(--light);
 
-    color: #081B5A;
+    color: var(--heading);
 
     min-height: 100vh;
 
@@ -90,7 +90,7 @@ body {
 
 .payment-card {
 
-    background: #FFFFFF;
+    background: var(--white);
 
     border-radius: 18px;
 
@@ -147,7 +147,7 @@ h1 {
 
     text-align: center;
 
-    color: #777;
+    color: var(--muted);
 
     font-size: 13px;
 
@@ -170,7 +170,7 @@ h1 {
 
     gap: 8px;
 
-    background: #FFF5F5;
+    background: var(--soft-danger);
 
     color: #E31B23;
 
@@ -206,7 +206,7 @@ h1 {
 
     padding: 14px;
 
-    background: #F5F7FA;
+    background: var(--light);
 
     border-radius: 10px;
 
@@ -219,7 +219,7 @@ h1 {
 
     display: block;
 
-    color: #777;
+    color: var(--muted);
 
     font-size: 10px;
 
@@ -245,7 +245,7 @@ h1 {
 
     padding: 18px;
 
-    background: #F5F7FA;
+    background: var(--light);
 
     border-radius: 12px;
 
@@ -296,7 +296,7 @@ h1 {
 
     display: block;
 
-    color: #777;
+    color: var(--muted);
 
     font-size: 9px;
 
@@ -362,7 +362,7 @@ h1 {
 
     display: block;
 
-    color: #777;
+    color: var(--muted);
 
     font-size: 9px;
 
@@ -437,7 +437,7 @@ h1 {
 
     padding: 13px;
 
-    background: #F5F7FA;
+    background: var(--light);
 
     border-radius: 9px;
 
@@ -453,7 +453,7 @@ h1 {
 
 .security-notice p {
 
-    color: #666;
+    color: var(--muted);
 
     font-size: 11px;
 
@@ -526,7 +526,7 @@ h1 {
 
     text-align: center;
 
-    color: #888;
+    color: var(--muted);
 
     font-size: 10px;
 

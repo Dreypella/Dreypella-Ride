@@ -232,7 +232,7 @@ button {
 .page-heading h1 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         30px;
@@ -279,7 +279,7 @@ button {
 .stat-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid
@@ -317,7 +317,7 @@ button {
 .stat-card strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         21px;
@@ -344,7 +344,7 @@ button {
         8px;
 
     background:
-        white;
+        var(--white);
 
     padding:
         7px;
@@ -448,7 +448,7 @@ button {
 .section-heading h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         20px;
@@ -477,7 +477,7 @@ button {
         var(--border);
 
     background:
-        white;
+        var(--white);
 
     padding:
         10px;
@@ -507,7 +507,7 @@ button {
 .data-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid
@@ -534,7 +534,7 @@ button {
 .data-main h3 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         15px;
@@ -610,7 +610,7 @@ button {
 .approve {
 
     background:
-        #E8F7EE;
+        var(--soft-success);
 
     color:
         var(--green);
@@ -621,7 +621,7 @@ button {
 .reject {
 
     background:
-        #FDECEC;
+        var(--soft-danger);
 
     color:
         var(--red);
@@ -632,7 +632,7 @@ button {
 .suspend {
 
     background:
-        #FFF4DD;
+        var(--soft-warning);
 
     color:
         var(--orange);
@@ -643,10 +643,10 @@ button {
 .view {
 
     background:
-        #EAF0FF;
+        var(--soft-info);
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -677,7 +677,7 @@ button {
 .status-delivered {
 
     background:
-        #E8F7EE;
+        var(--soft-success);
 
     color:
         var(--green);
@@ -689,7 +689,7 @@ button {
 .status-processing {
 
     background:
-        #FFF4DD;
+        var(--soft-warning);
 
     color:
         var(--orange);
@@ -702,7 +702,7 @@ button {
 .status-suspended {
 
     background:
-        #FDECEC;
+        var(--soft-danger);
 
     color:
         var(--red);
@@ -784,7 +784,7 @@ button {
 .category-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid
@@ -802,7 +802,7 @@ button {
 .category-card strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         14px;
@@ -892,7 +892,7 @@ button {
 .loading {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid
@@ -975,7 +975,7 @@ button {
         auto;
 
     background:
-        white;
+        var(--white);
 
     border-radius:
         16px;

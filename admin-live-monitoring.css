@@ -180,7 +180,7 @@ body {
 .page-heading h1 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         30px;
@@ -225,7 +225,7 @@ body {
 .summary-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -262,7 +262,7 @@ body {
 .summary-card strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         28px;
@@ -273,7 +273,7 @@ body {
 .filter-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -342,7 +342,7 @@ body {
         9px;
 
     background:
-        white;
+        var(--white);
 
 }
 
@@ -376,7 +376,7 @@ body {
 .monitoring-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -413,7 +413,7 @@ body {
 .card-header h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         19px;
@@ -438,7 +438,7 @@ body {
 .status-online {
 
     background:
-        #E8F7EE;
+        var(--soft-success);
 
     color:
         var(--green);
@@ -520,10 +520,10 @@ body {
 .operation-type.ride {
 
     background:
-        #E8ECF9;
+        var(--soft-neutral);
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -531,7 +531,7 @@ body {
 .operation-type.delivery {
 
     background:
-        #FDECEC;
+        var(--soft-danger);
 
     color:
         var(--red);
@@ -545,7 +545,7 @@ body {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         14px;
@@ -612,7 +612,7 @@ body {
 .status-active {
 
     background:
-        #E8F7EE;
+        var(--soft-success);
 
     color:
         var(--green);
@@ -623,7 +623,7 @@ body {
 .status-pending {
 
     background:
-        #FFF7E6;
+        var(--soft-warning);
 
     color:
         var(--orange);
@@ -634,10 +634,10 @@ body {
 .status-completed {
 
     background:
-        #E8ECF4;
+        var(--soft-neutral);
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -645,7 +645,7 @@ body {
 .status-cancelled {
 
     background:
-        #FDECEC;
+        var(--soft-danger);
 
     color:
         var(--red);
@@ -670,7 +670,7 @@ body {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin-bottom:
         7px;

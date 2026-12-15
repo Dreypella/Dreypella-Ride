@@ -12,9 +12,9 @@ body {
         Helvetica,
         sans-serif;
 
-    background: #F5F7FA;
+    background: var(--light);
 
-    color: #081B5A;
+    color: var(--heading);
 
     min-height: 100vh;
 }
@@ -103,7 +103,7 @@ body {
 
 .confirmation-card {
 
-    background: white;
+    background: var(--white);
 
     border-radius: 18px;
 
@@ -161,7 +161,7 @@ body {
 
 .page-title p {
 
-    color: #777;
+    color: var(--muted);
 
     font-size: 14px;
 }
@@ -187,7 +187,7 @@ body {
 
 .route-box {
 
-    background: #F5F7FA;
+    background: var(--light);
 
     border-radius: 12px;
 
@@ -233,7 +233,7 @@ body {
 
 .location small {
 
-    color: #777;
+    color: var(--muted);
 
     font-size: 10px;
 
@@ -292,7 +292,7 @@ body {
 
     display: block;
 
-    color: #777;
+    color: var(--muted);
 
     font-size: 11px;
 
@@ -304,7 +304,7 @@ body {
 
     font-size: 14px;
 
-    color: #081B5A;
+    color: var(--heading);
 }
 
 
@@ -321,20 +321,20 @@ body {
 .receiver-payment-links > p {
     font-size: 13px;
     line-height: 1.5;
-    color: #555;
+    color: var(--muted);
     margin-bottom: 15px;
 }
 
 .receiver-payment-links .recipient-box {
     margin-bottom: 15px;
-    background: #F5F7FA;
+    background: var(--light);
 }
 
 .receiver-payment-links .recipient-box p {
     grid-column: 1 / -1;
     margin: 0;
     font-size: 13px;
-    color: #555;
+    color: var(--muted);
 }
 
 .receiver-payment-links .confirm-button {
@@ -371,7 +371,7 @@ body {
 
     font-size: 11px;
 
-    color: #777;
+    color: var(--muted);
 
     margin-bottom: 5px;
 }
@@ -381,7 +381,7 @@ body {
 
     font-size: 14px;
 
-    color: #081B5A;
+    color: var(--heading);
 }
 
 
@@ -389,7 +389,7 @@ body {
 
 .instructions {
 
-    background: #F5F7FA;
+    background: var(--light);
 
     padding: 14px;
 
@@ -399,7 +399,7 @@ body {
 
     line-height: 1.5;
 
-    color: #555;
+    color: var(--muted);
 }
 
 
@@ -497,7 +497,7 @@ body {
 
     margin-top: 4px;
 
-    color: #777;
+    color: var(--muted);
 
     font-weight: normal;
 }
@@ -509,7 +509,7 @@ body {
 
     margin-top: 12px;
 
-    background: #FFF5F5;
+    background: var(--soft-danger);
 
     color: #E31B23;
 
@@ -573,7 +573,7 @@ body {
 
     display: block;
 
-    color: #777;
+    color: var(--muted);
 
     margin-top: 4px;
 }
@@ -619,7 +619,7 @@ body {
 
     background: transparent;
 
-    color: #081B5A;
+    color: var(--heading);
 
     padding: 14px;
 

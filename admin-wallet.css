@@ -271,7 +271,7 @@ button {
 .topbar h1 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         25px;
@@ -354,7 +354,7 @@ button {
 .stat-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -391,7 +391,7 @@ button {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         23px;
@@ -409,7 +409,7 @@ button {
 .control-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -430,7 +430,7 @@ button {
 .panel-header h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         17px;
@@ -562,7 +562,7 @@ button {
 .panel {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -620,7 +620,7 @@ button {
         center;
 
     background:
-        #FFF4E5;
+        var(--soft-warning);
 
     color:
         var(--orange);
@@ -666,7 +666,7 @@ th {
         left;
 
     background:
-        #F8FAFC;
+        var(--light);
 
     color:
         var(--muted);
@@ -763,7 +763,7 @@ td {
 .status.pending {
 
     background:
-        #FFF4E5;
+        var(--soft-warning);
 
     color:
         var(--orange);
@@ -774,7 +774,7 @@ td {
 .status.success {
 
     background:
-        #E8F7EE;
+        var(--soft-success);
 
     color:
         var(--green);
@@ -786,7 +786,7 @@ td {
 .status.declined {
 
     background:
-        #FDECEC;
+        var(--soft-danger);
 
     color:
         var(--red);
@@ -797,10 +797,10 @@ td {
 .status.reversed {
 
     background:
-        #EEF1F8;
+        var(--light);
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -876,7 +876,7 @@ td {
         auto;
 
     background:
-        white;
+        var(--white);
 
     border-radius:
         16px;
@@ -893,7 +893,7 @@ td {
 .modal-box h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin-bottom:
         20px;
@@ -953,7 +953,7 @@ td {
         10px;
 
     background:
-        #F8FAFC;
+        var(--light);
 
     border-radius:
         7px;

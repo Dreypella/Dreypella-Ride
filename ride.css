@@ -74,7 +74,7 @@ body {
 
     background: #F1F3F8;
 
-    color: var(--navy);
+    color: var(--heading);
 
     text-decoration: none;
 
@@ -102,7 +102,7 @@ body {
 
 .ride-brand strong {
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 19px;
 
@@ -164,7 +164,7 @@ body {
 
 .ride-title h1 {
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 32px;
 
@@ -184,7 +184,7 @@ body {
 
 .journey-card {
 
-    background: white;
+    background: var(--white);
 
     border-radius: var(--radius);
 
@@ -200,7 +200,7 @@ body {
 
     display: block;
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 12px;
 
@@ -225,7 +225,7 @@ body {
 
     padding: 0 14px;
 
-    background: white;
+    background: var(--white);
 }
 
 
@@ -245,7 +245,7 @@ body {
 
 .destination-dot {
 
-    color: var(--navy);
+    color: var(--heading);
 }
 
 
@@ -313,7 +313,7 @@ body {
 
     color: var(--dark);
 
-    background: white;
+    background: var(--white);
 
     font-size: 13px;
 }
@@ -387,7 +387,7 @@ body {
 
 .message.success {
 
-    color: #15803D;
+    color: var(--green);
 }
 
 
@@ -421,7 +421,7 @@ body {
 
 .section-heading h2 {
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 20px;
 }
@@ -439,7 +439,7 @@ body {
 
 .trip-card {
 
-    background: white;
+    background: var(--white);
 
     border-radius: var(--radius);
 
@@ -481,7 +481,7 @@ body {
 
 .trip-route {
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 17px;
 
@@ -546,7 +546,7 @@ body {
 
     display: block;
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 12px;
 }
@@ -582,7 +582,7 @@ body {
 
     width: 100%;
 
-    background: white;
+    background: var(--white);
 
     border: 2px solid var(--red);
 
@@ -604,7 +604,7 @@ body {
 
 .request-button:hover {
 
-    background: #fff5f5;
+    background: var(--soft-danger);
 }
 
 
@@ -671,7 +671,7 @@ body {
 
 .booking-section form {
 
-    background: white;
+    background: var(--white);
 
     padding: 23px;
 
@@ -697,7 +697,7 @@ body {
 
     outline: none;
 
-    background: white;
+    background: var(--white);
 
     color: var(--dark);
 
@@ -744,7 +744,7 @@ body {
 
 .price-box strong {
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 20px;
 }
@@ -774,7 +774,7 @@ body {
 
     align-items: flex-start;
 
-    background: #EEF2FF;
+    background: var(--soft-info);
 
     border-radius: 12px;
 
@@ -804,7 +804,7 @@ body {
 
 .empty-state h3 {
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 16px;
 

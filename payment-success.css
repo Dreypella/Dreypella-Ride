@@ -16,9 +16,9 @@ body {
         Helvetica,
         sans-serif;
 
-    background: #F5F7FA;
+    background: var(--light);
 
-    color: #081B5A;
+    color: var(--heading);
 
     min-height: 100vh;
 
@@ -90,7 +90,7 @@ body {
 
 .success-card {
 
-    background: #FFFFFF;
+    background: var(--white);
 
     border-radius: 18px;
 
@@ -147,7 +147,7 @@ h1 {
 
     text-align: center;
 
-    color: #777;
+    color: var(--muted);
 
     font-size: 13px;
 
@@ -160,7 +160,7 @@ h1 {
 
 .reference-box {
 
-    background: #F5F7FA;
+    background: var(--light);
 
     border-radius: 10px;
 
@@ -177,7 +177,7 @@ h1 {
 
     display: block;
 
-    color: #777;
+    color: var(--muted);
 
     font-size: 9px;
 
@@ -225,7 +225,7 @@ h1 {
 
     background: #E7EAF0;
 
-    color: #081B5A;
+    color: var(--heading);
 
     display: flex;
 
@@ -262,7 +262,7 @@ h1 {
 
     display: block;
 
-    color: #777;
+    color: var(--muted);
 
     font-size: 10px;
 
@@ -312,7 +312,7 @@ h1 {
 
     display: block;
 
-    color: #777;
+    color: var(--muted);
 
     font-size: 9px;
 
@@ -367,9 +367,9 @@ h1 {
 
     border: 1px solid #081B5A;
 
-    background: #FFFFFF;
+    background: var(--white);
 
-    color: #081B5A;
+    color: var(--heading);
 
     margin-top: 10px;
 

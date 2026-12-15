@@ -32,7 +32,7 @@
         .reservation-card {
             width: 100%;
             max-width: 620px;
-            background: #ffffff;
+            background:var(--white, #FFFFFF);
             border-radius: 18px;
             padding: 40px 30px;
             text-align: center;
@@ -44,8 +44,8 @@
             height: 72px;
             margin: 0 auto 20px;
             border-radius: 50%;
-            background: #fff4d6;
-            color: #b8860b;
+            background:var(--soft-warning, #FFF7E6);
+            color:var(--orange, #D97706);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -65,7 +65,7 @@
             margin: 25px 0;
             padding: 18px;
             border-radius: 12px;
-            background: #f5f7fa;
+            background:var(--background, #F5F7FA);
             text-align: left;
         }
 
@@ -98,14 +98,14 @@
         }
 
         .reservation-button.primary {
-            background: #081b5a;
-            color: #ffffff;
+            background:var(--navy, #081B5A);
+            color:#FFFFFF;
         }
 
         .reservation-button.secondary {
-            border: 1px solid #d8dce5;
-            color: #081b5a;
-            background: #ffffff;
+            border:1px solid var(--border, #E5E7EB);
+            color:var(--heading, #081B5A);
+            background:var(--white, #FFFFFF);
         }
 
         .loading-state,
@@ -114,7 +114,7 @@
         }
 
         .error-state {
-            color: #c62828;
+            color:var(--red, #E31B23);
         }
 
         @media (max-width: 600px) {
@@ -140,6 +140,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="app-shell.css">
 <script>try{if(localStorage.getItem("dreypella-theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
+<link rel="icon" type="image/png" href="favicon.png">
 </head>
 
 <body>

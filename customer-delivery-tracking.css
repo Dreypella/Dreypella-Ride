@@ -146,7 +146,7 @@ margin:
 .status-card {
 
 background:  
-    white;  
+    var(--white);  
 
 border:  
     1px solid var(--border);  
@@ -196,7 +196,7 @@ font-weight:
 .status-card h1 {
 
 color:  
-    var(--navy);  
+    var(--heading);  
 
 font-size:  
     25px;  
@@ -244,7 +244,7 @@ box-shadow:
 .route-card {
 
 background:  
-    white;  
+    var(--white);  
 
 border:  
     1px solid var(--border);  
@@ -298,7 +298,7 @@ display:
     block;  
 
 color:  
-    var(--navy);  
+    var(--heading);  
 
 font-size:  
     14px;
@@ -350,7 +350,7 @@ margin:
     4px 0 4px 5px;  
 
 background:  
-    #D6DCEB;  
+    var(--soft-neutral);  
 
 position:  
     relative;
@@ -385,7 +385,7 @@ transition:
 .partner-card {
 
 background:  
-    white;  
+    var(--white);  
 
 border:  
     1px solid var(--border);  
@@ -460,7 +460,7 @@ font-weight:
 .partner-details h2 {
 
 color:  
-    var(--navy);  
+    var(--heading);  
 
 font-size:  
     17px;  
@@ -486,7 +486,7 @@ margin-top:
 .location-card {
 
 background:  
-    white;  
+    var(--white);  
 
 border:  
     1px solid var(--border);  
@@ -521,7 +521,7 @@ margin-bottom:
 .map-header h2 {
 
 color:  
-    var(--navy);  
+    var(--heading);  
 
 font-size:  
     19px;
@@ -544,7 +544,7 @@ margin-top:
 .live-badge {
 
 background:  
-    #FDECEC;  
+    var(--soft-danger);  
 
 color:  
     var(--red);  
@@ -566,7 +566,7 @@ font-weight:
 .live-badge.active {
 
 background:  
-    #E8F7EE;  
+    var(--soft-success);  
 
 color:  
     var(--green);
@@ -582,7 +582,7 @@ border-radius:
     14px;  
 
 background:  
-    #E9EEF4;  
+    var(--light);  
 
 position:  
     relative;  
@@ -812,7 +812,7 @@ margin-bottom:
 .coordinates strong {
 
 color:  
-    var(--navy);  
+    var(--heading);  
 
 font-size:  
     12px;  
@@ -844,7 +844,7 @@ margin-bottom:
 .info-card {
 
 background:  
-    white;  
+    var(--white);  
 
 border:  
     1px solid var(--border);  
@@ -879,7 +879,7 @@ margin-bottom:
 .info-card strong {
 
 color:  
-    var(--navy);  
+    var(--heading);  
 
 font-size:  
     15px;
@@ -889,7 +889,7 @@ font-size:
 .timeline-card {
 
 background:  
-    white;  
+    var(--white);  
 
 border:  
     1px solid var(--border);  
@@ -905,7 +905,7 @@ padding:
 .timeline-card h2 {
 
 color:  
-    var(--navy);  
+    var(--heading);  
 
 font-size:  
     19px;  
@@ -960,7 +960,7 @@ border-radius:
     50%;  
 
 background:  
-    #E8ECF4;  
+    var(--soft-neutral);  
 
 color:  
     var(--muted);  
@@ -998,7 +998,7 @@ display:
     block;  
 
 color:  
-    var(--navy);  
+    var(--heading);  
 
 font-size:  
     14px;  
@@ -1036,10 +1036,10 @@ border-radius:
     11px;  
 
 background:  
-    white;  
+    var(--white);  
 
 color:  
-    var(--navy);  
+    var(--heading);  
 
 font-weight:  
     800;  

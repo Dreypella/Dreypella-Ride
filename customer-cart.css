@@ -151,7 +151,7 @@ body {
 .page-heading h1 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin:
         6px 0;
@@ -193,7 +193,7 @@ body {
 .cart-items-section {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -266,7 +266,7 @@ body {
 .product-info h3 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         16px;
@@ -334,7 +334,7 @@ body {
         1px solid var(--border);
 
     background:
-        white;
+        var(--white);
 
     border-radius:
         7px;
@@ -391,7 +391,7 @@ body {
 .item-total {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-weight:
         900;
@@ -405,7 +405,7 @@ body {
 .cart-summary {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -428,7 +428,7 @@ body {
 .cart-summary h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         19px;
@@ -470,7 +470,7 @@ body {
 .summary-row strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -524,7 +524,7 @@ body {
 .summary-total span {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-weight:
         800;
@@ -617,7 +617,7 @@ body {
 .empty-cart h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin-bottom:
         8px;

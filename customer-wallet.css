@@ -229,7 +229,7 @@ button {
 
     background: var(--gold);
 
-    color: var(--navy);
+    color: var(--heading);
 
     display: flex;
 
@@ -330,9 +330,9 @@ button {
 
 .secondary-action {
 
-    background: white;
+    background: var(--white);
 
-    color: var(--navy);
+    color: var(--heading);
 
 }
 
@@ -350,7 +350,7 @@ button {
 
 .wallet-status-card {
 
-    background: white;
+    background: var(--white);
 
     border: 1px solid var(--border);
 
@@ -397,7 +397,7 @@ button {
 
     display: block;
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 13px;
 
@@ -423,9 +423,9 @@ button {
 
     border-radius: 20px;
 
-    background: #EEF1F8;
+    background: var(--light);
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 9px;
 
@@ -438,7 +438,7 @@ button {
 
 .transactions-card {
 
-    background: white;
+    background: var(--white);
 
     border: 1px solid var(--border);
 
@@ -464,7 +464,7 @@ button {
 
 .section-heading h2 {
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 19px;
 
@@ -549,9 +549,9 @@ button {
 
     border-radius: 11px;
 
-    background: #EEF1F8;
+    background: var(--light);
 
-    color: var(--navy);
+    color: var(--heading);
 
     display: flex;
 
@@ -566,7 +566,7 @@ button {
 
 .transaction-icon.credit {
 
-    background: #E8F7EE;
+    background: var(--soft-success);
 
     color: var(--green);
 
@@ -575,7 +575,7 @@ button {
 
 .transaction-icon.debit {
 
-    background: #FDECEC;
+    background: var(--soft-danger);
 
     color: var(--red);
 
@@ -584,7 +584,7 @@ button {
 
 .transaction-name {
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 13px;
 
@@ -707,9 +707,9 @@ button {
 
     border-radius: 50%;
 
-    background: #EEF1F8;
+    background: var(--light);
 
-    color: var(--navy);
+    color: var(--heading);
 
     display: flex;
 
@@ -726,7 +726,7 @@ button {
 
 .empty-state h3 {
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 15px;
 
@@ -756,9 +756,9 @@ button {
 
     border: 1px solid var(--border);
 
-    background: white;
+    background: var(--white);
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-weight: 800;
 
@@ -771,7 +771,7 @@ button {
 
     margin-top: 15px;
 
-    background: white;
+    background: var(--white);
 
     border: 1px solid var(--border);
 
@@ -784,7 +784,7 @@ button {
 
 .wallet-info h3 {
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 16px;
 
@@ -871,7 +871,7 @@ button {
 
     overflow-y: auto;
 
-    background: white;
+    background: var(--white);
 
     border-radius: 18px;
 
@@ -901,7 +901,7 @@ button {
 
 .modal-box h2 {
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 21px;
 
@@ -927,7 +927,7 @@ button {
 
     display: block;
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 11px;
 
@@ -953,7 +953,7 @@ button {
 
     color: var(--text);
 
-    background: white;
+    background: var(--white);
 
 }
 
@@ -987,7 +987,7 @@ button {
 
     font-weight: 900;
 
-    color: var(--navy);
+    color: var(--heading);
 
 }
 
@@ -1027,7 +1027,7 @@ button {
 
     font-size: 10px;
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-weight: 700;
 
@@ -1108,7 +1108,7 @@ button {
 
 .detail-row strong {
 
-    color: var(--navy);
+    color: var(--heading);
 
     font-size: 11px;
 

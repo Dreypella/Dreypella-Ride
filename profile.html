@@ -17,8 +17,8 @@
         body {
             margin: 0;
             font-family: Arial, Helvetica, sans-serif;
-            background: #f5f7fb;
-            color: #081b5a;
+            background:var(--background, #F5F7FA);
+            color:var(--heading, #081B5A);
         }
 
         .container {
@@ -37,12 +37,12 @@
 
         .back {
             text-decoration: none;
-            color: #081b5a;
+            color:var(--heading, #081B5A);
             font-size: 22px;
         }
 
         .card {
-            background: #fff;
+            background:var(--white, #FFFFFF);
             border-radius: 18px;
             padding: 25px;
             box-shadow: 0 8px 25px rgba(8,27,90,.08);
@@ -53,8 +53,8 @@
             height: 80px;
             margin: 0 auto 18px;
             border-radius: 50%;
-            background: #081b5a;
-            color: #fff;
+            background:var(--navy, #081B5A);
+            color:#FFFFFF;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -64,19 +64,19 @@
 
         .row {
             padding: 15px 0;
-            border-bottom: 1px solid #edf0f5;
+            border-bottom:1px solid var(--border, #E5E7EB);
         }
 
         .label {
             display: block;
             font-size: 12px;
-            color: #7a8499;
+            color:var(--muted, #6B7280);
             margin-bottom: 5px;
         }
 
         .value {
             font-weight: 600;
-            color: #081b5a;
+            color:var(--heading, #081B5A);
             word-break: break-word;
         }
     </style>
@@ -84,6 +84,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="app-shell.css">
 <script>try{if(localStorage.getItem("dreypella-theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
+<link rel="icon" type="image/png" href="favicon.png">
 </head>
 
 <body>
@@ -96,6 +97,8 @@
     </header>
 
     <section class="card">
+
+        <div id="profileNotice" class="profile-notice" role="status" hidden></div>
 
         <div class="avatar" id="avatar">U</div>
 
@@ -132,6 +135,8 @@ dreypellaAuth.onAuthStateChanged(async function(user) {
     }
 
     let profile = {};
+    let profileMissing = false;
+    let profileError = false;
 
     try {
 
@@ -143,6 +148,8 @@ dreypellaAuth.onAuthStateChanged(async function(user) {
 
         if (doc.exists) {
             profile = doc.data() || {};
+        } else {
+            profileMissing = true;
         }
 
     } catch (error) {
@@ -150,6 +157,17 @@ dreypellaAuth.onAuthStateChanged(async function(user) {
             "Profile loading error:",
             error
         );
+        profileError = true;
+    }
+
+    const notice = document.getElementById("profileNotice");
+
+    if (profileError) {
+        notice.textContent = "We could not load your profile details right now. Check your connection and reload the page.";
+        notice.hidden = false;
+    } else if (profileMissing) {
+        notice.textContent = "Your account is ready. Add your name and phone from the dashboard to complete your profile.";
+        notice.hidden = false;
     }
 
     const name =

@@ -184,7 +184,7 @@ body {
 .page-header h1 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         30px;
@@ -263,7 +263,7 @@ body {
 .summary-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid
@@ -301,7 +301,7 @@ body {
 .summary-card strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         24px;
@@ -312,7 +312,7 @@ body {
 .filter-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid
@@ -362,7 +362,7 @@ body {
         none;
 
     background:
-        white;
+        var(--white);
 
 }
 
@@ -396,7 +396,7 @@ body {
 .product-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid
@@ -417,7 +417,7 @@ body {
         190px;
 
     background:
-        #E9EEF4;
+        var(--light);
 
     display:
         flex;
@@ -481,7 +481,7 @@ body {
 .product-name {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         17px;
@@ -529,7 +529,7 @@ body {
 .vendor-price {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-weight:
         900;
@@ -592,10 +592,10 @@ body {
         8px;
 
     background:
-        white;
+        var(--white);
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-weight:
         800;
@@ -640,7 +640,7 @@ body {
 .status.active {
 
     background:
-        #E8F7EE;
+        var(--soft-success);
 
     color:
         var(--green);
@@ -651,7 +651,7 @@ body {
 .status.inactive {
 
     background:
-        #F1F2F4;
+        var(--soft-neutral);
 
     color:
         var(--muted);
@@ -662,7 +662,7 @@ body {
 .status.out {
 
     background:
-        #FDECEC;
+        var(--soft-danger);
 
     color:
         var(--red);
@@ -677,7 +677,7 @@ body {
         1 / -1;
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid
@@ -772,7 +772,7 @@ body {
 .modal-content {
 
     background:
-        white;
+        var(--white);
 
     width:
         min(
@@ -815,7 +815,7 @@ body {
 .modal-header h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin-top:
         4px;
@@ -855,7 +855,7 @@ body {
         800;
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin:
         14px 0 6px;
@@ -980,7 +980,7 @@ body {
 .price-preview strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 

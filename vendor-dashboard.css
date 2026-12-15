@@ -318,7 +318,7 @@ a {
 .dashboard-header h1 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size: 28px;
 
@@ -382,7 +382,7 @@ a {
 
 .dashboard-message.error {
 
-    background: #FDECEC;
+    background: var(--soft-danger);
 
     color: var(--red);
 
@@ -391,7 +391,7 @@ a {
 
 .dashboard-message.success {
 
-    background: #E8F7EE;
+    background: var(--soft-success);
 
     color: var(--green);
 
@@ -405,7 +405,7 @@ a {
 .store-header-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -448,7 +448,7 @@ a {
 .store-header-card h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin:
         5px 0;
@@ -473,7 +473,7 @@ a {
 .store-status {
 
     background:
-        #E8F7EE;
+        var(--soft-success);
 
     color:
         var(--green);
@@ -517,7 +517,7 @@ a {
 .stat-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -557,7 +557,7 @@ a {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         25px;
@@ -648,10 +648,10 @@ a {
 .wallet-button {
 
     background:
-        white;
+        var(--white);
 
     color:
-        var(--navy);
+        var(--heading);
 
     padding:
         10px 14px;
@@ -751,7 +751,7 @@ a {
 .section-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -802,7 +802,7 @@ a {
 .section-heading h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         19px;
@@ -894,10 +894,10 @@ a {
         38px;
 
     background:
-        #EEF1F8;
+        var(--light);
 
     color:
-        var(--navy);
+        var(--heading);
 
     border-radius:
         9px;
@@ -923,7 +923,7 @@ a {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         12px;
@@ -992,7 +992,7 @@ a {
 .order-row strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         11px;
@@ -1029,10 +1029,10 @@ a {
         900;
 
     background:
-        #EEF1F8;
+        var(--light);
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -1084,7 +1084,7 @@ a {
         hidden;
 
     background:
-        white;
+        var(--white);
 
 }
 
@@ -1101,7 +1101,7 @@ a {
         cover;
 
     background:
-        #E9EEF4;
+        var(--light);
 
 }
 
@@ -1117,7 +1117,7 @@ a {
 .product-card-body h3 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         12px;
@@ -1210,10 +1210,10 @@ a {
             0;
 
         background:
-            white;
+            var(--white);
 
         color:
-            var(--navy);
+            var(--heading);
 
         font-size:
             22px;

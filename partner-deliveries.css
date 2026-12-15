@@ -170,7 +170,7 @@ body {
 .page-heading h1 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         28px;
@@ -195,10 +195,10 @@ body {
         1px solid var(--navy);
 
     background:
-        white;
+        var(--white);
 
     color:
-        var(--navy);
+        var(--heading);
 
     padding:
         11px 17px;
@@ -243,7 +243,7 @@ body {
 .section-title h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         20px;
@@ -254,7 +254,7 @@ body {
 .status-badge {
 
     background:
-        #E8F7EE;
+        var(--soft-success);
 
     color:
         var(--success);
@@ -280,7 +280,7 @@ body {
 .tracking-panel {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -358,7 +358,7 @@ body {
 .route-box strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         15px;
@@ -434,7 +434,7 @@ body {
 .meta-item strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -470,7 +470,7 @@ body {
 .tracking-header h3 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin-bottom:
         5px;
@@ -543,7 +543,7 @@ body {
         13px;
 
     color:
-        var(--navy);
+        var(--heading);
 
     word-break:
         break-all;
@@ -565,7 +565,7 @@ body {
 .action-card h3 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin-bottom:
         6px;
@@ -712,7 +712,7 @@ body {
         15px;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-weight:
         700;
@@ -785,7 +785,7 @@ body {
 .delivery-card h3 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         16px;
@@ -864,7 +864,7 @@ body {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         13px;
@@ -915,7 +915,7 @@ body {
         900;
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -943,7 +943,7 @@ body {
         12px 15px;
 
     background:
-        #FFF3F3;
+        var(--soft-danger);
 
     color:
         var(--red);
@@ -1000,7 +1000,7 @@ body {
         );
 
     background:
-        white;
+        var(--white);
 
     border-radius:
         18px;
@@ -1043,7 +1043,7 @@ body {
 .modal-card h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     margin-bottom:
         20px;
@@ -1090,7 +1090,7 @@ body {
 .detail-row strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 

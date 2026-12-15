@@ -7,8 +7,8 @@
 
 body {
     font-family: Arial, sans-serif;
-    background: #F5F7FA;
-    color: #081B5A;
+    background: var(--light);
+    color: var(--heading);
     min-height: 100vh;
 }
 
@@ -62,7 +62,7 @@ body {
 
 
 .delivery-card {
-    background: white;
+    background: var(--white);
     border-radius: 18px;
     padding: 30px;
     box-shadow: 0 8px 30px rgba(8,27,90,.08);
@@ -97,7 +97,7 @@ body {
 
 
 .page-heading p {
-    color: #777;
+    color: var(--muted);
     font-size: 14px;
 }
 
@@ -126,7 +126,7 @@ textarea {
     padding: 14px;
     font-size: 15px;
     outline: none;
-    background: white;
+    background: var(--white);
 }
 
 
@@ -167,7 +167,7 @@ textarea:focus {
     top: 100%;
     left: 0;
     width: 100%;
-    background: white;
+    background: var(--white);
     border: 1px solid #ddd;
     border-radius: 0 0 10px 10px;
     z-index: 100;
@@ -186,14 +186,14 @@ textarea:focus {
 
 
 .suggestion:hover {
-    background: #F5F7FA;
+    background: var(--light);
 }
 
 
 .location-help {
     display: block;
     margin-top: 8px;
-    color: #666;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.5;
 }
@@ -203,7 +203,7 @@ textarea:focus {
     margin: 30px 0 15px;
     font-size: 17px;
     font-weight: bold;
-    color: #081B5A;
+    color: var(--heading);
 }
 
 
@@ -259,7 +259,7 @@ textarea:focus {
 
 
 .method-content small {
-    color: #777;
+    color: var(--muted);
     line-height: 1.4;
 }
 
@@ -321,7 +321,7 @@ textarea:focus {
 .price-box span {
     display: block;
     font-size: 11px;
-    color: #777;
+    color: var(--muted);
     margin-bottom: 5px;
 }
 
@@ -356,7 +356,7 @@ textarea:focus {
 
 .price-box {
     margin-top: 20px;
-    background: #F5F7FA;
+    background: var(--light);
     border-radius: 12px;
     padding: 18px;
     display: flex;

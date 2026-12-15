@@ -203,7 +203,7 @@ body {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         12px;
@@ -356,7 +356,7 @@ button:disabled {
 .status-row h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         21px;
@@ -455,7 +455,7 @@ button:disabled {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         12px;
@@ -469,7 +469,7 @@ button:disabled {
 .delivery-card h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         19px;
@@ -520,7 +520,7 @@ button:disabled {
         block;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         13px;
@@ -576,7 +576,7 @@ button:disabled {
         35px;
 
     background:
-        #D6DCEB;
+        var(--soft-neutral);
 
     margin:
         4px 0 4px 5px;
@@ -596,7 +596,7 @@ button:disabled {
 .notice-card strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         14px;

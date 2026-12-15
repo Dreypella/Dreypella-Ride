@@ -66,7 +66,7 @@ button {
         var(--navy);
 
     color:
-        var(--white);
+        #FFFFFF;
 
     display: flex;
 
@@ -93,7 +93,7 @@ button {
         rgba(255,255,255,.08);
 
     color:
-        var(--white);
+        #FFFFFF;
 
     text-decoration: none;
 
@@ -289,7 +289,7 @@ button {
 .result-card h1 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         25px;
@@ -382,7 +382,7 @@ button {
         );
 
     color:
-        var(--white);
+        #FFFFFF;
 
 }
 
@@ -476,7 +476,7 @@ button {
         5px;
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         11px;
@@ -594,7 +594,7 @@ button {
         var(--red);
 
     color:
-        var(--white);
+        #FFFFFF;
 
     font-size:
         12px;

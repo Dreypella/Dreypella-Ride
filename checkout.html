@@ -18,7 +18,7 @@
     <style>
 
         .checkout-page {
-            background: #F5F7FA;
+            background:var(--background, #F5F7FA);
             min-height: 80vh;
             padding: 40px 0 70px;
         }
@@ -29,40 +29,40 @@
         }
 
         .checkout-card {
-            background: #FFFFFF;
+            background:var(--white, #FFFFFF);
             border-radius: 18px;
             padding: 28px;
-            border: 1px solid #E5E7EB;
+            border:1px solid var(--border, #E5E7EB);
             box-shadow: 0 10px 30px rgba(8,27,90,.07);
         }
 
         .checkout-card h1,
         .checkout-card h2 {
-            color: #081B5A;
+            color:var(--heading, #081B5A);
         }
 
         .checkout-intro {
-            color: #6B7280;
+            color:var(--muted, #6B7280);
             margin-bottom: 24px;
         }
 
         .back-link {
             display: inline-block;
             margin-bottom: 18px;
-            color: #081B5A;
+            color:var(--heading, #081B5A);
             font-size: 13px;
             font-weight: 700;
         }
 
         .booking-summary {
-            background: #F5F7FA;
+            background:var(--background, #F5F7FA);
             border-radius: 12px;
             padding: 20px;
             margin-bottom: 26px;
         }
 
         .summary-route {
-            color: #081B5A;
+            color:var(--heading, #081B5A);
             font-size: 20px;
             font-weight: 800;
             margin-bottom: 16px;
@@ -73,27 +73,27 @@
             justify-content: space-between;
             gap: 20px;
             padding: 11px 0;
-            border-bottom: 1px solid #E5E7EB;
+            border-bottom:1px solid var(--border, #E5E7EB);
         }
 
         .summary-row:last-child {
-            border-bottom: none;
+            border-bottom:none;
         }
 
         .summary-row span {
-            color: #6B7280;
+            color:var(--muted, #6B7280);
             font-size: 13px;
         }
 
         .summary-row strong {
-            color: #081B5A;
+            color:var(--heading, #081B5A);
             text-align: right;
             overflow-wrap: anywhere;
         }
 
         .section-label {
             display: block;
-            color: #E31B23;
+            color:var(--red, #E31B23);
             font-size: 11px;
             font-weight: 800;
             letter-spacing: 1px;
@@ -118,30 +118,30 @@
             align-items: flex-start;
             gap: 12px;
             padding: 16px;
-            border: 1px solid #D1D5DB;
+            border:1px solid var(--border, #E5E7EB);
             border-radius: 12px;
             cursor: pointer;
             transition: border-color .15s ease;
         }
 
         .payment-option:hover {
-            border-color: #081B5A;
+            border-color:var(--navy, #081B5A);
         }
 
         .payment-option input {
             margin-top: 4px;
-            accent-color: #E31B23;
+            accent-color:var(--red, #E31B23);
         }
 
         .payment-option strong {
             display: block;
-            color: #081B5A;
+            color:var(--heading, #081B5A);
             margin-bottom: 4px;
         }
 
         .payment-option span {
             display: block;
-            color: #6B7280;
+            color:var(--muted, #6B7280);
             font-size: 13px;
             line-height: 1.5;
         }
@@ -149,10 +149,10 @@
         .payment-note {
             margin-top: 16px;
             padding: 14px;
-            background: #FFF8E1;
-            border: 1px solid #F3D37A;
+            background:var(--soft-warning, #FFF7E6);
+            border:1px solid var(--border, #E5E7EB);
             border-radius: 10px;
-            color: #6B4E00;
+            color:var(--orange, #D97706);
             font-size: 13px;
             line-height: 1.5;
         }
@@ -161,10 +161,10 @@
             width: 100%;
             min-height: 50px;
             margin-top: 22px;
-            border: none;
+            border:none;
             border-radius: 10px;
-            background: #E31B23;
-            color: #FFFFFF;
+            background:var(--red, #E31B23);
+            color:#FFFFFF;
             font-weight: 800;
             cursor: pointer;
         }
@@ -187,20 +187,20 @@
         }
 
         .checkout-message.error {
-            background: #FEE2E2;
-            color: #991B1B;
+            background:var(--soft-danger, #FDECEC);
+            color:var(--red, #E31B23);
         }
 
         .checkout-message.success {
-            background: #DCFCE7;
-            color: #166534;
+            background:var(--soft-success, #E8F7EE);
+            color:var(--green, #16803C);
         }
 
         .loading-state,
         .empty-state {
             text-align: center;
             padding: 30px 10px;
-            color: #6B7280;
+            color:var(--muted, #6B7280);
         }
 
         @media (max-width: 600px) {
@@ -236,6 +236,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="app-shell.css">
 <script>try{if(localStorage.getItem("dreypella-theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
+<link rel="icon" type="image/png" href="favicon.png">
 </head>
 
 

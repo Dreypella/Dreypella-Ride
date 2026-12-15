@@ -152,7 +152,7 @@ button {
 .payment-card {
 
     background:
-        white;
+        var(--white);
 
     border:
         1px solid var(--border);
@@ -192,10 +192,10 @@ button {
         14px;
 
     background:
-        #EEF1F8;
+        var(--light);
 
     color:
-        var(--navy);
+        var(--heading);
 
     display:
         flex;
@@ -221,7 +221,7 @@ button {
         20px;
 
     color:
-        var(--navy);
+        var(--heading);
 
 }
 
@@ -287,7 +287,7 @@ button {
 .summary-row strong {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         12px;
@@ -530,10 +530,10 @@ button {
         11px;
 
     background:
-        white;
+        var(--white);
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-weight:
         900;
@@ -603,7 +603,7 @@ button {
         min(380px,100%);
 
     background:
-        white;
+        var(--white);
 
     border-radius:
         18px;
@@ -632,7 +632,7 @@ button {
         50%;
 
     background:
-        #E8F7EE;
+        var(--soft-success);
 
     color:
         var(--green);
@@ -658,7 +658,7 @@ button {
 .modal-box h2 {
 
     color:
-        var(--navy);
+        var(--heading);
 
     font-size:
         21px;
