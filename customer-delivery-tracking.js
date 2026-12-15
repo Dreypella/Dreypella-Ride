@@ -11,6 +11,8 @@
 let unsubscribeTracking = null;
 
 let deliveryReference = null;
+let trackingMap = null;
+let trackingMapLayers = [];
 
 
 /*
@@ -217,6 +219,64 @@ function startTracking() {
 
 }
 
+
+function coordinatePair(location) {
+    if (!location) return null;
+    const lat = Number(location.latitude ?? location.lat);
+    const lng = Number(location.longitude ?? location.lon ?? location.lng);
+    return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null;
+}
+
+function renderTrackingMap(delivery, tracking) {
+    const element = document.getElementById("liveMap");
+    if (!element || !window.L) return;
+
+    if (!trackingMap) {
+        trackingMap = L.map(element, { scrollWheelZoom: false }).setView([7.85, 3.93], 13);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(trackingMap);
+    }
+
+    trackingMapLayers.forEach(layer => trackingMap.removeLayer(layer));
+    trackingMapLayers = [];
+
+    const pickup = coordinatePair(delivery.pickup);
+    const destinations = Array.isArray(delivery.destinations) && delivery.destinations.length
+        ? delivery.destinations.map(item => coordinatePair(item?.destination || item)).filter(Boolean)
+        : [coordinatePair(delivery.destination)].filter(Boolean);
+    const partner = coordinatePair(tracking);
+
+    const points = [];
+    if (pickup) {
+        points.push(pickup);
+        trackingMapLayers.push(L.marker(pickup).addTo(trackingMap).bindPopup("Pickup"));
+    }
+    destinations.forEach((point, index) => {
+        points.push(point);
+        trackingMapLayers.push(L.marker(point).addTo(trackingMap).bindPopup("Destination " + (index + 1)));
+    });
+    if (partner) {
+        points.push(partner);
+        trackingMapLayers.push(L.marker(partner).addTo(trackingMap).bindPopup("Delivery partner"));
+    }
+    if (points.length > 1) {
+        const route = L.polyline(points, { color: "#E31B23", weight: 4, opacity: .85 }).addTo(trackingMap);
+        trackingMapLayers.push(route);
+    }
+    if (points.length) {
+        trackingMap.fitBounds(L.latLngBounds(points), { padding: [28, 28], maxZoom: 16 });
+        mapMessage.style.display = partner ? "none" : "block";
+        mapMessage.textContent = partner
+            ? "Live partner location shown on the map."
+            : "Route locations shown. Waiting for the partner's live GPS.";
+    } else {
+        mapMessage.style.display = "block";
+        mapMessage.textContent = "Location coordinates are not available for this delivery yet.";
+    }
+    window.setTimeout(() => trackingMap.invalidateSize(), 100);
+}
 
 /*
     RENDER DELIVERY
@@ -459,8 +519,8 @@ function renderGPS(
     delivery
 ) {
 
-    const tracking =
-        delivery.tracking;
+    const tracking = delivery.tracking;
+    renderTrackingMap(delivery, tracking);
 
 
     if (
