@@ -1253,7 +1253,7 @@ checkoutButton.addEventListener(
         */
 
         window.location.href =
-            "marketplace-checkout.html";
+            "customer-checkout.html";
 
     }
 );
