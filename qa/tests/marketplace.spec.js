@@ -24,7 +24,8 @@ test.describe('Dreypella Ride — Marketplace', () => {
           { id: 'slide-one', data: () => ({ status: 'APPROVED', marketplaceSlideEnabled: true, name: 'Featured Food', category: 'FOOD', vendorPrice: 1200, stockQuantity: 5 }) },
           { id: 'slide-two', data: () => ({ status: 'APPROVED', marketplaceSlideEnabled: true, name: 'Featured Shoes', category: 'SHOES', vendorPrice: 4500, stockQuantity: 3 }) },
           { id: 'not-approved', data: () => ({ status: 'PENDING', marketplaceSlideEnabled: true, name: 'Unapproved item' }) },
-          { id: 'not-featured', data: () => ({ status: 'APPROVED', marketplaceSlideEnabled: false, name: 'Hidden item' }) }
+          { id: 'not-featured', data: () => ({ status: 'APPROVED', marketplaceSlideEnabled: false, name: 'Hidden item' }) },
+          { id: 'expired-offer', data: () => ({ status: 'APPROVED', marketplaceSlideEnabled: true, name: 'Expired offer', offerEndsAt: '2020-01-01T00:00:00Z' }) }
         ];
         window.firebase = {
           auth: () => ({ currentUser: null, onAuthStateChanged: () => {} }),
