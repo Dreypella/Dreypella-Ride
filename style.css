@@ -1315,3 +1315,87 @@ img {
         12px;
 
 }
+
+
+/* Focused, uncluttered homepage layout. */
+.home-hero {
+    padding: 92px 0 88px;
+    background:
+        radial-gradient(circle at 88% 15%, rgba(227, 27, 35, .08), transparent 30%),
+        linear-gradient(135deg, #F5F7FA 0%, #FFFFFF 72%);
+}
+.home-hero-content {
+    max-width: 850px;
+    margin: 0 auto;
+    text-align: center;
+}
+.home-hero .hero-label {
+    margin-bottom: 20px;
+}
+.home-hero h1 {
+    margin-bottom: 22px;
+    font-size: clamp(46px, 7vw, 76px);
+    line-height: .99;
+    letter-spacing: -3px;
+}
+.home-hero h1 span {
+    color: var(--red);
+}
+.home-hero p {
+    max-width: 650px;
+    margin: 0 auto 30px;
+    font-size: 18px;
+}
+.home-hero .hero-buttons {
+    justify-content: center;
+}
+.home-section-intro {
+    color: var(--gray);
+    margin-top: 10px;
+    font-size: 15px;
+}
+.quick-services {
+    padding-top: 68px;
+    padding-bottom: 82px;
+}
+.service-card {
+    min-height: 235px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+.service-card p {
+    flex: 1;
+}
+.service-link {
+    margin-top: 8px;
+}
+.service-card:focus-visible,
+.logo:focus-visible,
+.main-nav a:focus-visible {
+    outline: 3px solid var(--red);
+    outline-offset: 4px;
+}
+@media (max-width: 800px) {
+    .home-hero {
+        padding: 68px 0 64px;
+    }
+    .home-hero h1 {
+        letter-spacing: -2px;
+    }
+}
+@media (max-width: 520px) {
+    .home-hero {
+        padding: 56px 0 50px;
+    }
+    .home-hero p {
+        font-size: 16px;
+    }
+    .quick-services {
+        padding-top: 50px;
+        padding-bottom: 58px;
+    }
+    .service-card {
+        min-height: 0;
+    }
+}
