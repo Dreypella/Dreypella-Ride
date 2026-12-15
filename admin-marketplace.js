@@ -854,6 +854,23 @@ function renderProducts() {
 
 
                     ${
+                        status === "APPROVED"
+                        ?
+                        `
+                        <button
+                            class="action-button ${product.marketplaceSlideEnabled === true ? "reject" : "approve"}"
+                            data-action="${product.marketplaceSlideEnabled === true ? "remove-marketplace-slide" : "feature-marketplace-slide"}"
+                            data-id="${product.id}"
+                        >
+                            ${product.marketplaceSlideEnabled === true ? "REMOVE FROM SLIDESHOW" : "FEATURE IN SLIDESHOW"}
+                        </button>
+                        `
+                        :
+                        ""
+                    }
+
+
+                    ${
                         status !== "REJECTED"
                         ?
 
@@ -918,6 +935,9 @@ async function updateProductStatus(
 
             status:
                 status,
+
+            ...(status === "REJECTED" ? { marketplaceSlideEnabled: false } : {}),
+
 
             updatedAt:
                 firebase.firestore
@@ -988,6 +1008,24 @@ async function updateProductStatus(
 
     }
 
+}
+
+
+async function setMarketplaceSlide(productId, enabled) {
+    const product = productsCache.find(function(item) { return item.id === productId; });
+    if (!product || normalizeStatus(product.status || "PENDING") !== "APPROVED") {
+        alert("Only approved products can be featured in the Marketplace slideshow.");
+        return;
+    }
+    try {
+        await db.collection("products").doc(productId).update({
+            marketplaceSlideEnabled: enabled,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+    } catch (error) {
+        console.error("Marketplace slideshow update failed:", error);
+        alert("Unable to update the Marketplace slideshow.");
+    }
 }
 
 
@@ -1774,6 +1812,15 @@ document.addEventListener(
                 "APPROVED"
             );
 
+        }
+
+
+        if (action === "feature-marketplace-slide") {
+            await setMarketplaceSlide(id, true);
+        }
+
+        if (action === "remove-marketplace-slide") {
+            await setMarketplaceSlide(id, false);
         }
 
 
