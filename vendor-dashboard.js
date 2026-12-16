@@ -273,7 +273,7 @@ async function loadVendor(user) {
             ? "Your vendor application was not approved. Please contact Dreypella Support if you need help."
             : "Your vendor application is awaiting administrator approval. You can complete your store details while you wait.";
         showDashboardMessage(message, "warning");
-        document.querySelectorAll('a.add-product-button, .vendor-page-nav a[href="vendor-products.html"], .vendor-page-nav a[href="vendor-orders.html"], .vendor-page-nav a[href="vendor-wallet.html"]').forEach(link => link.hidden = true);
+        document.querySelectorAll('a.add-product-button, a[href="vendor-products.html"], a[href="vendor-orders.html"], a[href="vendor-wallet.html"]').forEach(link => link.hidden = true);
         return false;
     }
     return true;
@@ -319,8 +319,7 @@ function renderVendor(user) {
 
 
     const status =
-        currentVendor.status ||
-        "PENDING";
+        String(currentVendor.status || currentVendor.applicationStatus || "PENDING").toUpperCase();
 
 
     storeStatus.textContent =
@@ -1121,15 +1120,14 @@ function showDashboardMessage(
         type;
 
 
-    setTimeout(
-        function() {
-
-            dashboardMessage.className =
-                "dashboard-message";
-
-        },
-        5000
-    );
+    if (type !== "warning") {
+        setTimeout(
+            function() {
+                dashboardMessage.className = "dashboard-message";
+            },
+            5000
+        );
+    }
 
 }
 
