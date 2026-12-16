@@ -1441,8 +1441,9 @@ async function loadVendors() {
                     if (typeof createAuditLog === "function") {
                         await createAuditLog("VENDOR_" + nextStatus, "Vendor " + vendorId + " application " + nextStatus.toLowerCase() + ".");
                     }
-                    if (message) message.textContent = "Vendor application " + nextStatus.toLowerCase() + ".";
                     await loadVendors();
+                    const refreshedMessage = document.getElementById("vendorReviewMessage");
+                    if (refreshedMessage) refreshedMessage.textContent = "Vendor application " + nextStatus.toLowerCase() + ".";
                 } catch (error) {
                     console.error("Vendor review failed:", error);
                     if (message) message.textContent = error.message || "Unable to update vendor application.";
