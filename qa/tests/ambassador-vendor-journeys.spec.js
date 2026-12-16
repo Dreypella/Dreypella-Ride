@@ -26,6 +26,8 @@ test.describe('Dreypella Ride — Ambassador and vendor journeys', () => {
     const response = await request.get('./admin.html', { failOnStatusCode: false });
     expect(response.status()).toBeLessThan(400);
 
+    await page.route('**/firebase-*.js', route => route.abort());
+    await page.route('**/firebase-config.js', route => route.abort());
     await page.route('**/admin.js', route => route.abort());
     await page.route('**/auth-guard.js', route => route.abort());
     await page.goto('./admin.html', { waitUntil: 'domcontentloaded' });
