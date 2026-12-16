@@ -235,8 +235,9 @@ function redirectUser(role) {
 
         case "SUPPORT":
 
+            // The public support workspace is the implemented support entry point.
             window.location.href =
-                "support-dashboard.html";
+                "support.html";
 
             break;
 
