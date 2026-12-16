@@ -50,6 +50,8 @@ test('vendors cannot publish their own products in the Marketplace slideshow', (
   const updateRule = products.slice(products.indexOf('allow update:'), products.indexOf('allow delete:'));
 
   expect(createRule).toContain('!request.resource.data.keys().hasAny(["marketplaceSlideEnabled", "marketplaceSlideOrder"])');
+  expect(createRule).toContain('get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.status == "APPROVED"');
+  expect(updateRule).toContain('get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.status == "APPROVED"');
   expect(updateRule).not.toContain('"marketplaceSlideEnabled"');
   expect(updateRule).not.toContain('"marketplaceSlideOrder"');
   expect(updateRule).toContain('request.resource.data.status == "PENDING_REVIEW"');
