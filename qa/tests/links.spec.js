@@ -101,6 +101,20 @@ test('literal JavaScript page redirects point to implemented pages', async () =>
   expect(missing, 'Missing JavaScript redirect targets:\n' + missing.join('\n')).toEqual([]);
 });
 
+test('every published HTML page responds without a 4xx or 5xx status', async ({ request }) => {
+  const root = path.resolve(__dirname, '../..');
+  const pages = collectHtmlFiles(root);
+  const failures = [];
+
+  for (const pageFile of pages) {
+    const relative = path.relative(root, pageFile).split(path.sep).join('/');
+    const response = await request.get('./' + relative, { failOnStatusCode: false });
+    if (response.status() >= 400) failures.push(response.status() + ' ' + relative);
+  }
+
+  expect(failures, 'Pages returning HTTP errors:\\n' + failures.join('\\n')).toEqual([]);
+});
+
 test('homepage local links do not return 404/4xx/5xx', async ({ page, request }) => {
   await page.goto('./', { waitUntil: 'domcontentloaded' });
 
