@@ -67,7 +67,10 @@ function updatePartnerAgreementVisibility() {
     }
 }
 
-const requestedRole = new URLSearchParams(window.location.search).get("role");
+const registrationParams = new URLSearchParams(window.location.search);
+const requestedRole = registrationParams.get("role");
+const incomingReferralCode = registrationParams.get("ref") || registrationParams.get("referralCode");
+if (incomingReferralCode) referralInput.value = incomingReferralCode.trim().toUpperCase();
 if (requestedRole && Array.from(roleInput.options).some(option => option.value === requestedRole.toUpperCase())) {
     roleInput.value = requestedRole.toUpperCase();
 }
