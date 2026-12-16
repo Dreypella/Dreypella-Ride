@@ -46,8 +46,8 @@ test('all local page assets point to existing files', async () => {
   for (const pageFile of pages) {
     const html = fs.readFileSync(pageFile, 'utf8');
     const references = [
-      ...html.matchAll(/\\b(?:src|href)="([^"]+)"/gi),
-      ...html.matchAll(/\\b(?:src|href)='([^']+)'/gi)
+      ...html.matchAll(/\b(?:src|href)="([^"]+)"/gi),
+      ...html.matchAll(/\b(?:src|href)='([^']+)'/gi)
     ].map(match => match[1]);
 
     for (const reference of references) {
@@ -63,7 +63,7 @@ test('all local page assets point to existing files', async () => {
     }
   }
 
-  expect(missing, 'Missing local assets:\\n' + missing.join('\\n')).toEqual([]);
+  expect(missing, 'Missing local assets:\n' + missing.join('\n')).toEqual([]);
 });
 
 test('literal JavaScript page redirects point to implemented pages', async () => {
@@ -81,7 +81,7 @@ test('literal JavaScript page redirects point to implemented pages', async () =>
 
   collectScripts(root);
   const missing = [];
-  const redirectPattern = /(?:window\\.)?location\\.(?:href|replace)\\s*(?:=|\\()\\s*["'`]([^"'`]+\\.html(?:[?#][^"'`]*)?)/g;
+  const redirectPattern = /(?:window\.)?location\.(?:href|replace)\s*(?:=|\()\s*["'`]([^"'`]+\.html(?:[?#][^"'`]*)?)/g;
 
   for (const scriptFile of files) {
     const source = fs.readFileSync(scriptFile, 'utf8');
@@ -98,7 +98,7 @@ test('literal JavaScript page redirects point to implemented pages', async () =>
     }
   }
 
-  expect(missing, 'Missing JavaScript redirect targets:\\n' + missing.join('\\n')).toEqual([]);
+  expect(missing, 'Missing JavaScript redirect targets:\n' + missing.join('\n')).toEqual([]);
 });
 
 test('homepage local links do not return 404/4xx/5xx', async ({ page, request }) => {
