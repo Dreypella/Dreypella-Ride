@@ -19,8 +19,13 @@ auth.onAuthStateChanged(async user => {
         return;
     }
 
-    vendorRef = db.collection("vendors").doc(user.uid);
     try {
+        const profileSnapshot = await db.collection("users").doc(user.uid).get();
+        if (!profileSnapshot.exists || profileSnapshot.data().role !== "VENDOR") {
+            window.location.replace("customer-dashboard.html");
+            return;
+        }
+        vendorRef = db.collection("vendors").doc(user.uid);
         const snapshot = await vendorRef.get();
         if (!snapshot.exists) {
             throw new Error("Your vendor profile has not been created yet.");
