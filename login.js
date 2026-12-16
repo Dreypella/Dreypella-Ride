@@ -144,7 +144,7 @@ function redirectUser(role) {
 
             if (
                 requestedTarget.origin === window.location.origin &&
-                targetPage === "customer-checkout.html"
+                ["customer-checkout.html", "customer-cart.html"].includes(targetPage)
             ) {
                 window.location.replace(requestedTarget.href);
                 return;
