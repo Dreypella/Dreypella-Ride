@@ -20,6 +20,10 @@ test.describe('Dreypella Ride — Ambassador and vendor journeys', () => {
     await page.goto('./earn.html', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('a[href="register.html?role=AMBASSADOR"]')).toContainText('Become an ambassador');
     await expect(page.locator('a[href="register.html?role=VENDOR"]')).toContainText('Join the network');
+    for (const role of ['WALKER', 'RIDER', 'DRIVER']) {
+      await expect(page.locator('a[href="register.html?role=' + role + '"]')).toHaveCount(1);
+    }
+    await expect(page.locator('a[href="contact.html"]').filter({ hasText: 'Contact Dreypella' })).toHaveCount(3);
   });
 
   test('admin workspace includes vendor review and ambassador oversight sections', async ({ page, request }) => {
