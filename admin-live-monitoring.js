@@ -37,6 +37,7 @@ let deliveries = [];
 let rides = [];
 
 let allOperations = [];
+let deepLinkHandled = false;
 
 let selectedOperation = null;
 let operationsMap = null;
@@ -373,6 +374,16 @@ function rebuildOperations() {
 
     renderOperations();
     renderOperationsMap();
+
+    if (!deepLinkHandled) {
+        const params = new URLSearchParams(window.location.search);
+        const operationId = params.get("operationId");
+        const operationType = String(params.get("type") || "").toUpperCase();
+        if (operationId && ["RIDE", "DELIVERY"].includes(operationType) && allOperations.some(item => item.id === operationId && item.operationType === operationType)) {
+            deepLinkHandled = true;
+            openOperationDetails(operationId, operationType);
+        }
+    }
 
 }
 
