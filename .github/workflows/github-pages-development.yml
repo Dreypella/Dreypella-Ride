@@ -17,11 +17,45 @@ concurrency:
 
 jobs:
   build:
-    name: Build static website
+    name: Test and build static website
     runs-on: ubuntu-latest
     steps:
       - name: Check out development branch
         uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: qa/package-lock.json
+
+      - name: Install browser test dependencies
+        run: npm ci
+        working-directory: qa
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: qa
+
+      - name: Start local website preview
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/dreypella-pages-preview.log 2>&1 &
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/dreypella-pages-preview.log
+          exit 1
+
+      - name: Run page, link, Ambassador and Vendor browser tests
+        run: npm test
+        working-directory: qa
+        env:
+          CI: "true"
+          BASE_URL: http://127.0.0.1:4173/
 
       - name: Prepare website files
         run: |
