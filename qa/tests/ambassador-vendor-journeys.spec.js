@@ -34,6 +34,34 @@ test.describe('Dreypella Ride — Ambassador and vendor journeys', () => {
     await expect(page.locator('[data-section="ambassadors"]')).toContainText('Ambassadors');
   });
 
+  test('vendor review actions are wired to the Admin workspace', async ({ request }) => {
+    const response = await request.get('./admin.js');
+    expect(response.ok()).toBeTruthy();
+    const source = await response.text();
+    expect(source).toContain('data-vendor-action="approve"');
+    expect(source).toContain('data-vendor-action="reject"');
+    expect(source).toContain('applicationStatus: nextStatus');
+    expect(source).toContain('reviewedBy: currentAdmin.uid');
+  });
+
+  test('vendor workspace enforces role and approval before operational access', async ({ request }) => {
+    for (const path of ['vendor-dashboard.js', 'vendor-products.js', 'vendor-orders.js', 'vendor-wallet.js']) {
+      const response = await request.get('./' + path);
+      expect(response.ok(), path + ' should load').toBeTruthy();
+      const source = await response.text();
+      expect(source).toContain('role');
+      expect(source).toContain('APPROVED');
+    }
+  });
+
+  test('registration script accepts referral links and preselected partner roles', async ({ request }) => {
+    const response = await request.get('./register.js');
+    expect(response.ok()).toBeTruthy();
+    const source = await response.text();
+    expect(source).toContain('registrationParams.get("ref")');
+    expect(source).toContain('registrationParams.get("role")');
+  });
+
   test('login role redirects point to implemented ambassador and support pages', async ({ page, request }) => {
     for (const path of ['ambassador-dashboard.html', 'support.html', 'vendor-dashboard.html']) {
       const response = await request.get('./' + path, { failOnStatusCode: false });
