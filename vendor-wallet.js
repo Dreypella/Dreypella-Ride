@@ -13,12 +13,22 @@ auth.onAuthStateChanged(async user => {
     }
 
     try {
+        const profileSnap = await db.collection("users").doc(user.uid).get();
+        if (!profileSnap.exists || profileSnap.data().role !== "VENDOR") {
+            window.location.replace("customer-dashboard.html");
+            return;
+        }
         const vendorSnap = await db.collection("vendors").doc(user.uid).get();
         if (!vendorSnap.exists) {
-            throw new Error("A vendor profile was not found for this account.");
+            window.location.replace("vendor-dashboard.html?application=missing");
+            return;
         }
 
         const vendor = vendorSnap.data();
+        if (!["APPROVED", "ACTIVE"].includes(String(vendor.status || vendor.applicationStatus || "PENDING").toUpperCase())) {
+            window.location.replace("vendor-dashboard.html?application=pending");
+            return;
+        }
         const name = vendor.storeName || vendor.businessName || user.displayName || "Vendor";
         document.getElementById("sidebarVendorName").textContent = name;
         document.getElementById("vendorAvatar").textContent = name.charAt(0).toUpperCase();
