@@ -31,8 +31,7 @@ auth.onAuthStateChanged(function(user) {
 
     if (!user) {
 
-        window.location.href =
-            "admin-login.html";
+        window.location.replace("login.html");
 
         return;
 
@@ -981,8 +980,8 @@ function viewRideDetails(
 ) {
 
     window.location.href =
-        "admin-ride-details.html?id=" +
-        encodeURIComponent(id);
+        "admin-live-monitoring.html?operationId=" +
+        encodeURIComponent(id) + "&type=RIDE";
 
 }
 
@@ -996,8 +995,8 @@ function viewDeliveryDetails(
 ) {
 
     window.location.href =
-        "admin-delivery-details.html?id=" +
-        encodeURIComponent(id);
+        "admin-live-monitoring.html?operationId=" +
+        encodeURIComponent(id) + "&type=DELIVERY";
 
 }
 
