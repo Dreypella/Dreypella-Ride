@@ -27,28 +27,27 @@ const db = firebase.firestore();
    ADMIN AUTHENTICATION
 ===================================================== */
 
-auth.onAuthStateChanged(function(user) {
-
+auth.onAuthStateChanged(async function(user) {
     if (!user) {
-
         window.location.replace("login.html");
-
         return;
-
     }
 
-    /*
-        IMPORTANT:
-        Your admin page should have its own
-        admin authorization/security rules.
-
-        Do not rely on this frontend check
-        alone for security.
-    */
-
-    startRideMonitoring();
-    startDeliveryMonitoring();
-
+    try {
+        const profile = await db.collection("users").doc(user.uid).get();
+        const role = profile.exists ? String(profile.data().role || "").toUpperCase() : "";
+        if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
+            await auth.signOut();
+            window.location.replace("login.html");
+            return;
+        }
+        startRideMonitoring();
+        startDeliveryMonitoring();
+    } catch (error) {
+        console.error("Admin monitoring authorization failed:", error);
+        await auth.signOut();
+        window.location.replace("login.html");
+    }
 });
 
 
