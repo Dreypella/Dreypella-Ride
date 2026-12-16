@@ -207,22 +207,20 @@ auth.onAuthStateChanged(
         }
 
 
-        vendorId =
-            user.uid;
-
+        vendorId = user.uid;
 
         try {
+            const profileSnapshot = await db.collection("users").doc(user.uid).get();
+            if (!profileSnapshot.exists || profileSnapshot.data().role !== "VENDOR") {
+                window.location.replace("customer-dashboard.html");
+                return;
+            }
 
-            await loadVendor(
-                user
-            );
-
+            const approved = await loadVendor(user);
+            if (!approved) return;
 
             startProductListener();
-
-
             startOrderListener();
-
 
         }
         catch(error) {
