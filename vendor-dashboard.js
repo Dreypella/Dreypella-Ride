@@ -259,48 +259,24 @@ async function loadVendor(user) {
             .get();
 
 
-    if (
-        vendorDocument.exists
-    ) {
-
-        currentVendor =
-            vendorDocument.data();
-
-    }
-    else {
-
-        /*
-            If your vendor document
-            uses another structure, the
-            authenticated user's basic
-            information is still used.
-        */
-
-        currentVendor = {
-
-            userId:
-                user.uid,
-
-            storeName:
-                user.displayName ||
-                "Dreypella Vendor",
-
-            email:
-                user.email ||
-                "",
-
-            status:
-                "PENDING"
-
-        };
-
+    if (!vendorDocument.exists) {
+        showDashboardMessage("Your vendor application was not found. Please register as a vendor to continue.", "error");
+        return false;
     }
 
+    currentVendor = vendorDocument.data();
+    renderVendor(user);
 
-    renderVendor(
-        user
-    );
-
+    const status = String(currentVendor.status || currentVendor.applicationStatus || "PENDING").toUpperCase();
+    if (status !== "APPROVED" && status !== "ACTIVE") {
+        const message = status === "REJECTED"
+            ? "Your vendor application was not approved. Please contact Dreypella Support if you need help."
+            : "Your vendor application is awaiting administrator approval. You can complete your store details while you wait.";
+        showDashboardMessage(message, "warning");
+        document.querySelectorAll('a.add-product-button, .vendor-page-nav a[href="vendor-products.html"], .vendor-page-nav a[href="vendor-orders.html"], .vendor-page-nav a[href="vendor-wallet.html"]').forEach(link => link.hidden = true);
+        return false;
+    }
+    return true;
 }
 
 
