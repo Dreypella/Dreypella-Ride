@@ -157,72 +157,27 @@ let categoriesCache = [];
 */
 
 
-auth.onAuthStateChanged(
-    async function(user) {
-
-        if (!user) {
-
-            window.location.href =
-                "admin-login.html";
-
-            return;
-
-        }
-
-
-        /*
-            IMPORTANT:
-
-            Replace this check with your
-            existing admin-role structure
-            if your project already has one.
-        */
-
-
-        try {
-
-            const adminDoc =
-                await db
-                    .collection("admins")
-                    .doc(user.uid)
-                    .get();
-
-
-            if (
-                !adminDoc.exists
-            ) {
-
-                console.error(
-                    "User is not an administrator."
-                );
-
-
-                await auth.signOut();
-
-
-                window.location.href =
-                    "admin-login.html";
-
-
-                return;
-
-            }
-
-
-            initializeAdminMarketplace();
-
-        }
-        catch(error) {
-
-            console.error(
-                "Admin verification error:",
-                error
-            );
-
-        }
-
+auth.onAuthStateChanged(async function(user) {
+    if (!user) {
+        window.location.replace("login.html?returnUrl=admin-marketplace.html");
+        return;
     }
-);
+
+    try {
+        const profile = await db.collection("users").doc(user.uid).get();
+        const role = profile.exists ? profile.data().role : "";
+        if (!["ADMIN", "SUPER_ADMIN"].includes(role)) {
+            await auth.signOut();
+            window.location.replace("login.html");
+            return;
+        }
+        initializeAdminMarketplace();
+    } catch (error) {
+        console.error("Admin verification error:", error);
+        await auth.signOut();
+        window.location.replace("login.html");
+    }
+});
 
 
 /*
