@@ -136,6 +136,8 @@ async function initializeAdmin() {
 
     await loadVendors();
 
+    await loadAmbassadors();
+
     await loadWithdrawals();
 
     await loadSupport();
@@ -1303,6 +1305,64 @@ async function loadPartners() {
 
     }
 
+}
+
+
+// =====================================================
+// CAMPUS AMBASSADORS
+// =====================================================
+
+async function loadAmbassadors() {
+    const container = document.getElementById("ambassadorsTable");
+    if (!container) return;
+
+    try {
+        const [usersSnapshot, referralsSnapshot] = await Promise.all([
+            dreypellaDB.collection("users").where("role", "==", "AMBASSADOR").get(),
+            dreypellaDB.collection("referrals").get()
+        ]);
+
+        if (usersSnapshot.empty) {
+            container.innerHTML = "<p>No campus ambassadors have registered yet.</p>";
+            return;
+        }
+
+        const referralCounts = {};
+        referralsSnapshot.docs.forEach(doc => {
+            const referral = doc.data();
+            const referrerId = referral.referrerUserId;
+            if (!referrerId) return;
+            referralCounts[referrerId] = (referralCounts[referrerId] || 0) + 1;
+        });
+
+        const ambassadors = usersSnapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+        })).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+
+        container.innerHTML = `
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Ambassador</th><th>Email</th><th>Phone</th><th>Referral code</th><th>Sign-ups</th><th>Account</th></tr></thead>
+              <tbody>
+                ${ambassadors.map(person => `
+                  <tr>
+                    <td>${escapeHTML(person.name || "—")}</td>
+                    <td>${escapeHTML(person.email || "—")}</td>
+                    <td>${escapeHTML(person.phone || "—")}</td>
+                    <td>${escapeHTML(person.referralCode || "Not issued")}</td>
+                    <td>${referralCounts[person.id] || 0}</td>
+                    <td>${escapeHTML(person.accountStatus || "ACTIVE")}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+    } catch (error) {
+        console.error("Ambassador administration error:", error);
+        container.innerHTML = "Unable to load ambassador records.";
+    }
 }
 
 
