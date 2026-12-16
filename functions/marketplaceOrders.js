@@ -132,7 +132,7 @@ async function createMarketplaceOrder(data, context) {
         const vendorId = products[0].product.vendorId;
         const vendorRef = db.collection("vendors").doc(vendorId);
         const vendorSnapshot = await transaction.get(vendorRef);
-        if (!vendorSnapshot.exists || String(vendorSnapshot.data().status || "").toUpperCase() !== "APPROVED") {
+        if (!vendorSnapshot.exists || !["APPROVED", "ACTIVE"].includes(String(vendorSnapshot.data().status || "").toUpperCase())) {
             throw new HttpsError("failed-precondition", "This vendor is not currently approved to receive orders.");
         }
         const vendor = vendorSnapshot.data();
