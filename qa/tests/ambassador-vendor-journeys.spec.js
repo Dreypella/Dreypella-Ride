@@ -34,6 +34,8 @@ test.describe('Dreypella Ride — Ambassador and vendor journeys', () => {
     await expect(page.locator('#vendorsTable')).toBeAttached();
     await expect(page.locator('#ambassadorsTable')).toBeAttached();
     await expect(page.locator('[data-section="ambassadors"]')).toContainText('Ambassadors');
+    await expect(page.locator('a[href="admin-commerce.html"]')).toContainText('Orders & Commerce');
+    await expect(page.locator('a[href="admin-wallet.html"]')).toContainText('Wallet Management');
   });
 
   test('vendor review actions are wired to the Admin workspace', async ({ request }) => {
