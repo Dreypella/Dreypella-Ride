@@ -169,20 +169,28 @@ let allProducts = [];
    ========================================= */
 
 auth.onAuthStateChanged(
-    function(user) {
-
+    async function(user) {
         if (!user) {
-
-            window.location.href =
-                "login.html";
-
+            window.location.href = "login.html";
             return;
-
         }
-
-
-        loadProducts();
-
+        try {
+            const profile = await db.collection("users").doc(user.uid).get();
+            const vendor = await db.collection("vendors").doc(user.uid).get();
+            if (!profile.exists || profile.data().role !== "VENDOR") {
+                window.location.replace("customer-dashboard.html");
+                return;
+            }
+            const status = vendor.exists ? String(vendor.data().status || vendor.data().applicationStatus || "PENDING").toUpperCase() : "MISSING";
+            if (!vendor.exists || !["APPROVED", "ACTIVE"].includes(status)) {
+                window.location.replace("vendor-dashboard.html?application=" + encodeURIComponent(status.toLowerCase()));
+                return;
+            }
+            loadProducts();
+        } catch (error) {
+            console.error("Vendor access verification failed:", error);
+            productsGrid.innerHTML = '<div class="empty">Unable to verify vendor access. Please try again.</div>';
+        }
     }
 );
 
