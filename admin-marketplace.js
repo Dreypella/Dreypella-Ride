@@ -2226,7 +2226,7 @@ document
                 await auth.signOut();
 
                 window.location.href =
-                    "admin-login.html";
+                    "login.html";
 
             }
             catch(error) {
