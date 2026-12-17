@@ -172,6 +172,16 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && request.auth.uid == userId
         && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          "uid", "name", "email", "phone", "role",
+          "referralCode", "referredBy", "referredByCode",
+          "accountStatus", "verificationStatus", "emailVerified",
+          "phoneVerified", "profileCompleted", "termsAccepted",
+          "termsVersion", "termsAcceptedAt", "privacyAccepted",
+          "privacyVersion", "privacyAcceptedAt", "partnerAgreementAccepted",
+          "partnerAgreementVersion", "partnerAgreementAcceptedAt",
+          "agreementRole", "createdAt", "updatedAt"
+        ])
         && request.resource.data.role in [
           "CUSTOMER",
           "AMBASSADOR",
