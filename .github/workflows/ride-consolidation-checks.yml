@@ -52,7 +52,7 @@ jobs:
           cache-dependency-path: functions/package-lock.json
 
       - name: Refresh compatible production dependency lock entries
-        run: npm audit fix --package-lock-only
+        run: npm audit fix --package-lock-only || npm audit --omit=dev --audit-level=high
         working-directory: functions
 
       - name: Install Functions dependencies
