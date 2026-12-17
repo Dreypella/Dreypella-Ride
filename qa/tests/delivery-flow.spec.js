@@ -5,7 +5,7 @@ test.describe('Dreypella Ride — Delivery booking', () => {
     await page.route('https://www.gstatic.com/firebasejs/**', route => route.abort());
     await page.route('https://unpkg.com/leaflet/**', route => route.abort());
     await page.route('**/firebase-config.js', route => route.abort());
-    await page.route('**/auth-guard.js', route => route.abort());
+    await page.route('**/auth-guard.js*', route => route.abort());
     await page.route('**/delivery-firebase.js', route => route.abort());
     await page.route('**/location-service.js', route => route.fulfill({
       status: 200,
@@ -45,8 +45,8 @@ test.describe('Dreypella Ride — Delivery booking', () => {
       window.firebase = {
         apps: [{}],
         auth: () => ({
-          currentUser: { uid: 'delivery-test-user' },
-          onAuthStateChanged: callback => callback({ uid: 'delivery-test-user' })
+          currentUser: { uid: 'delivery-test-user', emailVerified: true },
+          onAuthStateChanged: callback => callback({ uid: 'delivery-test-user', emailVerified: true })
         }),
         functions: () => ({
           httpsCallable: name => async () => ({
