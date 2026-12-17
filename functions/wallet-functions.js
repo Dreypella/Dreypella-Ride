@@ -153,8 +153,9 @@ exports.adminWalletAdjustment =
 
             if (
                 !userSnapshot.exists ||
-                userSnapshot.data().role !==
-                    "ADMIN"
+                !["ADMIN", "SUPER_ADMIN"].includes(
+                    String(userSnapshot.data().role || "").toUpperCase()
+                )
             ) {
 
                 throw new functions
