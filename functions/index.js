@@ -39,24 +39,39 @@ module.exports = {
         }
     }),
 
-    createMarketplaceOrder: onCall(request =>
-        marketplaceOrders.createMarketplaceOrder(
-            request.data || {},
-            { auth: request.auth }
-        )
-    ),
+    createMarketplaceOrder: onCall(async request => {
+        try {
+            return await marketplaceOrders.createMarketplaceOrder(
+                request.data || {},
+                { auth: request.auth }
+            );
+        } catch (error) {
+            console.error("Marketplace order creation error:", error);
+            throw toCallableError(error, "Unable to create marketplace order.");
+        }
+    }),
 
-    updateMarketplaceOrderStatus: onCall(request =>
-        marketplaceOrders.updateMarketplaceOrderStatus(
-            request.data || {},
-            { auth: request.auth }
-        )
-    ),
+    updateMarketplaceOrderStatus: onCall(async request => {
+        try {
+            return await marketplaceOrders.updateMarketplaceOrderStatus(
+                request.data || {},
+                { auth: request.auth }
+            );
+        } catch (error) {
+            console.error("Marketplace order status error:", error);
+            throw toCallableError(error, "Unable to update marketplace order.");
+        }
+    }),
 
-    recordVendorSettlement: onCall(request =>
-        marketplaceOrders.recordVendorSettlement(
-            request.data || {},
-            { auth: request.auth }
-        )
-    )
+    recordVendorSettlement: onCall(async request => {
+        try {
+            return await marketplaceOrders.recordVendorSettlement(
+                request.data || {},
+                { auth: request.auth }
+            );
+        } catch (error) {
+            console.error("Vendor settlement error:", error);
+            throw toCallableError(error, "Unable to record vendor settlement.");
+        }
+    })
 };
