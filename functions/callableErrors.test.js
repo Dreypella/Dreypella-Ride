@@ -16,6 +16,11 @@ assert.equal(classifyMessage("Payment amount does not match the ride fare."), "f
 assert.equal(classifyMessage("The pickup verification code is incorrect."), "failed-precondition");
 assert.equal(classifyMessage("Seat count must be between 1 and 8."), "invalid-argument");
 assert.equal(classifyMessage("Unable to calculate the delivery route."), "internal");
+assert.equal(classifyMessage("A marketplace product is out of stock or unavailable."), "failed-precondition");
+assert.equal(classifyMessage("Delivery pricing has not been configured by Admin."), "failed-precondition");
+assert.equal(classifyMessage("Please select a valid gathering point and vehicle group."), "invalid-argument");
+assert.equal(classifyMessage("Minimum wallet funding is ₦100."), "invalid-argument");
+assert.equal(classifyMessage("Wallet is not active."), "failed-precondition");
 
 const denied = new HttpsError("permission-denied", "Admin access is required.");
 assert.equal(toCallableError(denied, "Fallback"), denied);
