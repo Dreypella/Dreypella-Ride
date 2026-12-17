@@ -60,6 +60,11 @@ test('vendors cannot publish their own products in the Marketplace slideshow', (
 });
 
 
+test('Delivery creation and pricing are server-authoritative', () => {
+  const deliveries = sectionBetween('match /deliveries/{deliveryId}', 'match /rides/{rideId}');
+  expect(deliveries).toContain('allow create: if false;');
+});
+
 test('Marketplace categories are available only to administrators', () => {
   const categories = sectionBetween('match /marketplaceCategories/{categoryId}', 'match /marketplaceOrders/{orderId}');
   expect(categories).toContain('allow read, create, update, delete: if isAdmin();');
