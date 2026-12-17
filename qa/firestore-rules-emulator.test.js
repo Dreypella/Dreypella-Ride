@@ -182,8 +182,16 @@ async function main() {
 
         await assertSucceeds(getDoc(doc(admin, "users/customer")));
         await assertFails(getDoc(doc(customer, "settings/pricing")));
+        await assertFails(setDoc(doc(customer, "deliveries/client-forged-delivery"), {
+            customerId: "customer",
+            partnerId: null,
+            status: "PAYMENT_PENDING",
+            paymentStatus: "PAYMENT_PENDING",
+            customerPrice: 50
+        }));
 
         console.log("PASS: customer profile and wallet permissions are restricted correctly");
+        console.log("PASS: delivery records and quoted prices can only be created by the server");
         console.log("PASS: vendor profile and product permissions enforce role, approval, and review");
         console.log("PASS: Marketplace orders are server-authoritative; vendor cannot bypass fulfilment callables");
         console.log("PASS: Admin-only Marketplace category management works");
