@@ -252,18 +252,19 @@ service cloud.firestore {
     }
 
     match /referrals/{referralId} {
-
       allow create: if isSignedIn()
         && request.resource.data.referredUserId == request.auth.uid
-        && request.resource.data.get('status', '') == 'PENDING'
-        && request.resource.data.keys().hasOnly([
-          'referredUserId', 'referralCode', 'referredRole',
-          'status', 'createdAt', 'updatedAt'
-        ]);
+        && request.resource.data.referrerUserId != request.auth.uid
+        && request.resource.data.status == "ACTIVE"
+        && exists(/databases/$(database)/documents/referralCodes/$(request.resource.data.referralCode))
+        && get(/databases/$(database)/documents/referralCodes/$(request.resource.data.referralCode)).data.userId == request.resource.data.referrerUserId
+        && get(/databases/$(database)/documents/users/$(request.resource.data.referrerUserId)).data.accountStatus == "ACTIVE"
+        && get(/databases/$(database)/documents/users/$(request.resource.data.referrerUserId)).data.suspended != true;
 
       allow read: if isSignedIn()
         && (
           resource.data.referredUserId == request.auth.uid
+          || resource.data.referrerUserId == request.auth.uid
           || isAdmin()
         );
 
