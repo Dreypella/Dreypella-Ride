@@ -39,6 +39,9 @@ function classifyMessage(message) {
     if (/permission.?denied|insufficient permissions|missing or insufficient permissions|does not have permission|not permitted|not allowed|you cannot|cannot pay|cannot reserve|not assigned|not the assigned|not authorized|admin access|administrator access|access denied|account is not currently eligible|driver account is not active|does not match your partner account|location profile does not match your partner role|only the assigned|only administrators|only an administrator|only a vendor|another customer/.test(value)) {
         return "permission-denied";
     }
+    if (/routing service|unable to calculate the delivery route|paystack did not return|paystack returned no (?:transaction|payment) data|unable to create the payment checkout/.test(value)) {
+        return "unavailable";
+    }
     if (/not found|does not exist|was not found|could not be found/.test(value)) {
         return "not-found";
     }
