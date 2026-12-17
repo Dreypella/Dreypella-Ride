@@ -36,7 +36,7 @@ function classifyMessage(message) {
     if (/must be logged in|login required|please sign in|sign in before/.test(value)) {
         return "unauthenticated";
     }
-    if (/permission.?denied|insufficient permissions|missing or insufficient permissions|does not have permission|not permitted|not allowed|cannot pay|cannot reserve|not assigned|not authorized|admin access|administrator access|access denied|only the assigned|only administrators|only an administrator|only a vendor|another customer/.test(value)) {
+    if (/permission.?denied|insufficient permissions|missing or insufficient permissions|does not have permission|not permitted|not allowed|you cannot|cannot pay|cannot reserve|not assigned|not the assigned|not authorized|admin access|administrator access|access denied|account is not currently eligible|driver account is not active|does not match your partner account|location profile does not match your partner role|only the assigned|only administrators|only an administrator|only a vendor|another customer/.test(value)) {
         return "permission-denied";
     }
     if (/not found|does not exist|was not found|could not be found/.test(value)) {
@@ -48,7 +48,7 @@ function classifyMessage(message) {
     if (/invalid|is required|required\.|must contain|must provide|please provide|valid .* required|incomplete .* information/.test(value)) {
         return "invalid-argument";
     }
-    if (/already|insufficient|no longer|not available|not awaiting|expired|cannot be|does not have enough|not eligible|must be approved|must be active|cannot .* yet|has reached its/.test(value)) {
+    if (/already|insufficient|no longer|not available|not awaiting|not configured|not currently|not yet eligible|not in a .* state|not successful|not confirmed|expired|cannot be|does not match|mismatch|incorrect|does not have enough|does not have a valid|not eligible|must be approved|must be active|must be online|outside the operational|too old|no valid .* route|only available|must use secure|has been replaced|payment amount changed|inconsistent|missing its trip|is missing from|has reached its/.test(value)) {
         return "failed-precondition";
     }
     return "internal";
