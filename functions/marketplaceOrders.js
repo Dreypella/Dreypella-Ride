@@ -228,13 +228,23 @@ async function updateMarketplaceOrderStatus(data, context) {
     const result = await db.runTransaction(async transaction => {
         const orderSnapshot = await transaction.get(orderRef);
         const userSnapshot = await transaction.get(userRef);
+        const vendorRef = db.collection("vendors").doc(uid);
+        const vendorSnapshot = await transaction.get(vendorRef);
         if (!orderSnapshot.exists) {
             throw new HttpsError("not-found", "Marketplace order not found.");
         }
 
         const order = orderSnapshot.data();
         const isAdmin = isAdminProfile(userSnapshot);
-        const isVendor = order.vendorId === uid;
+        const vendorRole = userSnapshot.exists
+            ? String(userSnapshot.data().role || "").toUpperCase()
+            : "";
+        const vendorStatus = vendorSnapshot.exists
+            ? String(vendorSnapshot.data().status || vendorSnapshot.data().applicationStatus || "").toUpperCase()
+            : "";
+        const isVendor = order.vendorId === uid &&
+            vendorRole === "VENDOR" &&
+            ["APPROVED", "ACTIVE"].includes(vendorStatus);
         const isCustomer = order.customerId === uid;
         if (!isAdmin && !isVendor && !isCustomer) {
             throw new HttpsError("permission-denied", "You are not allowed to update this order.");
