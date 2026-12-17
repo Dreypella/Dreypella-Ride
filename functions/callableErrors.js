@@ -45,7 +45,7 @@ function classifyMessage(message) {
     if (/already been used|already exists|already used/.test(value)) {
         return "already-exists";
     }
-    if (/invalid|is required|required\.|must contain|must provide|please provide|valid .* required|incomplete .* information/.test(value)) {
+    if (/invalid|is required|required\.|must contain|must be between|must be wallet or paystack|must provide|please provide|valid .* required|incomplete .* information/.test(value)) {
         return "invalid-argument";
     }
     if (/already|insufficient|no longer|not available|not awaiting|not configured|not currently|not yet eligible|not in a .* state|not successful|not confirmed|could not verify|unexpected currency|expired|cannot be|does not match|mismatch|incorrect|duplicates|outside .* capacity|does not have enough|does not have a valid|not eligible|must be approved|must be active|must be online|outside the operational|too old|no valid .* route|only available|must use secure|has been replaced|payment amount changed|inconsistent|missing its trip|is missing from|has reached its/.test(value)) {
