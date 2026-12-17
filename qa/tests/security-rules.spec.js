@@ -58,3 +58,31 @@ test('vendors cannot publish their own products in the Marketplace slideshow', (
   expect(updateRule).toContain('"description"');
   expect(updateRule).toContain('"imageUrl"');
 });
+
+
+test('Marketplace categories are available only to administrators', () => {
+  const categories = sectionBetween('match /marketplaceCategories/{categoryId}', 'match /marketplaceOrders/{orderId}');
+  expect(categories).toContain('allow read, create, update, delete: if isAdmin();');
+});
+
+test('Marketplace order creation and fulfilment transitions are server-authoritative', () => {
+  const orders = sectionBetween('match /marketplaceOrders/{orderId}', 'match /walletFundings/{fundingId}');
+  expect(orders).toContain('allow create: if false;');
+  expect(orders).toContain('allow update, delete: if isAdmin();');
+  expect(orders).not.toContain('resource.data.get(\'vendorId\', \'\') == request.auth.uid');
+});
+
+test('self-service profile updates cannot change referral or identity controls', () => {
+  const users = sectionBetween('match /users/{userId}', 'match /wallets/{userId}');
+  expect(users).toContain('affectedKeys().hasOnly([');
+  expect(users).toContain('"name", "fullName", "phone", "phoneNumber"');
+  expect(users).toContain('request.resource.data.get(\'role\', null) == resource.data.get(\'role\', null)');
+});
+
+test('Admin settlement page relies on the same users.role authorization rule', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.resolve(__dirname, '../../admin-vendor-settlements.js'), 'utf8');
+  expect(source).toContain('collection("users")');
+  expect(source).not.toContain('collection("admins")');
+});
