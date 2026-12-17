@@ -169,15 +169,36 @@ async function calculateDrivingRoute(
         `${destinationLongitude},${destinationLatitude}` +
         "?overview=false";
 
-    const response = await fetch(url);
+    let response;
 
-    if (!response.ok) {
-        throw new Error(
-            "Unable to calculate the delivery route."
-        );
+    try {
+        response = await fetch(url, {
+            signal: AbortSignal.timeout(10000)
+        });
+    } catch (cause) {
+        const error = new Error("The routing service is temporarily unavailable.");
+        error.code = "unavailable";
+        error.cause = cause;
+        throw error;
     }
 
-    const result = await response.json();
+    if (!response.ok) {
+        const error = new Error("The routing service is temporarily unavailable.");
+        error.code = "unavailable";
+        error.cause = { status: response.status };
+        throw error;
+    }
+
+    let result;
+
+    try {
+        result = await response.json();
+    } catch (cause) {
+        const error = new Error("The routing service returned an invalid response.");
+        error.code = "unavailable";
+        error.cause = cause;
+        throw error;
+    }
 
     if (
         result.code !== "Ok" ||

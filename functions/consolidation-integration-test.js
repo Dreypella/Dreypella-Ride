@@ -451,6 +451,10 @@ async function testMarketplaceLifecycle() {
     const productRef = db.collection("products").doc(productId);
 
     await db.collection("users").doc(customerId).set({ role: "CUSTOMER" });
+    await db.collection("users").doc(vendorId).set({
+        role: "VENDOR",
+        accountStatus: "ACTIVE"
+    });
     await db.collection("vendors").doc(vendorId).set({
         status: "APPROVED",
         businessName: "Integration Test Vendor"
@@ -546,6 +550,34 @@ async function testMarketplaceLifecycle() {
         orderId: completedOrder.orderId,
         item: "Marketplace Completion Test"
     }, { auth: { uid: customerId } });
+
+    await assert.rejects(
+        marketplaceOrders.updateMarketplaceOrderStatus({
+            orderId: completedOrder.orderId,
+            status: "ACCEPTED"
+        }, { auth: { uid: customerId } }),
+        /Only the assigned vendor|not allowed/
+    );
+
+    await db.collection("users").doc(vendorId).update({ role: "CUSTOMER" });
+    await assert.rejects(
+        marketplaceOrders.updateMarketplaceOrderStatus({
+            orderId: completedOrder.orderId,
+            status: "ACCEPTED"
+        }, { auth: { uid: vendorId } }),
+        /not allowed/
+    );
+    await db.collection("users").doc(vendorId).update({ role: "VENDOR" });
+
+    await db.collection("vendors").doc(vendorId).update({ status: "SUSPENDED" });
+    await assert.rejects(
+        marketplaceOrders.updateMarketplaceOrderStatus({
+            orderId: completedOrder.orderId,
+            status: "ACCEPTED"
+        }, { auth: { uid: vendorId } }),
+        /not allowed/
+    );
+    await db.collection("vendors").doc(vendorId).update({ status: "APPROVED" });
 
     for (const status of [
         "ACCEPTED",

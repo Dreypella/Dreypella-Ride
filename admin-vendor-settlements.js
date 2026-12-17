@@ -129,12 +129,9 @@ auth.onAuthStateChanged(async user => {
         return;
     }
     try {
-        const [userSnapshot, adminSnapshot] = await Promise.all([
-            db.collection("users").doc(user.uid).get(),
-            db.collection("admins").doc(user.uid).get()
-        ]);
+        const userSnapshot = await db.collection("users").doc(user.uid).get();
         const role = userSnapshot.exists ? String(userSnapshot.data().role || "").toUpperCase() : "";
-        if (!["ADMIN", "SUPER_ADMIN"].includes(role) && !adminSnapshot.exists) {
+        if (!["ADMIN", "SUPER_ADMIN"].includes(role)) {
             showMessage("Administrator access is required.", true);
             rows.innerHTML = '<tr><td colspan="6" class="empty">Access denied.</td></tr>';
             return;

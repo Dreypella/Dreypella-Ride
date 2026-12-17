@@ -22,11 +22,11 @@ function requiredText(value, field, maxLength) {
     return result;
 }
 
-function isAdminProfile(userSnapshot, adminSnapshot) {
+function isAdminProfile(userSnapshot) {
     const role = userSnapshot.exists
         ? String(userSnapshot.data().role || "").toUpperCase()
         : "";
-    return role === "ADMIN" || role === "SUPER_ADMIN" || adminSnapshot.exists;
+    return role === "ADMIN" || role === "SUPER_ADMIN";
 }
 
 async function createMarketplaceOrder(data, context) {
@@ -223,20 +223,28 @@ async function updateMarketplaceOrderStatus(data, context) {
     const reason = String(data.reason || "").trim().slice(0, 500);
     const orderRef = db.collection("marketplaceOrders").doc(orderId);
     const userRef = db.collection("users").doc(uid);
-    const adminRef = db.collection("admins").doc(uid);
     const refundRef = db.collection("walletTransactions").doc(`marketplace-refund-${orderId}`);
 
     const result = await db.runTransaction(async transaction => {
         const orderSnapshot = await transaction.get(orderRef);
         const userSnapshot = await transaction.get(userRef);
-        const adminSnapshot = await transaction.get(adminRef);
+        const vendorRef = db.collection("vendors").doc(uid);
+        const vendorSnapshot = await transaction.get(vendorRef);
         if (!orderSnapshot.exists) {
             throw new HttpsError("not-found", "Marketplace order not found.");
         }
 
         const order = orderSnapshot.data();
-        const isAdmin = isAdminProfile(userSnapshot, adminSnapshot);
-        const isVendor = order.vendorId === uid;
+        const isAdmin = isAdminProfile(userSnapshot);
+        const vendorRole = userSnapshot.exists
+            ? String(userSnapshot.data().role || "").toUpperCase()
+            : "";
+        const vendorStatus = vendorSnapshot.exists
+            ? String(vendorSnapshot.data().status || vendorSnapshot.data().applicationStatus || "").toUpperCase()
+            : "";
+        const isVendor = order.vendorId === uid &&
+            vendorRole === "VENDOR" &&
+            ["APPROVED", "ACTIVE"].includes(vendorStatus);
         const isCustomer = order.customerId === uid;
         if (!isAdmin && !isVendor && !isCustomer) {
             throw new HttpsError("permission-denied", "You are not allowed to update this order.");
@@ -453,7 +461,6 @@ async function recordVendorSettlement(data, context) {
     }
 
     const userRef = db.collection("users").doc(uid);
-    const adminRef = db.collection("admins").doc(uid);
     const earningRef = db.collection("vendorEarnings").doc(earningId);
     const settlementRef = db.collection("vendorSettlements").doc(earningId);
     const referenceKey = crypto.createHash("sha256")
@@ -462,15 +469,14 @@ async function recordVendorSettlement(data, context) {
     const referenceRef = db.collection("vendorSettlementReferences").doc(referenceKey);
 
     return db.runTransaction(async transaction => {
-        const [userSnapshot, adminSnapshot, earningSnapshot, settlementSnapshot, referenceSnapshot] = await Promise.all([
+        const [userSnapshot, earningSnapshot, settlementSnapshot, referenceSnapshot] = await Promise.all([
             transaction.get(userRef),
-            transaction.get(adminRef),
             transaction.get(earningRef),
             transaction.get(settlementRef),
             transaction.get(referenceRef)
         ]);
 
-        if (!isAdminProfile(userSnapshot, adminSnapshot)) {
+        if (!isAdminProfile(userSnapshot)) {
             throw new HttpsError("permission-denied", "Only administrators can record vendor settlements.");
         }
         if (!earningSnapshot.exists) {

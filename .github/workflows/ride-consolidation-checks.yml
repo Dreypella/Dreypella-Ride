@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - fix/customer-consolidation-offers
+      - fix/permissions-and-callable-errors-2026-12-17
+      - main
     paths:
       - "functions/**"
       - "firestore.rules"
@@ -80,6 +82,13 @@ jobs:
       - name: Install QA dependencies
         run: npm ci
         working-directory: qa
+
+      - name: Install Firestore rules test dependencies
+        run: npm install --no-save --package-lock=false @firebase/rules-unit-testing@5.0.2 firebase@12.0.0
+        working-directory: qa
+
+      - name: Run Firestore security rules emulator tests
+        run: npx --yes firebase-tools emulators:exec --only firestore --project demo-dreypella-rules-test "node qa/firestore-rules-emulator.test.js"
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium

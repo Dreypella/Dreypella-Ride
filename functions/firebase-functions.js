@@ -1,6 +1,8 @@
 const admin =
     require("./firebase-admin-compat");
 
+const { toCallableError } = require("./callableErrors");
+
 
 const {
     onCall,
@@ -73,22 +75,7 @@ exports.payWithWallet =
                 );
 
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Wallet payment failed.",
-                    {
-                        code:
-                            error.code ||
-                            "WALLET_PAYMENT_FAILED",
-                        shortfall:
-                            error.shortfall || null,
-                        walletBalance:
-                            error.walletBalance || null,
-                        requiredAmount:
-                            error.requiredAmount || null
-                    }
-                );
+                throw toCallableError(error, "Wallet payment failed.");
 
             }
 
@@ -118,11 +105,7 @@ exports.getCustomerTransactions = onCall(
                 error
             );
 
-            throw new HttpsError(
-                "failed-precondition",
-                error.message ||
-                "Unable to load transactions."
-            );
+            throw toCallableError(error, "Unable to load transactions.");
         }
     }
 );
@@ -156,11 +139,7 @@ exports.requestWalletWithdrawal =
                 );
 
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Withdrawal request failed."
-                );
+                throw toCallableError(error, "Withdrawal request failed.");
 
             }
 
@@ -244,11 +223,7 @@ exports.verifyBankAccount =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to verify bank account."
-                );
+                throw toCallableError(error, "Unable to verify bank account.");
 
             }
 
@@ -307,11 +282,7 @@ exports.initializeRidePayment =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to initialize ride payment."
-                );
+                throw toCallableError(error, "Unable to initialize ride payment.");
             }
         }
     );
@@ -337,11 +308,7 @@ exports.verifyRidePayment =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to verify ride payment."
-                );
+                throw toCallableError(error, "Unable to verify ride payment.");
             }
         }
     );
@@ -352,10 +319,7 @@ exports.cancelRideBooking = onCall(async request => {
         return await cancelRideBooking(request.data || {}, { auth: request.auth });
     } catch (error) {
         console.error("Ride booking cancellation error:", error);
-        throw new HttpsError(
-            "failed-precondition",
-            error.message || "Unable to cancel ride booking."
-        );
+        throw toCallableError(error, "Unable to cancel ride booking.");
     }
 });
 
@@ -364,7 +328,7 @@ exports.updateRideDriverLocation = onCall(async request => {
         return await rideTracking.updateRideDriverLocation(request.data || {}, { auth: request.auth });
     } catch (error) {
         console.error("Ride driver location update error:", error);
-        throw new HttpsError("failed-precondition", error.message || "Unable to update ride driver location.");
+        throw toCallableError(error, "Unable to update ride driver location.");
     }
 });
 
@@ -373,7 +337,7 @@ exports.stopRideDriverTracking = onCall(async request => {
         return await rideTracking.stopRideDriverTracking(request.data || {}, { auth: request.auth });
     } catch (error) {
         console.error("Ride driver tracking stop error:", error);
-        throw new HttpsError("failed-precondition", error.message || "Unable to stop ride driver tracking.");
+        throw toCallableError(error, "Unable to stop ride driver tracking.");
     }
 });
 
@@ -382,7 +346,7 @@ exports.getRideDriverLocation = onCall(async request => {
         return await rideTracking.getRideDriverLocation(request.data || {}, { auth: request.auth });
     } catch (error) {
         console.error("Ride driver location lookup error:", error);
-        throw new HttpsError("failed-precondition", error.message || "Unable to load ride driver location.");
+        throw toCallableError(error, "Unable to load ride driver location.");
     }
 });
 
@@ -406,11 +370,7 @@ exports.reserveRideForPayOnDeparture =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to reserve ride for pay on departure."
-                );
+                throw toCallableError(error, "Unable to reserve ride for pay on departure.");
             }
         }
     );
@@ -438,11 +398,7 @@ exports.initializeWalletFunding =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to initialize wallet funding."
-                );
+                throw toCallableError(error, "Unable to initialize wallet funding.");
 
             }
 
@@ -472,11 +428,7 @@ exports.verifyWalletFunding =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to verify wallet funding."
-                );
+                throw toCallableError(error, "Unable to verify wallet funding.");
 
             }
 
@@ -521,11 +473,7 @@ exports.initializeDeliveryPayment =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to initialize delivery payment."
-                );
+                throw toCallableError(error, "Unable to initialize delivery payment.");
 
             }
 
@@ -555,11 +503,7 @@ exports.verifyDeliveryPayment =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to verify delivery payment."
-                );
+                throw toCallableError(error, "Unable to verify delivery payment.");
 
             }
 
@@ -609,11 +553,7 @@ exports.createReceiverPaymentRequest =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to create receiver payment request."
-                );
+                throw toCallableError(error, "Unable to create receiver payment request.");
 
             }
 
@@ -647,11 +587,7 @@ exports.getReceiverPaymentRequest =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to load receiver payment request."
-                );
+                throw toCallableError(error, "Unable to load receiver payment request.");
 
             }
 
@@ -677,11 +613,7 @@ exports.initializeReceiverPayment =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to initialize receiver payment."
-                );
+                throw toCallableError(error, "Unable to initialize receiver payment.");
 
             }
 
@@ -707,11 +639,7 @@ exports.verifyReceiverPayment =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to verify receiver payment."
-                );
+                throw toCallableError(error, "Unable to verify receiver payment.");
 
             }
 
@@ -769,11 +697,7 @@ exports.createRideBooking =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to create ride booking."
-                );
+                throw toCallableError(error, "Unable to create ride booking.");
             }
         }
     );
@@ -800,11 +724,7 @@ exports.createCustomRideRequest =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to submit ride request."
-                );
+                throw toCallableError(error, "Unable to submit ride request.");
 
             }
 
@@ -834,11 +754,7 @@ exports.findConsolidationCandidates =
                     error
                 );
 
-                if (error instanceof HttpsError) {
-                    throw error;
-                }
-
-                throw new HttpsError("internal", "Unable to find consolidation candidates.");
+                throw toCallableError(error, "Unable to find consolidation candidates.");
 
             }
 
@@ -868,11 +784,7 @@ exports.proposeRideConsolidation =
                     error
                 );
 
-                if (error instanceof HttpsError) {
-                    throw error;
-                }
-
-                throw new HttpsError("internal", "Unable to propose ride consolidation.");
+                throw toCallableError(error, "Unable to propose ride consolidation.");
 
             }
 
@@ -902,11 +814,7 @@ exports.respondToRideConsolidation =
                     error
                 );
 
-                if (error instanceof HttpsError) {
-                    throw error;
-                }
-
-                throw new HttpsError("internal", "Unable to respond to ride consolidation.");
+                throw toCallableError(error, "Unable to respond to ride consolidation.");
 
             }
 
@@ -932,11 +840,7 @@ exports.calculateDeliveryQuote =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to calculate delivery quote."
-                );
+                throw toCallableError(error, "Unable to calculate delivery quote.");
             }
         }
     );
@@ -958,11 +862,7 @@ exports.createDelivery =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to create delivery."
-                );
+                throw toCallableError(error, "Unable to create delivery.");
             }
         }
     );
@@ -989,11 +889,7 @@ exports.acceptDelivery =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to accept delivery."
-                );
+                throw toCallableError(error, "Unable to accept delivery.");
 
             }
 
@@ -1027,10 +923,7 @@ exports.verifyDeliveryPickup = onCall(async request => {
         });
     } catch (error) {
         console.error("Pickup verification error:", error);
-        throw new HttpsError(
-            "failed-precondition",
-            error.message || "Unable to verify delivery pickup."
-        );
+        throw toCallableError(error, "Unable to verify delivery pickup.");
     }
 });
 
@@ -1060,11 +953,7 @@ exports.completeDelivery =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to complete delivery."
-                );
+                throw toCallableError(error, "Unable to complete delivery.");
 
             }
 
@@ -1098,11 +987,7 @@ exports.getAvailableDeliveries =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to load available deliveries."
-                );
+                throw toCallableError(error, "Unable to load available deliveries.");
 
             }
 
@@ -1145,11 +1030,7 @@ exports.updatePartnerLocation =
                     error
                 );
 
-                throw new HttpsError(
-                    "failed-precondition",
-                    error.message ||
-                    "Unable to update partner location."
-                );
+                throw toCallableError(error, "Unable to update partner location.");
 
             }
 
@@ -1165,9 +1046,6 @@ exports.ensureReferralCode = onCall(async request => {
         );
     } catch (error) {
         console.error("Referral code initialization error:", error);
-        throw new HttpsError(
-            "failed-precondition",
-            error.message || "Unable to initialize referral code."
-        );
+        throw toCallableError(error, "Unable to initialize referral code.");
     }
 });

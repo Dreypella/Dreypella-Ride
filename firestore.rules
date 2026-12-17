@@ -67,11 +67,9 @@ service cloud.firestore {
 
       allow read, update, delete: if isAdmin();
 
-      allow create: if isSignedIn()
-        && request.resource.data.customerId == request.auth.uid
-        && request.resource.data.get('partnerId', null) == null
-        && request.resource.data.status == "PAYMENT_PENDING"
-        && request.resource.data.paymentStatus == "PAYMENT_PENDING";
+      // Delivery records and their prices are created by the server-side
+      // createDelivery callable so clients cannot submit altered quotes.
+      allow create: if false;
 
       allow read: if isSignedIn()
         && resource.data.customerId == request.auth.uid;
@@ -126,6 +124,7 @@ service cloud.firestore {
       allow update: if isAdmin()
         || (isSignedIn()
           && request.auth.uid == vendorId
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.ownerId == resource.data.ownerId
           && request.resource.data.status == resource.data.status
@@ -212,7 +211,11 @@ service cloud.firestore {
         && request.resource.data.get('emailVerified', null) == resource.data.get('emailVerified', null)
         && request.resource.data.get('phoneVerified', null) == resource.data.get('phoneVerified', null)
         && request.resource.data.get('uid', null) == resource.data.get('uid', null)
-        && request.resource.data.get('email', null) == resource.data.get('email', null);
+        && request.resource.data.get('email', null) == resource.data.get('email', null)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "name", "fullName", "phone", "phoneNumber",
+          "profileCompleted", "updatedAt"
+        ]);
 
       allow update: if isAdmin();
 
@@ -301,6 +304,7 @@ service cloud.firestore {
 
       allow create: if isSignedIn()
         && request.resource.data.vendorId == request.auth.uid
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
         && exists(/databases/$(database)/documents/vendors/$(request.auth.uid))
         && get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"]
         && request.resource.data.status == "PENDING_REVIEW"
@@ -315,6 +319,7 @@ service cloud.firestore {
           isAdmin()
           || (
             resource.data.vendorId == request.auth.uid
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
             && exists(/databases/$(database)/documents/vendors/$(request.auth.uid))
             && get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"]
             && request.resource.data.vendorId == resource.data.vendorId
@@ -376,6 +381,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /marketplaceCategories/{categoryId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
     match /marketplaceOrders/{orderId} {
 
       allow read: if isSignedIn()
@@ -385,23 +394,9 @@ service cloud.firestore {
           || isAdmin()
         );
 
-      allow create: if isSignedIn()
-        && request.resource.data.get('customerId', '') == request.auth.uid
-        && request.resource.data.get('paymentStatus', '') in ['UNPAID', 'PAYMENT_PENDING']
-        && request.resource.data.get('orderStatus', 'PENDING_PAYMENT') in ['PENDING_PAYMENT', 'PENDING'];
-
-      allow update: if isSignedIn()
-        && resource.data.get('vendorId', '') == request.auth.uid
-        && request.resource.data.get('vendorId', '') == resource.data.get('vendorId', '')
-        && request.resource.data.get('customerId', '') == resource.data.get('customerId', '')
-        && request.resource.data.get('total', null) == resource.data.get('total', null)
-        && request.resource.data.get('subtotal', null) == resource.data.get('subtotal', null)
-        && request.resource.data.get('paymentStatus', null) == resource.data.get('paymentStatus', null)
-        && request.resource.data.diff(resource.data)
-            .affectedKeys().hasOnly([
-              'status', 'orderStatus', 'updatedAt', 'statusHistory'
-            ]);
-
+      // Order creation and fulfilment transitions are server-authoritative.
+      // Clients use createMarketplaceOrder / updateMarketplaceOrderStatus callables.
+      allow create: if false;
       allow update, delete: if isAdmin();
     }
 
