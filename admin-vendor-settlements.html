@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vendor Settlements | Dreypella Ride Admin</title>
+  <link rel="stylesheet" href="admin-vendor-settlements.css">
+</head>
+<body>
+  <header class="header"><a href="admin-marketplace.html" class="brand">DREYPELLA <span>RIDE</span></a><nav><a href="admin-marketplace.html">Marketplace</a><a href="admin.html">Admin dashboard</a><button id="logoutButton" type="button">Logout</button></nav></header>
+  <main class="page">
+    <p class="eyebrow">MARKETPLACE FINANCE</p>
+    <h1>Vendor Settlements</h1>
+    <p class="intro">Review completed-order vendor earnings. Record a settlement only after the bank transfer has been completed outside Dreypella.</p>
+    <div class="notice"><strong>Manual settlement only:</strong> This screen records a completed external bank transfer. It does not send money or initiate a bank payment.</div>
+    <div id="settlementMessage" class="message" role="status"></div>
+    <section class="summary-grid">
+      <article><span>Pending settlements</span><strong id="pendingCount">0</strong></article>
+      <article><span>Pending vendor amount</span><strong id="pendingAmount">₦0.00</strong></article>
+      <article><span>Settled vendor amount</span><strong id="settledAmount">₦0.00</strong></article>
+    </section>
+    <section class="table-card">
+      <div class="table-heading"><h2>Vendor earnings ledger</h2><button id="refreshButton" type="button">Refresh</button></div>
+      <div class="table-wrap"><table><thead><tr><th>Order</th><th>Vendor</th><th>Vendor amount</th><th>Dreypella fee</th><th>Settlement</th><th>Action</th></tr></thead><tbody id="settlementRows"><tr><td colspan="6" class="empty">Loading records...</td></tr></tbody></table></div>
+    </section>
+  </main>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="admin-vendor-settlements.js"></script>
+</body>
+</html>

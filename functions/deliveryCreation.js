@@ -1,4 +1,4 @@
-const admin = require("firebase-admin");
+const admin = require("./firebase-admin-compat");
 
 const db = admin.firestore();
 
@@ -1011,9 +1011,9 @@ const destinations =
             : null;
 
     if (payer === "RECEIVER") {
-        if (paymentMethod !== "POD") {
+        if (paymentMethod !== "PAYSTACK") {
             throw new Error(
-                "Receiver payment must use Pay on Delivery."
+                "Receiver payment must use secure Paystack online checkout."
             );
         }
     } else {

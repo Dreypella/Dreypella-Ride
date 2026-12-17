@@ -9,9 +9,19 @@ const token = "offline-test-token-01234567890123456789";
 let request;
 let delivery;
 let paystackResult;
+let paystackCalls = 0;
 
-const requestRef = { id: requestId, update: async value => writes.push(["request-direct", value]) };
-const deliveryRef = { id: "delivery-test" };
+const requestRef = {
+  id: requestId,
+  update: async value => {
+    writes.push(["request-direct", value]);
+    Object.assign(request, value);
+  }
+};
+const deliveryRef = {
+  id: "delivery-test",
+  get: async () => ({ exists: true, data: () => ({ ...delivery }) })
+};
 const reconciliationRef = { id: "reconciliation-test" };
 
 const db = {
@@ -64,16 +74,25 @@ Module._load = function (name, parent, isMain) {
     return { db, money: value => Math.round(Number(value || 0) * 100) / 100 };
   }
   if (name === "./paystack" && parent?.filename.endsWith("/receiverPayments.js")) {
-    return { paystackRequest: async () => ({ data: paystackResult }) };
+    return {
+      paystackRequest: async () => {
+        paystackCalls += 1;
+        return { data: paystackResult };
+      }
+    };
   }
   return originalLoad.call(this, name, parent, isMain);
 };
 
-const { verifyReceiverPayment } = require("./receiverPayments");
+const {
+  verifyReceiverPayment,
+  initializeReceiverPayment
+} = require("./receiverPayments");
 Module._load = originalLoad;
 
 function reset(status = "PENDING", allocation = {}) {
   writes.length = 0;
+  paystackCalls = 0;
   request = {
     requestId,
     deliveryId: "delivery-test",
@@ -81,11 +100,14 @@ function reset(status = "PENDING", allocation = {}) {
     amount: 100,
     tokenHash: require("node:crypto").createHash("sha256").update(token).digest("hex"),
     status,
+    recipientEmail: "recipient@example.com",
+    currency: "NGN",
     expiresAt: { toMillis: () => status === "EXPIRED" ? Date.now() - 1000 : Date.now() + 60000 }
   };
   delivery = {
     destinations: [{}],
     customerPrice: 100,
+    customerEmail: "sender@example.com",
     paymentStatus: "PAYMENT_PENDING",
     recipientPaymentAllocations: [{
       destinationIndex: 0,
@@ -137,6 +159,23 @@ async function run() {
     /amount does not match/
   );
   console.log("PASS: mismatched Paystack amount is rejected.");
+
+  reset();
+  paystackResult = {
+    authorization_url: "https://paystack.test/authorize",
+    access_code: "offline-access-code"
+  };
+  const initialized = await initializeReceiverPayment({ token });
+  assert.equal(initialized.success, true);
+  assert.equal(initialized.authorizationUrl, "https://paystack.test/authorize");
+  assert.equal(paystackCalls, 1);
+
+  const repeatedInitialization = await initializeReceiverPayment({ token });
+  assert.equal(repeatedInitialization.alreadyInitialized, true);
+  assert.equal(repeatedInitialization.reference, initialized.reference);
+  assert.equal(repeatedInitialization.authorizationUrl, initialized.authorizationUrl);
+  assert.equal(paystackCalls, 1);
+  console.log("PASS: repeated receiver checkout initialization reuses the original Paystack reference.");
 }
 
 run().catch(error => {

@@ -174,6 +174,8 @@
                         );
                     }
 
+                    sessionStorage.removeItem("dreypellaRideBookingRequestId");
+
                     showSuccess(
                         data
                     );

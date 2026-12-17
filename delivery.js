@@ -39,13 +39,109 @@ const deliveryMessage =
 
 let pickupLocation = null;
 let destinationLocations = [];
+let deliveryRouteMap = null;
+let deliveryRouteLayers = [];
+let lastCalculatedQuote = null;
+
+function buildDeliveryQuoteSnapshot(method) {
+    return JSON.stringify({
+        pickup: pickupLocation ? [Number(pickupLocation.lat), Number(pickupLocation.lon)] : null,
+        destinations: destinationLocations.map(location => location ? [Number(location.lat), Number(location.lon)] : null),
+        method: String(method || "WALKER").toUpperCase(),
+        size: document.getElementById("packageSize")?.value || "",
+        weight: document.getElementById("packageWeight")?.value || ""
+    });
+}
+
+function renderDeliveryRouteMap(route) {
+    const mapElement = document.getElementById("deliveryRouteMap");
+    if (!mapElement || !window.L || !pickupLocation || !destinationLocations.length) return;
+
+    if (!deliveryRouteMap) {
+        deliveryRouteMap = L.map(mapElement, { scrollWheelZoom: false }).setView(
+            [Number(pickupLocation.lat), Number(pickupLocation.lon)], 14
+        );
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(deliveryRouteMap);
+    }
+
+    deliveryRouteLayers.forEach(layer => deliveryRouteMap.removeLayer(layer));
+    deliveryRouteLayers = [];
+
+    const stopPoints = [pickupLocation, ...destinationLocations].map(location => [
+        Number(location.lat), Number(location.lon)
+    ]).filter(point => point.every(Number.isFinite));
+
+    if (stopPoints.length < 2) return;
+
+    stopPoints.forEach((point, index) => {
+        const marker = L.marker(point).addTo(deliveryRouteMap)
+            .bindPopup(index === 0 ? "Pickup" : "Destination " + index);
+        deliveryRouteLayers.push(marker);
+    });
+
+    const roadPoints = Array.isArray(route?.legs)
+        ? route.legs.flatMap(leg => Array.isArray(leg.geometry) ? leg.geometry : [])
+        : [];
+
+    if (roadPoints.length > 1) {
+        const routeLine = L.polyline(roadPoints, {
+            color: "#E31B23",
+            weight: 5,
+            opacity: .9
+        }).addTo(deliveryRouteMap);
+        deliveryRouteLayers.push(routeLine);
+        deliveryRouteMap.fitBounds(routeLine.getBounds(), { padding: [28, 28] });
+    } else {
+        deliveryRouteMap.fitBounds(L.latLngBounds(stopPoints), { padding: [28, 28] });
+    }
+
+    window.setTimeout(() => deliveryRouteMap.invalidateSize(), 100);
+}
+
 
 
 /*
     LOCATION SEARCH
 */
 
-async function searchLocation(query) {
+async function updateGoogleMapsNavigationLink() {
+    const link = document.getElementById("googleMapsNavigation");
+    if (!link || !pickupLocation || !destinationLocations.length) return;
+
+    const coordinate = location => {
+        const lat = Number(location?.lat);
+        const lon = Number(location?.lon);
+        return Number.isFinite(lat) && Number.isFinite(lon)
+            ? lat + "," + lon
+            : "";
+    };
+
+    const origin = coordinate(pickupLocation);
+    const stops = destinationLocations.map(coordinate).filter(Boolean);
+    if (!origin || !stops.length) {
+        link.hidden = true;
+        link.removeAttribute("href");
+        return;
+    }
+
+    const destination = stops[stops.length - 1];
+    const waypoints = stops.slice(0, -1);
+    const params = new URLSearchParams({
+        api: "1",
+        origin,
+        destination,
+        travelmode: "driving"
+    });
+    if (waypoints.length) params.set("waypoints", waypoints.join("|"));
+
+    link.href = "https://www.google.com/maps/dir/?" + params.toString();
+    link.hidden = false;
+}
+
+function searchLocation(query) {
     return window.DreypellaLocation.searchLocation(query);
 }
 /*
@@ -660,7 +756,8 @@ async function calculateRoute() {
                 from: currentLocation,
                 to: nextLocation,
                 distanceKm: route.distanceKm,
-                durationMinutes: route.durationMinutes
+                durationMinutes: route.durationMinutes,
+                geometry: Array.isArray(route.geometry) ? route.geometry : []
             });
 
             currentLocation =
@@ -891,9 +988,18 @@ calculateBtn.addEventListener(
             ).textContent =
                 formatCurrency(price);
 
+            lastCalculatedQuote = {
+                snapshot: buildDeliveryQuoteSnapshot(method),
+                distanceKm: route.distanceKm,
+                durationMinutes: route.durationMinutes,
+                customerPrice: price
+            };
+
             deliveryResult.classList.remove(
                 "hidden"
             );
+            renderDeliveryRouteMap(route);
+            updateGoogleMapsNavigationLink();
 
             deliveryResult.scrollIntoView({
                 behavior: "smooth",
@@ -1137,6 +1243,12 @@ deliveryForm.addEventListener(
                 'input[name="deliveryMethod"]:checked'
             )?.value || "WALKER";
 
+        const currentQuoteSnapshot = buildDeliveryQuoteSnapshot(method);
+        if (!lastCalculatedQuote || lastCalculatedQuote.snapshot !== currentQuoteSnapshot) {
+            showMessage("Your route or delivery details have changed. Please calculate the delivery fee again.");
+            return;
+        }
+
         const booking = {
 
             pickup:
@@ -1164,16 +1276,18 @@ deliveryForm.addEventListener(
 
             method,
 
+            distanceKm: lastCalculatedQuote.distanceKm,
+            durationMinutes: lastCalculatedQuote.durationMinutes,
+            customerPrice: lastCalculatedQuote.customerPrice,
+
             createdAt:
                 new Date().toISOString()
         };
 
         /*
-            Save temporary booking locally.
-
-            Firebase booking storage will be added
-            when we connect this page to your
-            Firestore database.
+            Carry the calculated quote to confirmation.
+            The secure delivery record and final server-priced
+            amount are created at the payment-selection step.
         */
 
         localStorage.setItem(

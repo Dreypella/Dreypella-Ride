@@ -2,7 +2,7 @@ const crypto =
     require("crypto");
 
 const admin =
-    require("firebase-admin");
+    require("./firebase-admin-compat");
 
 const {
     db,
@@ -999,6 +999,31 @@ async function initializeReceiverPayment(
     if (!receiverEmail) {
         throw new Error(
             "A valid email address is required to process this payment."
+        );
+    }
+
+    // Repeated calls must reuse the same Paystack checkout. Replacing a
+    // reference after a receiver has opened or paid the previous checkout
+    // could strand a successful payment outside the delivery allocation.
+    if (request.paystackReference) {
+        if (
+            request.authorizationUrl &&
+            request.paystackStatus === "INITIALIZED"
+        ) {
+            return {
+                success: true,
+                requestId: request.requestId || requestDoc.id,
+                deliveryId: request.deliveryId,
+                amount: currentAmount,
+                currency: request.currency || "NGN",
+                reference: request.paystackReference,
+                authorizationUrl: request.authorizationUrl,
+                alreadyInitialized: true
+            };
+        }
+
+        throw new Error(
+            "A payment attempt already exists for this request. Do not start another attempt. Create a new payment request or contact Dreypella support."
         );
     }
 

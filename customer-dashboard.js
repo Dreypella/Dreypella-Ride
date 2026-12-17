@@ -103,6 +103,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         await loadUserProfile(user);
 
+        await loadReferralCode(user);
+
         await loadWallet(user);
 
         await loadNotifications(user);
@@ -267,13 +269,14 @@ document.addEventListener("DOMContentLoaded", function () {
         try {
 
             const snapshot = await db
-                .collection("orders")
+                .collection("marketplaceOrders")
                 .where("customerId", "==", user.uid)
                 .where("status", "in", [
+                    "PENDING_PAYMENT",
                     "PENDING",
                     "ACCEPTED",
-                    "PREPARING",
-                    "READY",
+                    "PROCESSING",
+                    "READY_FOR_PICKUP",
                     "OUT_FOR_DELIVERY"
                 ])
                 .get();
@@ -338,55 +341,164 @@ document.addEventListener("DOMContentLoaded", function () {
     async function loadConsolidationProposals(user) {
         const container = document.getElementById("consolidationProposalList");
         if (!container) return;
+
         container.textContent = "Loading shared-ride offers...";
+
         try {
-            if (!firebase.functions) throw new Error("Firebase Functions SDK is unavailable.");
-            const callable = firebase.functions().httpsCallable("getMyConsolidationProposals");
-            const result = await callable({});
-            const proposals = result.data && Array.isArray(result.data.proposals) ? result.data.proposals : [];
+            // Customers may read only their own rideBookings. Filter by owner
+            // first, then keep only requests with an active consolidation offer.
+            const snapshot = await db
+                .collection("rideBookings")
+                .where("userId", "==", user.uid)
+                .get();
+
+            const proposals = snapshot.docs
+                .map(function (doc) {
+                    return { requestId: doc.id, ...doc.data() };
+                })
+                .filter(function (request) {
+                    return (
+                        request.requestType === "CUSTOM_REQUEST" &&
+                        ["PROPOSED", "ACCEPTED"].includes(request.consolidationStatus)
+                    );
+                })
+                .sort(function (a, b) {
+                    const aTime = a.proposedAt && typeof a.proposedAt.toMillis === "function"
+                        ? a.proposedAt.toMillis()
+                        : 0;
+                    const bTime = b.proposedAt && typeof b.proposedAt.toMillis === "function"
+                        ? b.proposedAt.toMillis()
+                        : 0;
+                    return bTime - aTime;
+                });
+
             container.replaceChildren();
+
             if (!proposals.length) {
                 container.textContent = "No shared-ride offers at the moment.";
                 return;
             }
-            proposals.forEach(function (proposal) {
+
+            proposals.forEach(function (request) {
                 const card = document.createElement("article");
                 card.className = "active-trip-card";
+
                 const heading = document.createElement("h3");
-                heading.textContent = (proposal.fromCity || "Pickup") + " → " + (proposal.toCity || "Destination");
+                heading.textContent =
+                    (request.fromCity || request.from || "Pickup") +
+                    " → " +
+                    (request.toCity || request.to || "Destination");
+
                 const date = document.createElement("p");
-                date.textContent = "Suggested travel date: " + (proposal.travelDate || "Not specified");
+                date.textContent =
+                    "Proposed travel date: " +
+                    (request.proposedTripDate || request.travelDate || "Not specified");
+
+                const details = document.createElement("p");
+                details.textContent = request.proposedTripTime
+                    ? "Proposed departure time: " + request.proposedTripTime
+                    : "Departure time will be confirmed by Dreypella.";
+
                 const status = document.createElement("p");
-                const ownMember = (proposal.members || []).find(function (member) { return member.userId === user.uid; });
-                status.textContent = "Status: " + (ownMember ? ownMember.responseStatus : proposal.status || "PENDING");
-                card.append(heading, date, status);
-                if (proposal.status === "OPEN" && ownMember && ownMember.responseStatus === "PENDING") {
-                    ["ACCEPT", "DECLINE"].forEach(function (response) {
-                        const button = document.createElement("button");
-                        button.type = "button";
-                        button.className = "primary-button";
-                        button.style.marginRight = "8px";
-                        button.textContent = response === "ACCEPT" ? "ACCEPT OFFER" : "DECLINE";
-                        button.addEventListener("click", async function () {
+                status.textContent = request.consolidationStatus === "ACCEPTED"
+                    ? "Status: Accepted — awaiting admin trip scheduling."
+                    : "Status: Awaiting your response.";
+
+                card.append(heading, date, details, status);
+
+                if (request.consolidationStatus === "PROPOSED") {
+                    const actions = document.createElement("div");
+                    actions.className = "consolidation-response-actions";
+
+                    const acceptButton = document.createElement("button");
+                    acceptButton.type = "button";
+                    acceptButton.className = "primary-button";
+                    acceptButton.textContent = "ACCEPT OFFER";
+
+                    const declineButton = document.createElement("button");
+                    declineButton.type = "button";
+                    declineButton.className = "primary-button";
+                    declineButton.textContent = "DECLINE OFFER";
+
+                    const buttons = [acceptButton, declineButton];
+
+                    async function submitResponse(response) {
+                        buttons.forEach(function (button) {
                             button.disabled = true;
-                            try {
-                                const respond = firebase.functions().httpsCallable("respondToConsolidationProposal");
-                                await respond({ proposalId: proposal.proposalId, response: response });
-                                await loadConsolidationProposals(user);
-                            } catch (error) {
-                                console.error("Consolidation response error:", error);
-                                button.disabled = false;
-                                alert(error.message || "Unable to submit your response. Please try again.");
-                            }
                         });
-                        card.appendChild(button);
+
+                        try {
+                            const respond = firebase.functions()
+                                .httpsCallable("respondToRideConsolidation");
+
+                            await respond({
+                                requestId: request.requestId,
+                                response: response
+                            });
+
+                            await loadConsolidationProposals(user);
+                        } catch (error) {
+                            console.error("Consolidation response error:", error);
+                            buttons.forEach(function (button) {
+                                button.disabled = false;
+                            });
+                            alert(
+                                error.message ||
+                                "Unable to submit your response. Please try again."
+                            );
+                        }
+                    }
+
+                    acceptButton.addEventListener("click", function () {
+                        submitResponse("ACCEPTED");
                     });
+
+                    declineButton.addEventListener("click", function () {
+                        submitResponse("DECLINED");
+                    });
+
+                    actions.append(acceptButton, declineButton);
+                    card.appendChild(actions);
                 }
+
                 container.appendChild(card);
             });
         } catch (error) {
             console.error("Consolidation proposals error:", error);
-            container.textContent = "Shared-ride offers are temporarily unavailable. Please try again later.";
+            container.textContent =
+                "Shared-ride offers are temporarily unavailable. Please try again later.";
+        }
+    }
+
+    async function loadReferralCode(user) {
+        const codeElement = document.getElementById("myReferralCode");
+        const copyButton = document.getElementById("copyReferralCode");
+        const message = document.getElementById("referralMessage");
+        if (!codeElement || !copyButton || !message) return;
+
+        try {
+            let snapshot = await db.collection("users").doc(user.uid).get();
+            let code = snapshot.exists ? String(snapshot.data().referralCode || "") : "";
+            if (!code) {
+                const ensureReferralCode = firebase.functions().httpsCallable("ensureReferralCode");
+                const result = await ensureReferralCode({});
+                code = result.data && result.data.referralCode ? String(result.data.referralCode) : "";
+                snapshot = await db.collection("users").doc(user.uid).get();
+            }
+            codeElement.textContent = code || "Code not available";
+            copyButton.disabled = !code;
+            copyButton.onclick = async function () {
+                try {
+                    await navigator.clipboard.writeText(code);
+                    message.textContent = "Referral code copied.";
+                } catch (error) {
+                    message.textContent = "Copy is unavailable on this browser. Select the code to copy it.";
+                }
+            };
+        } catch (error) {
+            console.error("Referral code load error:", error);
+            codeElement.textContent = "Unable to load code";
+            copyButton.disabled = true;
         }
     }
 
@@ -397,42 +509,66 @@ document.addEventListener("DOMContentLoaded", function () {
             const snapshot = await db
                 .collection("rideBookings")
                 .where("userId", "==", user.uid)
-                .where("status", "==", "CONFIRMED")
-                .where("paymentStatus", "==", "PAID")
-                .limit(1)
+                .limit(30)
                 .get();
 
+            const activeBookings = snapshot.docs
+                .map(doc => ({ id: doc.id, ...doc.data() }))
+                .filter(booking =>
+                    (booking.status === "CONFIRMED" && booking.paymentStatus === "PAID") ||
+                    (booking.status === "RESERVED" && booking.paymentStatus === "UNPAID")
+                )
+                .sort((a, b) => {
+                    const aTime = a.createdAt && typeof a.createdAt.toMillis === "function" ? a.createdAt.toMillis() : 0;
+                    const bTime = b.createdAt && typeof b.createdAt.toMillis === "function" ? b.createdAt.toMillis() : 0;
+                    return bTime - aTime;
+                });
 
-            if (snapshot.empty) {
-
-                activeTripSection.style.display =
-                    "none";
-
+            if (!activeBookings.length) {
+                activeTripSection.style.display = "none";
                 return;
             }
 
+            const data = activeBookings[0];
+            const isReserved = data.status === "RESERVED";
+            activeTripSection.style.display = "block";
 
-            const doc = snapshot.docs[0];
-            const data = doc.data();
-
-
-            activeTripSection.style.display =
-                "block";
-
-
-            activeTripStatus.textContent =
-                "Confirmed";
-
+            activeTripStatus.textContent = isReserved
+                ? "Reserved — payment due before boarding"
+                : "Confirmed — payment received";
 
             activePickup.textContent =
-                data.gatheringPoint ||
-                "Pickup location";
-
+                data.gatheringPoint || "Pickup location";
 
             activeDestination.textContent =
-                data.finalDestination ||
-                data.toCity ||
-                "Destination";
+                data.finalDestination || data.toCity || "Destination";
+
+            const trackingNote = document.getElementById("activeTripTrackingNote");
+            if (trackingNote) {
+                trackingNote.textContent = isReserved
+                    ? "Your seat is reserved. Complete payment before boarding."
+                    : data.driverId
+                        ? "Your driver is assigned. Live location will appear after the driver starts sharing GPS."
+                        : "Your ride is confirmed. Live tracking will appear here once a driver account is assigned.";
+            }
+
+            const paymentLink = document.getElementById("activeTripPaymentLink");
+            if (paymentLink) {
+                paymentLink.hidden = !isReserved;
+                if (isReserved) {
+                    paymentLink.href = "checkout.html?bookingId=" + encodeURIComponent(data.id);
+                }
+            }
+
+            const trackingLink = document.getElementById("activeTripTrackingLink");
+            if (trackingLink) {
+                const canTrack = !isReserved && data.status === "CONFIRMED" &&
+                    data.paymentStatus === "PAID";
+                trackingLink.hidden = !canTrack;
+                if (canTrack) {
+                    trackingLink.href = "ride-tracking.html?bookingId=" + encodeURIComponent(data.id);
+                }
+            }
 
 
         } catch (error) {

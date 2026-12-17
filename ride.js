@@ -1655,10 +1655,10 @@ async function submitBooking(event) {
          * The Cloud Function is the
          * authoritative booking flow.
          *
-         * It validates the trip, checks
-         * availability, assigns seats,
-         * reduces available seats and
-         * creates the booking atomically.
+         * It validates the trip and group,
+         * assigns seats, creates expiring
+         * seat holds and stores the pending
+         * booking in one transaction.
          */
 
         if (
@@ -1673,8 +1673,16 @@ async function submitBooking(event) {
                     "createRideBooking"
                 );
 
+            let checkoutRequestId = sessionStorage.getItem("dreypellaRideBookingRequestId");
+            if (!checkoutRequestId) {
+                checkoutRequestId = "ride-" + Date.now() + "-" + Math.random().toString(36).slice(2, 14);
+                sessionStorage.setItem("dreypellaRideBookingRequestId", checkoutRequestId);
+            }
+
             const result =
                 await createRideBooking({
+
+                    checkoutRequestId,
 
                     tripId:
                         selectedTripData.id,

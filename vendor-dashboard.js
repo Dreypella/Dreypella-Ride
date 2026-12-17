@@ -207,22 +207,20 @@ auth.onAuthStateChanged(
         }
 
 
-        vendorId =
-            user.uid;
-
+        vendorId = user.uid;
 
         try {
+            const profileSnapshot = await db.collection("users").doc(user.uid).get();
+            if (!profileSnapshot.exists || profileSnapshot.data().role !== "VENDOR") {
+                window.location.replace("customer-dashboard.html");
+                return;
+            }
 
-            await loadVendor(
-                user
-            );
-
+            const approved = await loadVendor(user);
+            if (!approved) return;
 
             startProductListener();
-
-
             startOrderListener();
-
 
         }
         catch(error) {
@@ -261,48 +259,24 @@ async function loadVendor(user) {
             .get();
 
 
-    if (
-        vendorDocument.exists
-    ) {
-
-        currentVendor =
-            vendorDocument.data();
-
-    }
-    else {
-
-        /*
-            If your vendor document
-            uses another structure, the
-            authenticated user's basic
-            information is still used.
-        */
-
-        currentVendor = {
-
-            userId:
-                user.uid,
-
-            storeName:
-                user.displayName ||
-                "Dreypella Vendor",
-
-            email:
-                user.email ||
-                "",
-
-            status:
-                "PENDING"
-
-        };
-
+    if (!vendorDocument.exists) {
+        showDashboardMessage("Your vendor application was not found. Please register as a vendor to continue.", "error");
+        return false;
     }
 
+    currentVendor = vendorDocument.data();
+    renderVendor(user);
 
-    renderVendor(
-        user
-    );
-
+    const status = String(currentVendor.status || currentVendor.applicationStatus || "PENDING").toUpperCase();
+    if (status !== "APPROVED" && status !== "ACTIVE") {
+        const message = status === "REJECTED"
+            ? "Your vendor application was not approved. Please contact Dreypella Support if you need help."
+            : "Your vendor application is awaiting administrator approval. You can complete your store details while you wait.";
+        showDashboardMessage(message, "warning");
+        document.querySelectorAll('a.add-product-button, a[href="vendor-products.html"], a[href="vendor-orders.html"], a[href="vendor-wallet.html"]').forEach(link => link.hidden = true);
+        return false;
+    }
+    return true;
 }
 
 
@@ -345,8 +319,7 @@ function renderVendor(user) {
 
 
     const status =
-        currentVendor.status ||
-        "PENDING";
+        String(currentVendor.status || currentVendor.applicationStatus || "PENDING").toUpperCase();
 
 
     storeStatus.textContent =
@@ -802,8 +775,9 @@ function calculateRevenue(
 
             const customerTotal =
                 Number(
-                    order.totalAmount ||
-                    order.customerTotal ||
+                    order.total ??
+                    order.totalAmount ??
+                    order.customerTotal ??
                     0
                 );
 
@@ -827,8 +801,10 @@ function calculateRevenue(
 
             let vendorAmount =
                 Number(
-                    order.vendorAmount ||
-                    order.vendorTotal ||
+                    order.vendorGross ??
+                    order.subtotal ??
+                    order.vendorAmount ??
+                    order.vendorTotal ??
                     0
                 );
 
@@ -1144,15 +1120,14 @@ function showDashboardMessage(
         type;
 
 
-    setTimeout(
-        function() {
-
-            dashboardMessage.className =
-                "dashboard-message";
-
-        },
-        5000
-    );
+    if (type !== "warning") {
+        setTimeout(
+            function() {
+                dashboardMessage.className = "dashboard-message";
+            },
+            5000
+        );
+    }
 
 }
 

@@ -28,7 +28,7 @@ test.describe('Dreypella Ride — Legal Pages', () => {
 
       const bodyText = await page.locator('body').innerText();
 
-      expect(bodyText).toMatch(/Version\s+1\.0/i);
+      expect(bodyText).toMatch(/Version\s*:\s*1\.0/i);
       expect(bodyText).toMatch(/September\s+1,\s+2026/i);
     });
   }

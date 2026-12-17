@@ -2,20 +2,92 @@ const assert = require("node:assert/strict");
 
 try {
     const functions = require("./functions");
-    const api = require("./functions/rideConsolidation");
 
-    for (const name of [
-        "findConsolidationCandidates",
-        "proposeRideConsolidation",
-        "respondToRideConsolidation"
-    ]) {
-        assert.equal(typeof api[name], "function", `${name} must be exported by rideConsolidation`);
-        assert.equal(typeof functions[name], "function", `${name} must be exported by functions/index.js`);
-        console.log(`PASS: ${name} is exported by the module and Functions entry point`);
+    const modules = {
+        rideConsolidation: require("./functions/rideConsolidation"),
+        rideBooking: require("./functions/rideBooking"),
+        rideReservations: require("./functions/rideReservations"),
+        rideTracking: require("./functions/rideTracking"),
+        referralCodes: require("./functions/referralCodes"),
+        ridePayments: require("./functions/ridePayments"),
+        rideRequests: require("./functions/rideRequests"),
+        deliveryCreation: require("./functions/deliveryCreation"),
+        deliveryAssignment: require("./functions/deliveryAssignment"),
+        deliveryCompletion: require("./functions/deliveryCompletion"),
+        deliveryPayments: require("./functions/deliveryPayments"),
+        partnerLocation: require("./functions/partnerLocation"),
+        marketplaceOrders: require("./functions/marketplaceOrders"),
+        receiverPayments: require("./functions/receiverPayments")
+    };
+
+    const expected = {
+        rideConsolidation: [
+            "findConsolidationCandidates",
+            "proposeRideConsolidation",
+            "respondToRideConsolidation"
+        ],
+        rideBooking: ["createRideBooking"],
+        rideReservations: ["reserveRideForPayOnDeparture", "cancelRideBooking"],
+        rideTracking: [
+            "updateRideDriverLocation",
+            "stopRideDriverTracking",
+            "getRideDriverLocation"
+        ],
+        referralCodes: ["ensureReferralCode"],
+        ridePayments: ["initializeRidePayment", "verifyRidePayment"],
+        rideRequests: ["createCustomRideRequest"],
+        deliveryCreation: ["createDelivery", "calculateDeliveryQuote"],
+        deliveryAssignment: ["acceptDelivery", "getAvailableDeliveries"],
+        deliveryCompletion: [
+            "verifyDeliveryPickup",
+            "verifyDeliveryOtp",
+            "completeDelivery"
+        ],
+        deliveryPayments: [
+            "initializeDeliveryPayment",
+            "verifyDeliveryPayment"
+        ],
+        partnerLocation: ["updatePartnerLocation"],
+        marketplaceOrders: [
+            "createMarketplaceOrder",
+            "updateMarketplaceOrderStatus",
+            "recordVendorSettlement"
+        ],
+        receiverPayments: [
+            "createReceiverPaymentRequest",
+            "getReceiverPaymentRequest",
+            "initializeReceiverPayment",
+            "verifyReceiverPayment"
+        ]
+    };
+
+    const callableNames = [
+        ...new Set(Object.values(expected).flat()),
+        "calculateDeliveryQuote"
+    ];
+
+    for (const [moduleName, names] of Object.entries(expected)) {
+        for (const name of names) {
+            assert.equal(
+                typeof modules[moduleName][name],
+                "function",
+                `${name} must be exported by ${moduleName}`
+            );
+            assert.equal(
+                typeof functions[name],
+                "function",
+                `${name} must be exported by functions/index.js`
+            );
+            console.log(`PASS: ${name} is exported by ${moduleName} and Functions entry point`);
+        }
     }
 
-    console.log("SMOKE TEST PASSED");
+    for (const name of callableNames) {
+        assert.equal(typeof functions[name], "function", `${name} must be callable`);
+    }
+
+    console.log("CALLABLE EXPORT SMOKE TEST PASSED");
 } catch (error) {
-    console.error("SMOKE TEST FAILED:", error);
+    console.error("CALLABLE EXPORT SMOKE TEST FAILED:", error);
     process.exitCode = 1;
 }
