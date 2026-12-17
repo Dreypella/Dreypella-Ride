@@ -451,7 +451,6 @@ async function recordVendorSettlement(data, context) {
     }
 
     const userRef = db.collection("users").doc(uid);
-    const adminRef = db.collection("admins").doc(uid);
     const earningRef = db.collection("vendorEarnings").doc(earningId);
     const settlementRef = db.collection("vendorSettlements").doc(earningId);
     const referenceKey = crypto.createHash("sha256")
@@ -460,7 +459,7 @@ async function recordVendorSettlement(data, context) {
     const referenceRef = db.collection("vendorSettlementReferences").doc(referenceKey);
 
     return db.runTransaction(async transaction => {
-        const [userSnapshot, adminSnapshot, earningSnapshot, settlementSnapshot, referenceSnapshot] = await Promise.all([
+        const [userSnapshot, earningSnapshot, settlementSnapshot, referenceSnapshot] = await Promise.all([
             transaction.get(userRef),
             transaction.get(earningRef),
             transaction.get(settlementRef),
