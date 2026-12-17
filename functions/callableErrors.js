@@ -17,8 +17,18 @@ const CALLABLE_CODES = new Set([
     "unauthenticated",
     "unavailable",
     "data-loss",
-    "internal"
+    "internal",
+    "unimplemented"
 ]);
+
+const GRPC_CODES = {
+    "1": "cancelled", "2": "unknown", "3": "invalid-argument",
+    "4": "deadline-exceeded", "5": "not-found", "6": "already-exists",
+    "7": "permission-denied", "8": "resource-exhausted",
+    "9": "failed-precondition", "10": "aborted", "11": "out-of-range",
+    "12": "unimplemented", "13": "internal", "14": "unavailable",
+    "15": "data-loss", "16": "unauthenticated"
+};
 
 function classifyMessage(message) {
     const value = String(message || "").toLowerCase();
@@ -26,7 +36,7 @@ function classifyMessage(message) {
     if (/must be logged in|login required|please sign in|sign in before/.test(value)) {
         return "unauthenticated";
     }
-    if (/not allowed|cannot pay|cannot reserve|not assigned|not authorized|admin access|administrator access|access denied|only the assigned|only administrators|only an administrator|only a vendor|another customer/.test(value)) {
+    if (/permission.?denied|insufficient permissions|missing or insufficient permissions|does not have permission|not permitted|not allowed|cannot pay|cannot reserve|not assigned|not authorized|admin access|administrator access|access denied|only the assigned|only administrators|only an administrator|only a vendor|another customer/.test(value)) {
         return "permission-denied";
     }
     if (/not found|does not exist|was not found|could not be found/.test(value)) {
