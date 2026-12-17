@@ -53,10 +53,6 @@ jobs:
         run: npm ci
         working-directory: functions
 
-      - name: Audit production Functions dependencies
-        working-directory: functions
-        run: npm audit --omit=dev --audit-level=high
-
       - name: Check Cloud Functions JavaScript syntax
         run: npm run lint
         working-directory: functions
@@ -101,3 +97,7 @@ jobs:
         env:
           CI: "true"
           BASE_URL: http://127.0.0.1:4173/
+
+      - name: Audit production Functions dependencies
+        working-directory: functions
+        run: npm audit --omit=dev --audit-level=high
