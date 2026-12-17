@@ -72,33 +72,28 @@ const closeOrderModal =
 
 auth.onAuthStateChanged(
     async function(user) {
-
         if (!user) {
-
-            showMessage(
-                "Please login as a vendor."
-            );
-
-            setTimeout(
-                function() {
-
-                    window.location.href =
-                        "login.html";
-
-                },
-                1200
-            );
-
+            window.location.replace("login.html");
             return;
-
         }
-
-
-        currentVendor = user;
-
-
-        startVendorOrders();
-
+        try {
+            const profile = await db.collection("users").doc(user.uid).get();
+            const vendor = await db.collection("vendors").doc(user.uid).get();
+            if (!profile.exists || profile.data().role !== "VENDOR") {
+                window.location.replace("customer-dashboard.html");
+                return;
+            }
+            const status = vendor.exists ? String(vendor.data().status || vendor.data().applicationStatus || "PENDING").toUpperCase() : "MISSING";
+            if (!vendor.exists || !["APPROVED", "ACTIVE"].includes(status)) {
+                window.location.replace("vendor-dashboard.html?application=" + encodeURIComponent(status.toLowerCase()));
+                return;
+            }
+            currentVendor = user;
+            startVendorOrders();
+        } catch (error) {
+            console.error("Vendor access verification failed:", error);
+            showMessage("Unable to verify vendor access. Please try again.");
+        }
     }
 );
 
@@ -742,42 +737,10 @@ async function updateOrderStatus(
 
     try {
 
-        const orderReference =
-            db
-                .collection(
-                    "marketplaceOrders"
-                )
-                .doc(
-                    orderId
-                );
-
-
-        await orderReference.update({
-
-            status:
-                newStatus,
-
-            updatedAt:
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp(),
-
-            statusHistory:
-                firebase.firestore
-                    .FieldValue
-                    .arrayUnion({
-
-                        status:
-                            newStatus,
-
-                        changedBy:
-                            currentVendor.uid,
-
-                        changedAt:
-                            new Date()
-
-                    })
-
+        const updateOrder = firebase.functions().httpsCallable("updateMarketplaceOrderStatus");
+        await updateOrder({
+            orderId,
+            status: newStatus
         });
 
 
@@ -827,46 +790,12 @@ async function rejectOrder(
 
     try {
 
-        await db
-            .collection(
-                "marketplaceOrders"
-            )
-            .doc(
-                orderId
-            )
-            .update({
-
-                status:
-                    "CANCELLED",
-
-                cancellationReason:
-                    "Rejected by vendor",
-
-                cancelledBy:
-                    "VENDOR",
-
-                updatedAt:
-                    firebase.firestore
-                        .FieldValue
-                        .serverTimestamp(),
-
-                statusHistory:
-                    firebase.firestore
-                        .FieldValue
-                        .arrayUnion({
-
-                            status:
-                                "CANCELLED",
-
-                            changedBy:
-                                currentVendor.uid,
-
-                            changedAt:
-                                new Date()
-
-                        })
-
-            });
+        const updateOrder = firebase.functions().httpsCallable("updateMarketplaceOrderStatus");
+        await updateOrder({
+            orderId,
+            status: "CANCELLED",
+            reason: "Rejected by vendor"
+        });
 
 
         showMessage(

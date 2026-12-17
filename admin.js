@@ -136,6 +136,8 @@ async function initializeAdmin() {
 
     await loadVendors();
 
+    await loadAmbassadors();
+
     await loadWithdrawals();
 
     await loadSupport();
@@ -1307,116 +1309,152 @@ async function loadPartners() {
 
 
 // =====================================================
+// CAMPUS AMBASSADORS
+// =====================================================
+
+async function loadAmbassadors() {
+    const container = document.getElementById("ambassadorsTable");
+    if (!container) return;
+
+    try {
+        const [usersSnapshot, referralsSnapshot] = await Promise.all([
+            dreypellaDB.collection("users").where("role", "==", "AMBASSADOR").get(),
+            dreypellaDB.collection("referrals").get()
+        ]);
+
+        if (usersSnapshot.empty) {
+            container.innerHTML = "<p>No campus ambassadors have registered yet.</p>";
+            return;
+        }
+
+        const referralCounts = {};
+        referralsSnapshot.docs.forEach(doc => {
+            const referral = doc.data();
+            const referrerId = referral.referrerUserId;
+            if (!referrerId) return;
+            referralCounts[referrerId] = (referralCounts[referrerId] || 0) + 1;
+        });
+
+        const ambassadors = usersSnapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+        })).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+
+        container.innerHTML = `
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Ambassador</th><th>Email</th><th>Phone</th><th>Referral code</th><th>Sign-ups</th><th>Account</th></tr></thead>
+              <tbody>
+                ${ambassadors.map(person => `
+                  <tr>
+                    <td>${escapeHTML(person.name || "—")}</td>
+                    <td>${escapeHTML(person.email || "—")}</td>
+                    <td>${escapeHTML(person.phone || "—")}</td>
+                    <td>${escapeHTML(person.referralCode || "Not issued")}</td>
+                    <td>${referralCounts[person.id] || 0}</td>
+                    <td>${escapeHTML(person.accountStatus || "ACTIVE")}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+    } catch (error) {
+        console.error("Ambassador administration error:", error);
+        container.innerHTML = "Unable to load ambassador records.";
+    }
+}
+
+
+// =====================================================
 // VENDORS
 // =====================================================
 
 async function loadVendors() {
-
-    const container =
-        document.getElementById(
-            "vendorsTable"
-        );
-
+    const container = document.getElementById("vendorsTable");
+    if (!container) return;
 
     try {
-
-        const snapshot =
-
-            await dreypellaDB
-
-                .collection("vendors")
-                .get();
-
-
+        const snapshot = await dreypellaDB.collection("vendors").get();
         if (snapshot.empty) {
-
-            container.innerHTML =
-                "<p>No vendors found.</p>";
-
+            container.innerHTML = "<p>No vendor applications yet.</p>";
             return;
-
         }
 
+        const vendors = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        vendors.sort((a, b) => {
+            const aPending = String(a.status || a.applicationStatus || "PENDING").toUpperCase() === "PENDING";
+            const bPending = String(b.status || b.applicationStatus || "PENDING").toUpperCase() === "PENDING";
+            return Number(bPending) - Number(aPending);
+        });
 
         container.innerHTML = `
-
-            <table class="data-table">
-
-                <thead>
-
-                    <tr>
-
-                        <th>Vendor</th>
-                        <th>Shop</th>
-                        <th>Phone</th>
-                        <th>Status</th>
-
-                    </tr>
-
-                </thead>
-
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>Owner</th><th>Store</th><th>Phone</th><th>Category</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>
-
-                    ${snapshot.docs.map(
-
-                        doc => {
-
-                            const vendor =
-                                doc.data();
-
-
-                            return `
-
-                                <tr>
-
-                                    <td>
-                                        ${escapeHTML(
-                                            vendor.ownerName || ""
-                                        )}
-                                    </td>
-
-                                    <td>
-                                        ${escapeHTML(
-                                            vendor.shopName || ""
-                                        )}
-                                    </td>
-
-                                    <td>
-                                        ${escapeHTML(
-                                            vendor.phone || ""
-                                        )}
-                                    </td>
-
-                                    <td>
-                                        ${escapeHTML(
-                                            vendor.status || "PENDING"
-                                        )}
-                                    </td>
-
-                                </tr>
-
-                            `;
-
-                        }
-
-                    ).join("")}
-
+                  ${vendors.map(vendor => {
+                    const status = String(vendor.status || vendor.applicationStatus || "PENDING").toUpperCase();
+                    const pending = status === "PENDING" || status === "PENDING_REVIEW";
+                    return `
+                      <tr>
+                        <td>${escapeHTML(vendor.ownerName || vendor.name || "—")}</td>
+                        <td>${escapeHTML(vendor.storeName || vendor.businessName || vendor.shopName || "—")}</td>
+                        <td>${escapeHTML(vendor.phone || "—")}</td>
+                        <td>${escapeHTML(vendor.category || vendor.businessType || "—")}</td>
+                        <td><strong>${escapeHTML(status)}</strong></td>
+                        <td>
+                          ${pending ? `
+                            <button type="button" class="small-button" data-vendor-action="approve" data-vendor-id="${escapeHTML(vendor.id)}">Approve</button>
+                            <button type="button" class="small-button" data-vendor-action="reject" data-vendor-id="${escapeHTML(vendor.id)}">Reject</button>
+                          ` : `<span>—</span>`}
+                        </td>
+                      </tr>`;
+                  }).join("")}
                 </tbody>
-
-            </table>
-
+              </table>
+            </div>
+            <p id="vendorReviewMessage" role="status" aria-live="polite"></p>
         `;
 
+        container.querySelectorAll("[data-vendor-action]").forEach(button => {
+            button.addEventListener("click", async () => {
+                const vendorId = button.dataset.vendorId;
+                const action = button.dataset.vendorAction;
+                const nextStatus = action === "approve" ? "APPROVED" : "REJECTED";
+                if (!vendorId) return;
+                if (action === "reject" && !window.confirm("Reject this vendor application?")) return;
 
+                const rowButtons = container.querySelectorAll(`[data-vendor-id="${CSS.escape(vendorId)}"]`);
+                rowButtons.forEach(control => control.disabled = true);
+                const message = document.getElementById("vendorReviewMessage");
+
+                try {
+                    await dreypellaDB.collection("vendors").doc(vendorId).update({
+                        status: nextStatus,
+                        applicationStatus: nextStatus,
+                        reviewedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        reviewedBy: currentAdmin.uid,
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        ...(nextStatus === "APPROVED" ? { approvedAt: firebase.firestore.FieldValue.serverTimestamp() } : { rejectedAt: firebase.firestore.FieldValue.serverTimestamp() })
+                    });
+                    if (typeof createAuditLog === "function") {
+                        await createAuditLog("VENDOR_" + nextStatus, "Vendor " + vendorId + " application " + nextStatus.toLowerCase() + ".");
+                    }
+                    await loadVendors();
+                    const refreshedMessage = document.getElementById("vendorReviewMessage");
+                    if (refreshedMessage) refreshedMessage.textContent = "Vendor application " + nextStatus.toLowerCase() + ".";
+                } catch (error) {
+                    console.error("Vendor review failed:", error);
+                    if (message) message.textContent = error.message || "Unable to update vendor application.";
+                    rowButtons.forEach(control => control.disabled = false);
+                }
+            });
+        });
     } catch (error) {
-
-        console.error(error);
-
-        container.innerHTML =
-            "Unable to load vendors.";
-
+        console.error("Vendor applications error:", error);
+        container.innerHTML = "Unable to load vendor applications.";
     }
-
 }
 
 

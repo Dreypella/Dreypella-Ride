@@ -1223,3 +1223,6 @@ body {
     }
 
 }
+.navigation-link { display: inline-flex; margin: 10px 0; color: #081B5A; font-weight: 700; text-decoration: none; }
+.navigation-link:hover { text-decoration: underline; }
+.navigation-unavailable { display: inline-block; margin: 8px 0; color: #667085; font-size: 12px; }

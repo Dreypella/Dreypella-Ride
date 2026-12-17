@@ -27,6 +27,9 @@
    GLOBAL VARIABLES
 ========================================================= */
 
+const db = firebase.firestore();
+const auth = firebase.auth();
+
 let deliveryUnsubscribe = null;
 let rideUnsubscribe = null;
 
@@ -34,8 +37,12 @@ let deliveries = [];
 let rides = [];
 
 let allOperations = [];
+let deepLinkHandled = false;
 
 let selectedOperation = null;
+let operationsMap = null;
+let operationsMapLayers = [];
+let operationsMapRenderVersion = 0;
 
 
 /* =========================================================
@@ -162,14 +169,39 @@ const openTracking =
         "openTracking"
     );
 
+const openGoogleMapsRoute =
+    document.getElementById(
+        "openGoogleMapsRoute"
+    );
+
 
 /* =========================================================
    START MONITORING
 ========================================================= */
 
-startDeliveryMonitoring();
+auth.onAuthStateChanged(async function(user) {
+    if (!user) {
+        window.location.replace("login.html");
+        return;
+    }
 
-startRideMonitoring();
+    try {
+        const profile = await db.collection("users").doc(user.uid).get();
+        const role = profile.exists ? String(profile.data().role || "").toUpperCase() : "";
+
+        if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
+            await auth.signOut();
+            window.location.replace("login.html");
+            return;
+        }
+
+        startDeliveryMonitoring();
+        startRideMonitoring();
+    } catch (error) {
+        console.error("Admin monitoring access check failed:", error);
+        showConnectionError();
+    }
+});
 
 
 /* =========================================================
@@ -341,9 +373,100 @@ function rebuildOperations() {
 
 
     renderOperations();
+    renderOperationsMap();
+
+    if (!deepLinkHandled) {
+        const params = new URLSearchParams(window.location.search);
+        const operationId = params.get("operationId");
+        const operationType = String(params.get("type") || "").toUpperCase();
+        if (operationId && ["RIDE", "DELIVERY"].includes(operationType) && allOperations.some(item => item.id === operationId && item.operationType === operationType)) {
+            deepLinkHandled = true;
+            openOperationDetails(operationId, operationType);
+        }
+    }
 
 }
 
+
+function readMapPoint(location) {
+    if (!location) return null;
+    const lat = Number(location.latitude ?? location.lat);
+    const lng = Number(location.longitude ?? location.lon ?? location.lng);
+    return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null;
+}
+
+async function renderOperationsMap() {
+    const element = document.getElementById("adminOperationsMap");
+    if (!element || !window.L) return;
+
+    const renderVersion = ++operationsMapRenderVersion;
+
+    if (!operationsMap) {
+        operationsMap = L.map(element, { scrollWheelZoom: false }).setView([7.85, 3.93], 7);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(operationsMap);
+    }
+
+    operationsMapLayers.forEach(layer => operationsMap.removeLayer(layer));
+    operationsMapLayers = [];
+
+    const points = [];
+    const activeOperations = allOperations.filter(isActiveOperation).slice(0, 25);
+
+    for (const operation of activeOperations) {
+        const pickup = readMapPoint(operation.pickup || operation.origin);
+        const destination = readMapPoint(operation.destination);
+        const tracking = readMapPoint(operation.tracking || operation.partnerLocation);
+        const label = (operation.operationType || "OPERATION") + " · " +
+            (operation.bookingReference || operation.id || "Unreferenced");
+
+        if (pickup) {
+            points.push(pickup);
+            operationsMapLayers.push(L.marker(pickup).addTo(operationsMap).bindPopup(label + " — Pickup"));
+        }
+        if (destination) {
+            points.push(destination);
+            operationsMapLayers.push(L.marker(destination).addTo(operationsMap).bindPopup(label + " — Destination"));
+        }
+        if (tracking) {
+            points.push(tracking);
+            operationsMapLayers.push(L.marker(tracking).addTo(operationsMap).bindPopup(label + " — Partner GPS"));
+        }
+
+        if (pickup && destination && window.DreypellaLocation?.calculateRoute) {
+            try {
+                const roadRoute = await window.DreypellaLocation.calculateRoute(
+                    { lat: pickup[0], lon: pickup[1] },
+                    { lat: destination[0], lon: destination[1] },
+                    "DRIVER"
+                );
+
+                if (renderVersion !== operationsMapRenderVersion) return;
+
+                if (Array.isArray(roadRoute.geometry) && roadRoute.geometry.length > 1) {
+                    operationsMapLayers.push(L.polyline(roadRoute.geometry, {
+                        color: operation.operationType === "RIDE" ? "#081B5A" : "#E31B23",
+                        weight: 4,
+                        opacity: .85
+                    }).addTo(operationsMap).bindPopup(label + " — Road route"));
+                }
+            } catch (error) {
+                console.warn("Could not draw road route for operation:", operation.id, error);
+            }
+        }
+    }
+
+    if (renderVersion !== operationsMapRenderVersion) return;
+    if (points.length) operationsMap.fitBounds(L.latLngBounds(points), {
+        padding: [30, 30],
+        maxZoom: 14
+    });
+    window.setTimeout(() => {
+        if (renderVersion === operationsMapRenderVersion) operationsMap.invalidateSize();
+    }, 100);
+}
 
 /* =========================================================
    SUMMARY
@@ -1131,6 +1254,25 @@ function openOperationDetails(
 
     }
 
+
+    if (openGoogleMapsRoute) {
+        const pickupPoint = readMapPoint(operation.pickup || operation.origin);
+        const destinationPoint = readMapPoint(operation.destination);
+
+        if (pickupPoint && destinationPoint) {
+            const params = new URLSearchParams({
+                api: "1",
+                origin: pickupPoint[0] + "," + pickupPoint[1],
+                destination: destinationPoint[0] + "," + destinationPoint[1],
+                travelmode: "driving"
+            });
+            openGoogleMapsRoute.href = "https://www.google.com/maps/dir/?" + params.toString();
+            openGoogleMapsRoute.hidden = false;
+        } else {
+            openGoogleMapsRoute.hidden = true;
+            openGoogleMapsRoute.removeAttribute("href");
+        }
+    }
 
     detailsModal.classList.add(
         "show"

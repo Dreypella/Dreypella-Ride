@@ -175,7 +175,7 @@ async function calculateRoute(pickup, destination, method) {
         "https://router.project-osrm.org/route/v1/driving/" +
         pickupLon + "," + pickupLat + ";" +
         destinationLon + "," + destinationLat +
-        "?overview=false";
+        "?overview=full&geometries=geojson";
 
     const osrmResponse = await fetch(osrmUrl);
 
@@ -272,9 +272,17 @@ async function calculateRoute(pickup, destination, method) {
             Number(summary.time) / 60;
     }
 
+    const geometry = Array.isArray(drivingRoute.geometry?.coordinates)
+        ? drivingRoute.geometry.coordinates
+            .filter(point => Array.isArray(point) && point.length >= 2)
+            .map(point => [Number(point[1]), Number(point[0])])
+            .filter(point => point.every(Number.isFinite))
+        : [];
+
     return {
         distanceKm,
-        durationMinutes
+        durationMinutes,
+        geometry
     };
 }
 

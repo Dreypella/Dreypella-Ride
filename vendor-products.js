@@ -169,20 +169,28 @@ let allProducts = [];
    ========================================= */
 
 auth.onAuthStateChanged(
-    function(user) {
-
+    async function(user) {
         if (!user) {
-
-            window.location.href =
-                "login.html";
-
+            window.location.href = "login.html";
             return;
-
         }
-
-
-        loadProducts();
-
+        try {
+            const profile = await db.collection("users").doc(user.uid).get();
+            const vendor = await db.collection("vendors").doc(user.uid).get();
+            if (!profile.exists || profile.data().role !== "VENDOR") {
+                window.location.replace("customer-dashboard.html");
+                return;
+            }
+            const status = vendor.exists ? String(vendor.data().status || vendor.data().applicationStatus || "PENDING").toUpperCase() : "MISSING";
+            if (!vendor.exists || !["APPROVED", "ACTIVE"].includes(status)) {
+                window.location.replace("vendor-dashboard.html?application=" + encodeURIComponent(status.toLowerCase()));
+                return;
+            }
+            loadProducts();
+        } catch (error) {
+            console.error("Vendor access verification failed:", error);
+            productsGrid.innerHTML = '<div class="empty">Unable to verify vendor access. Please try again.</div>';
+        }
     }
 );
 
@@ -289,10 +297,7 @@ function updateSummary() {
         allProducts.filter(
             function(product) {
 
-                return (
-                    product.status ===
-                    "ACTIVE"
-                );
+                return ["ACTIVE", "APPROVED"].includes(product.status);
 
             }
         ).length;
@@ -395,12 +400,8 @@ function renderProducts() {
                 ) {
 
                     matchesStatus =
-                        product.status ===
-                        "ACTIVE" &&
-                        Number(
-                            product.stockQuantity ||
-                            0
-                        ) > 0;
+                        ["ACTIVE", "APPROVED"].includes(product.status) &&
+                        Number(product.stockQuantity || 0) > 0;
 
                 }
 
@@ -555,10 +556,7 @@ function createProductCard(
             "OUT OF STOCK";
 
     }
-    else if (
-        product.status !==
-        "ACTIVE"
-    ) {
+    else if (!["ACTIVE", "APPROVED"].includes(product.status)) {
 
         statusClass =
             "inactive";
@@ -1084,6 +1082,23 @@ async function saveProduct(
             : [];
 
 
+    const existingProduct = productId.value
+        ? allProducts.find(item => item.id === productId.value)
+        : null;
+
+    const publicContentChanged = Boolean(existingProduct) && (
+        String(existingProduct.name || "") !== name ||
+        String(existingProduct.category || "") !== category ||
+        String(existingProduct.description || "") !== description ||
+        Number(existingProduct.vendorPrice ?? existingProduct.price ?? 0) !== price ||
+        String(existingProduct.imageUrl || "") !== String(productImage.value.trim() || "") ||
+        JSON.stringify(existingProduct.variants || []) !== JSON.stringify(variants)
+    );
+
+    const requiresReview = Boolean(existingProduct) &&
+        ["APPROVED", "INACTIVE"].includes(existingProduct.status) &&
+        publicContentChanged;
+
     const productData = {
 
         name:
@@ -1120,8 +1135,14 @@ async function saveProduct(
             productImage.value.trim() ||
             "",
 
-        status:
-            productStatus.value,
+        status: (function () {
+            if (!existingProduct) return "PENDING_REVIEW";
+            if (!["APPROVED", "INACTIVE"].includes(existingProduct.status)) {
+                return existingProduct.status || "PENDING_REVIEW";
+            }
+            if (publicContentChanged) return "PENDING_REVIEW";
+            return productStatus.value === "INACTIVE" ? "INACTIVE" : existingProduct.status;
+        })(),
 
         updatedAt:
             firebase.firestore
@@ -1160,7 +1181,9 @@ async function saveProduct(
 
 
             showFormMessage(
-                "Product updated successfully.",
+                requiresReview
+                    ? "Your product changes were submitted for administrator review. The updated listing will appear after approval."
+                    : "Product updated successfully.",
                 "success"
             );
 
@@ -1185,7 +1208,7 @@ async function saveProduct(
 
 
             showFormMessage(
-                "Product added successfully.",
+                "Product submitted for administrator review. It will appear in the marketplace after approval.",
                 "success"
             );
 

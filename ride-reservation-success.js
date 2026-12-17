@@ -331,9 +331,24 @@ document.addEventListener(
 
                             <div class="reservation-actions">
 
+                                <button
+                                    type="button"
+                                    id="cancelRideReservation"
+                                    class="reservation-button danger"
+                                >
+                                    CANCEL RESERVATION
+                                </button>
+
+                                <a
+                                    href="checkout.html?bookingId=${encodeURIComponent(bookingId)}"
+                                    class="reservation-button primary"
+                                >
+                                    PAY NOW
+                                </a>
+
                                 <a
                                     href="customer-dashboard.html"
-                                    class="reservation-button primary"
+                                    class="reservation-button secondary"
                                 >
                                     GO TO DASHBOARD
                                 </a>
@@ -348,6 +363,41 @@ document.addEventListener(
                             </div>
 
                         `;
+
+                        const cancelButton = document.getElementById("cancelRideReservation");
+                        if (cancelButton) {
+                            cancelButton.addEventListener("click", async function () {
+                                if (!window.confirm("Cancel this unpaid ride reservation and release its seats?")) {
+                                    return;
+                                }
+
+                                cancelButton.disabled = true;
+                                cancelButton.textContent = "CANCELLING...";
+
+                                try {
+                                    const cancelRideBooking = firebase.functions().httpsCallable("cancelRideBooking");
+                                    const result = await cancelRideBooking({ bookingId });
+                                    if (!result.data || result.data.success !== true) {
+                                        throw new Error("Unable to cancel this ride reservation.");
+                                    }
+
+                                    content.innerHTML = `
+                                        <div class="reservation-icon">✓</div>
+                                        <h1>Reservation Cancelled</h1>
+                                        <p>Your unpaid reservation has been cancelled and its held seats have been released.</p>
+                                        <div class="reservation-actions">
+                                            <a href="customer-dashboard.html" class="reservation-button primary">GO TO DASHBOARD</a>
+                                            <a href="ride.html" class="reservation-button secondary">VIEW AVAILABLE RIDES</a>
+                                        </div>
+                                    `;
+                                } catch (error) {
+                                    console.error("Ride reservation cancellation error:", error);
+                                    window.alert(error.message || "Unable to cancel this reservation.");
+                                    cancelButton.disabled = false;
+                                    cancelButton.textContent = "CANCEL RESERVATION";
+                                }
+                            });
+                        }
 
                     }
                     catch(error) {

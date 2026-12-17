@@ -956,3 +956,65 @@ button {
         height: 36px;
     }
 }
+
+.referral-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    margin: 18px 0 24px;
+    padding: 20px 22px;
+    background: #fff;
+    border: 1px solid #e4e9f1;
+    border-radius: 14px;
+}
+
+.referral-card h2 {
+    margin: 5px 0;
+    color: #081B5A;
+    font-size: 19px;
+}
+
+.referral-card p {
+    margin: 4px 0;
+    color: #687386;
+    font-size: 12px;
+}
+
+.referral-code-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.referral-code-row strong {
+    padding: 11px 14px;
+    border: 1px dashed #081B5A;
+    border-radius: 8px;
+    color: #081B5A;
+    letter-spacing: 1px;
+}
+
+.referral-code-row button {
+    border: 0;
+    border-radius: 8px;
+    padding: 11px 14px;
+    background: #081B5A;
+    color: #fff;
+    font-weight: 700;
+}
+
+.referral-message {
+    min-width: 100px;
+}
+
+@media (max-width: 700px) {
+    .referral-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+    .referral-code-row {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+}

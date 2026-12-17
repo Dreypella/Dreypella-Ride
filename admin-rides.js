@@ -65,6 +65,7 @@ const logoutButton =
    ===================================================== */
 
 let currentAdmin = null;
+let availableDrivers = [];
 
 let editingTripId = null;
 
@@ -156,6 +157,8 @@ auth.onAuthStateChanged(async function(user) {
 
         }
 
+
+        await loadAvailableDrivers();
 
         loadRequests();
 
@@ -299,6 +302,26 @@ function renderTripGroups(groups) {
 }
 
 
+async function loadAvailableDrivers() {
+    try {
+        const snapshot = await db.collection("users")
+            .where("role", "==", "DRIVER")
+            .get();
+
+        availableDrivers = snapshot.docs
+            .map(doc => ({ id: doc.id, ...doc.data() }))
+            .filter(driver =>
+                (!driver.accountStatus || String(driver.accountStatus).toUpperCase() === "ACTIVE") &&
+                driver.suspended !== true &&
+                driver.disabled !== true
+            )
+            .sort((a, b) => String(a.fullName || a.name || "").localeCompare(String(b.fullName || b.name || "")));
+    } catch (error) {
+        console.error("Available driver lookup failed:", error);
+        availableDrivers = [];
+    }
+}
+
 function addTripGroup(
     group = {},
     displayNumber = null
@@ -320,6 +343,21 @@ function addTripGroup(
             group.groupId ||
             createTripGroupId()
         );
+
+    const driverOptions = availableDrivers.map(driver => {
+        const driverName = driver.fullName || driver.name || driver.email || driver.id;
+        return '<option value="' + escapeHTML(driver.id) + '" ' +
+            (driver.id === group.driverId ? "selected" : "") + '>' +
+            escapeHTML(driverName) + ' — ' + escapeHTML(driver.id.slice(0, 8)) +
+            '</option>';
+    }).join("");
+
+    const selectedDriverExists = availableDrivers.some(driver => driver.id === group.driverId);
+    const legacyDriverOption = group.driverId && !selectedDriverExists
+        ? '<option value="' + escapeHTML(group.driverId) + '" selected>' +
+            escapeHTML(group.driverName || "Previously assigned driver") +
+            ' — ' + escapeHTML(group.driverId.slice(0, 8)) + '</option>'
+        : "";
 
     const card =
         document.createElement("div");
@@ -424,6 +462,20 @@ function addTripGroup(
 
             </div>
 
+            <div class="form-group full">
+
+                <label>
+                    Assigned Driver Account UID (optional)
+                </label>
+
+                <select class="trip-group-driver-id">
+                    <option value="">No driver assigned</option>
+                    ${legacyDriverOption}
+                    ${driverOptions}
+                </select>
+
+            </div>
+
             <div class="form-group">
 
                 <label>
@@ -480,6 +532,15 @@ function addTripGroup(
     tripGroupsContainer.appendChild(
         card
     );
+
+    const driverSelect = card.querySelector(".trip-group-driver-id");
+    const driverNameInput = card.querySelector(".trip-group-driver");
+    driverSelect.addEventListener("change", function() {
+        const selected = availableDrivers.find(driver => driver.id === driverSelect.value);
+        if (selected) {
+            driverNameInput.value = selected.fullName || selected.name || selected.email || "";
+        }
+    });
 
 }
 
@@ -567,6 +628,11 @@ function collectTripGroups() {
                     ".trip-group-driver"
                 ).value.trim(),
 
+            driverId:
+                card.querySelector(
+                    ".trip-group-driver-id"
+                ).value.trim(),
+
             capacity,
 
             availableSeats:
@@ -651,6 +717,12 @@ tripForm.addEventListener(
             document.getElementById(
                 "tripTime"
             ).value;
+
+        const departureAtDate = new Date(date + "T" + departureTime + ":00");
+        if (!date || !departureTime || !Number.isFinite(departureAtDate.getTime())) {
+            showFormMessage("Enter a valid trip date and departure time.", true);
+            return;
+        }
 
         const finalDestination =
             document.getElementById(
@@ -743,6 +815,24 @@ tripForm.addEventListener(
                 );
 
                 return;
+            }
+
+            if (group.driverId) {
+                const driverSnapshot = await db.collection("users").doc(group.driverId).get();
+                const driver = driverSnapshot.exists ? driverSnapshot.data() : null;
+                if (
+                    !driver ||
+                    String(driver.role || "").toUpperCase() !== "DRIVER" ||
+                    (driver.accountStatus && String(driver.accountStatus).toUpperCase() !== "ACTIVE") ||
+                    driver.suspended === true ||
+                    driver.disabled === true
+                ) {
+                    showFormMessage(
+                        "The assigned driver account for Trip Group " + (index + 1) + " is not an active DRIVER account.",
+                        true
+                    );
+                    return;
+                }
             }
 
             if (
@@ -849,6 +939,8 @@ tripForm.addEventListener(
 
                 departureTime,
 
+                departureAt: firebase.firestore.Timestamp.fromDate(departureAtDate),
+
                 finalDestination,
 
                 price,
@@ -857,6 +949,8 @@ tripForm.addEventListener(
                 /* NEW GROUP STRUCTURE */
 
                 groups,
+
+                driverIds: [...new Set(groups.map(group => group.driverId).filter(Boolean))],
 
                 /*
                     LEGACY COMPATIBILITY FIELDS
@@ -1220,7 +1314,8 @@ tripForm.addEventListener(
 
             resetTripGroups();
 
-            loadTrips();
+            await loadTrips();
+            await loadRequests();
 
         } catch (error) {
 

@@ -395,41 +395,16 @@ async function saveLocation(
 
     try {
 
-        await db
-            .collection(
-                "deliveries"
-            )
-            .doc(
-                currentDeliveryId
-            )
-            .update({
-
-                tracking: {
-
-                    latitude:
-                        latitude,
-
-                    longitude:
-                        longitude,
-
-                    accuracy:
-                        accuracy || null,
-
-                    speed:
-                        speed || null,
-
-                    heading:
-                        heading || null,
-
-                    isLive:
-                        true,
-
-                    lastUpdated:
-                        timestamp
-
-                }
-
-            });
+        await firebase.functions().httpsCallable("updatePartnerLocation")({
+            online: true,
+            available: false,
+            deliveryId: currentDeliveryId,
+            latitude,
+            longitude,
+            accuracy,
+            speed,
+            heading
+        });
 
 
         /*
@@ -552,22 +527,11 @@ async function stopLiveTracking() {
 
         try {
 
-            await db
-                .collection(
-                    "deliveries"
-                )
-                .doc(
-                    currentDeliveryId
-                )
-                .update({
-
-                    "tracking.isLive":
-                        false,
-
-                    "tracking.lastUpdated":
-                        firebase.firestore.FieldValue.serverTimestamp()
-
-                });
+            await firebase.functions().httpsCallable("updatePartnerLocation")({
+                online: false,
+                available: false,
+                deliveryId: currentDeliveryId
+            });
 
         } catch (
             error

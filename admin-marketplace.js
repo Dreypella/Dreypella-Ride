@@ -157,72 +157,27 @@ let categoriesCache = [];
 */
 
 
-auth.onAuthStateChanged(
-    async function(user) {
-
-        if (!user) {
-
-            window.location.href =
-                "admin-login.html";
-
-            return;
-
-        }
-
-
-        /*
-            IMPORTANT:
-
-            Replace this check with your
-            existing admin-role structure
-            if your project already has one.
-        */
-
-
-        try {
-
-            const adminDoc =
-                await db
-                    .collection("admins")
-                    .doc(user.uid)
-                    .get();
-
-
-            if (
-                !adminDoc.exists
-            ) {
-
-                console.error(
-                    "User is not an administrator."
-                );
-
-
-                await auth.signOut();
-
-
-                window.location.href =
-                    "admin-login.html";
-
-
-                return;
-
-            }
-
-
-            initializeAdminMarketplace();
-
-        }
-        catch(error) {
-
-            console.error(
-                "Admin verification error:",
-                error
-            );
-
-        }
-
+auth.onAuthStateChanged(async function(user) {
+    if (!user) {
+        window.location.replace("login.html?returnUrl=admin-marketplace.html");
+        return;
     }
-);
+
+    try {
+        const profile = await db.collection("users").doc(user.uid).get();
+        const role = profile.exists ? profile.data().role : "";
+        if (!["ADMIN", "SUPER_ADMIN"].includes(role)) {
+            await auth.signOut();
+            window.location.replace("login.html");
+            return;
+        }
+        initializeAdminMarketplace();
+    } catch (error) {
+        console.error("Admin verification error:", error);
+        await auth.signOut();
+        window.location.replace("login.html");
+    }
+});
 
 
 /*
@@ -854,6 +809,23 @@ function renderProducts() {
 
 
                     ${
+                        status === "APPROVED"
+                        ?
+                        `
+                        <button
+                            class="action-button ${product.marketplaceSlideEnabled === false ? "approve" : "reject"}"
+                            data-action="${product.marketplaceSlideEnabled === false ? "feature-marketplace-slide" : "remove-marketplace-slide"}"
+                            data-id="${product.id}"
+                        >
+                            ${product.marketplaceSlideEnabled === false ? "FEATURE IN SLIDESHOW" : "REMOVE FROM SLIDESHOW"}
+                        </button>
+                        `
+                        :
+                        ""
+                    }
+
+
+                    ${
                         status !== "REJECTED"
                         ?
 
@@ -918,6 +890,10 @@ async function updateProductStatus(
 
             status:
                 status,
+
+            ...(status === "APPROVED" ? { marketplaceSlideEnabled: firebase.firestore.FieldValue.delete() } : {}),
+            ...(status === "REJECTED" ? { marketplaceSlideEnabled: false } : {}),
+
 
             updatedAt:
                 firebase.firestore
@@ -988,6 +964,24 @@ async function updateProductStatus(
 
     }
 
+}
+
+
+async function setMarketplaceSlide(productId, enabled) {
+    const product = productsCache.find(function(item) { return item.id === productId; });
+    if (!product || normalizeStatus(product.status || "PENDING") !== "APPROVED") {
+        alert("Only approved products can be featured in the Marketplace slideshow.");
+        return;
+    }
+    try {
+        await db.collection("products").doc(productId).update({
+            marketplaceSlideEnabled: enabled,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+    } catch (error) {
+        console.error("Marketplace slideshow update failed:", error);
+        alert("Unable to update the Marketplace slideshow.");
+    }
 }
 
 
@@ -1777,6 +1771,15 @@ document.addEventListener(
         }
 
 
+        if (action === "feature-marketplace-slide") {
+            await setMarketplaceSlide(id, true);
+        }
+
+        if (action === "remove-marketplace-slide") {
+            await setMarketplaceSlide(id, false);
+        }
+
+
         if (
             action ===
             "reject-product"
@@ -2223,7 +2226,7 @@ document
                 await auth.signOut();
 
                 window.location.href =
-                    "admin-login.html";
+                    "login.html";
 
             }
             catch(error) {
