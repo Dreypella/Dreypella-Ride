@@ -84,7 +84,7 @@ jobs:
         working-directory: qa
 
       - name: Install Firestore rules test dependencies
-        run: npm install --no-save --package-lock=false @firebase/rules-unit-testing firebase@10.12.5
+        run: npm install --no-save --package-lock=false @firebase/rules-unit-testing@5.0.2 firebase@12.0.0
         working-directory: qa
 
       - name: Run Firestore security rules emulator tests
