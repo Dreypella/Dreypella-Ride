@@ -112,10 +112,34 @@ service cloud.firestore {
     }
 
     match /vendors/{vendorId} {
-      allow read, write: if isAdmin();
+      allow read: if isSignedIn()
+        && (request.auth.uid == vendorId || isAdmin());
+
+      allow create: if isSignedIn()
+        && request.auth.uid == vendorId
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == "PENDING"
+        && request.resource.data.applicationStatus == "PENDING";
+
+      allow update: if isAdmin()
+        || (isSignedIn()
+          && request.auth.uid == vendorId
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.applicationStatus == resource.data.applicationStatus
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            "businessName", "storeName", "category", "businessType",
+            "description", "phone", "email", "logoUrl", "address",
+            "updatedAt"
+          ]));
+
+      allow delete: if isAdmin();
     }
 
-    match /withdrawals/{withdrawalId} {
+        match /withdrawals/{withdrawalId} {
       allow read, write: if isAdmin();
     }
 
@@ -128,10 +152,12 @@ service cloud.firestore {
     }
 
     match /walletTransactions/{transactionId} {
-      allow read, write: if isAdmin();
+      allow read: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
     }
 
-    match /expenses/{expenseId} {
+        match /expenses/{expenseId} {
       allow read, write: if isAdmin();
     }
 
@@ -146,10 +172,27 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && request.auth.uid == userId
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.get('role', '') in [
-          'CUSTOMER', 'AMBASSADOR', 'VENDOR',
-          'WALKER', 'RIDER', 'DRIVER'
-        ];
+        && request.resource.data.role in [
+          "CUSTOMER",
+          "AMBASSADOR",
+          "VENDOR",
+          "WALKER",
+          "RIDER",
+          "DRIVER"
+        ]
+        && request.resource.data.referralCode is string
+        && request.resource.data.referralCode.size() >= 8
+        && (
+          request.resource.data.referredBy == null
+          || (
+            request.resource.data.referredBy != request.auth.uid
+            && request.resource.data.referredByCode is string
+            && exists(/databases/$(database)/documents/referralCodes/$(request.resource.data.referredByCode))
+            && get(/databases/$(database)/documents/referralCodes/$(request.resource.data.referredByCode)).data.userId == request.resource.data.referredBy
+            && get(/databases/$(database)/documents/users/$(request.resource.data.referredBy)).data.accountStatus == "ACTIVE"
+            && get(/databases/$(database)/documents/users/$(request.resource.data.referredBy)).data.suspended != true
+          )
+        );
 
       allow update: if isSignedIn()
         && request.auth.uid == userId
@@ -173,11 +216,38 @@ service cloud.firestore {
 
       allow create: if isSignedIn()
         && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly([
+          "userId",
+          "availableBalance",
+          "pendingBalance",
+          "pendingWithdrawal",
+          "totalEarnings",
+          "totalSpent",
+          "withdrawableBalance",
+          "currency",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ])
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.get('availableBalance', 0) == 0
-        && request.resource.data.get('pendingWithdrawal', 0) == 0
-        && request.resource.data.get('balance', 0) == 0;
+        && request.resource.data.availableBalance == 0
+        && request.resource.data.pendingBalance == 0
+        && request.resource.data.pendingWithdrawal == 0
+        && request.resource.data.totalEarnings == 0
+        && request.resource.data.totalSpent == 0
+        && request.resource.data.withdrawableBalance == 0
+        && request.resource.data.currency == "NGN"
+        && request.resource.data.status == "ACTIVE";
 
+      allow update, delete: if false;
+    }
+
+        match /referralCodes/{code} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.code == code
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.referralCode == code;
       allow update, delete: if false;
     }
 
@@ -214,32 +284,56 @@ service cloud.firestore {
     }
 
     match /products/{productId} {
-
-      allow read: if resource.data.get('status', '') in ['APPROVED', 'ACTIVE']
-        || (isSignedIn() && (
-          resource.data.get('vendorId', '') == request.auth.uid
-          || isAdmin()
-        ));
+      allow read: if (resource.data.status == "APPROVED")
+        || (isSignedIn()
+          && (resource.data.vendorId == request.auth.uid || isAdmin()));
 
       allow create: if isSignedIn()
-        && request.resource.data.get('vendorId', '') == request.auth.uid
-        && request.resource.data.get('status', '') != 'APPROVED';
+        && request.resource.data.vendorId == request.auth.uid
+        && exists(/databases/$(database)/documents/vendors/$(request.auth.uid))
+        && get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"]
+        && request.resource.data.status == "PENDING_REVIEW"
+        && !request.resource.data.keys().hasAny(["marketplaceSlideEnabled", "marketplaceSlideOrder"])
+        && request.resource.data.vendorPrice is number
+        && request.resource.data.vendorPrice > 0
+        && request.resource.data.stockQuantity is int
+        && request.resource.data.stockQuantity >= 0;
 
       allow update: if isSignedIn()
-        && resource.data.get('vendorId', '') == request.auth.uid
-        && request.resource.data.get('vendorId', '') == request.auth.uid
         && (
-          request.resource.data.get('status', '') != 'APPROVED'
-          || resource.data.get('status', '') == 'APPROVED'
+          isAdmin()
+          || (
+            resource.data.vendorId == request.auth.uid
+            && exists(/databases/$(database)/documents/vendors/$(request.auth.uid))
+            && get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"]
+            && request.resource.data.vendorId == resource.data.vendorId
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "name", "category", "description", "vendorPrice",
+              "platformFeeRate", "platformFee", "customerPrice",
+              "stockQuantity", "variants", "imageUrl", "status", "updatedAt"
+            ])
+            && (
+              request.resource.data.status == "PENDING_REVIEW"
+              || (
+                request.resource.data.status in ["APPROVED", "INACTIVE"]
+                && resource.data.status in ["APPROVED", "INACTIVE"]
+                && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                  "name", "category", "description", "vendorPrice",
+                  "platformFeeRate", "platformFee", "customerPrice",
+                  "variants", "imageUrl"
+                ])
+              )
+            )
+          )
         );
 
-      allow delete: if isSignedIn()
-        && resource.data.get('vendorId', '') == request.auth.uid;
-
-      allow create, update, delete: if isAdmin();
+      allow delete: if isAdmin()
+        || (isSignedIn()
+          && resource.data.vendorId == request.auth.uid
+          && resource.data.status == "PENDING_REVIEW");
     }
 
-    match /orders/{orderId} {
+        match /orders/{orderId} {
 
       allow read: if isSignedIn()
         && (
@@ -249,6 +343,26 @@ service cloud.firestore {
         );
 
       allow create, update, delete: if isAdmin();
+    }
+
+    match /vendorSettlementReferences/{referenceId} {
+      allow read, create, update, delete: if false;
+    }
+
+    match /vendorSettlements/{settlementId} {
+      allow read: if isSignedIn()
+        && (resource.data.vendorId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /vendorEarnings/{earningId} {
+      allow read: if isSignedIn()
+        && (resource.data.vendorId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /marketplaceOrderRequests/{requestId} {
+      allow read, write: if false;
     }
 
     match /marketplaceOrders/{orderId} {
@@ -280,16 +394,6 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    match /admins/{adminId} {
-      allow read: if isSignedIn()
-        && (
-          request.auth.uid == adminId
-          || isAdmin()
-        );
-
-      allow write: if false;
-    }
-
     match /walletFundings/{fundingId} {
       allow read, write: if false;
     }
@@ -306,8 +410,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    match /partnerLocations/{locationId} {
-      allow read, write: if false;
+    match /partnerLocations/{partnerId} {
+      allow read: if isSignedIn()
+        && (request.auth.uid == partnerId || isAdmin());
+      allow create, update, delete: if false;
     }
 
   }
