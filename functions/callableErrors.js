@@ -42,13 +42,13 @@ function classifyMessage(message) {
     if (/not found|does not exist|was not found|could not be found/.test(value)) {
         return "not-found";
     }
-    if (/already been used|already exists|already used/.test(value)) {
+    if (/already been used|already exists|already used|conflict was detected/.test(value)) {
         return "already-exists";
     }
     if (/invalid|is required|required\.|must contain|must be between|must be wallet or paystack|must provide|please provide|valid .* required|incomplete .* information/.test(value)) {
         return "invalid-argument";
     }
-    if (/already|insufficient|no longer|not available|not awaiting|not configured|not currently|not yet eligible|not in a .* state|not successful|not confirmed|could not verify|unexpected currency|expired|cannot be|does not match|mismatch|incorrect|duplicates|outside .* capacity|does not have enough|does not have a valid|not eligible|must be approved|must be active|must be online|outside the operational|too old|no valid .* route|only available|must use secure|has been replaced|payment amount changed|inconsistent|missing its trip|is missing from|has reached its/.test(value)) {
+    if (/already|insufficient|no longer|not available|unavailable|not awaiting|not configured|not been configured|not currently|not yet eligible|not in a .* state|not successful|not confirmed|not active|not supported|not completed|not been completed|could not verify|could not be verified|unexpected currency|expired|cannot be|does not match|mismatch|incorrect|duplicates|duplicate .* seats|outside .* capacity|does not have valid|does not have enough|does not have a valid|not eligible|must be approved|must be active|must be online|must be completed first|before confirming|outside the operational|too old|no valid .* route|only available|only for confirmed|must use secure|has been replaced|payment amount changed|inconsistent|missing its trip|is missing from|has reached its|attempt has failed|has not been completed|has not been confirmed/.test(value)) {
         return "failed-precondition";
     }
     return "internal";
