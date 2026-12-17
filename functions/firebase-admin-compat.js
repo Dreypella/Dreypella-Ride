@@ -8,7 +8,9 @@ function firestore(app) {
     return app ? getFirestore(app) : getFirestore();
 }
 
-Object.assign(firestore, { FieldValue, Timestamp, GeoPoint, FieldPath, Filter });
-admin.firestore = firestore;
+// The Admin SDK exposes firestore as a getter. Extend the callable namespace
+// rather than assigning to the read-only admin.firestore property.
+const firestoreNamespace = admin.firestore;
+Object.assign(firestoreNamespace, { FieldValue, Timestamp, GeoPoint, FieldPath, Filter });
 
 module.exports = admin;
