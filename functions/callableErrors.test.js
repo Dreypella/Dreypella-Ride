@@ -10,6 +10,7 @@ assert.equal(classifyMessage("Ride booking not found."), "not-found");
 assert.equal(classifyMessage("Account number is required."), "invalid-argument");
 assert.equal(classifyMessage("Insufficient wallet balance."), "failed-precondition");
 assert.equal(classifyMessage("Database connection reset"), "internal");
+assert.equal(classifyMessage("Missing or insufficient permissions."), "permission-denied");
 
 const denied = new HttpsError("permission-denied", "Admin access is required.");
 assert.equal(toCallableError(denied, "Fallback"), denied);
@@ -17,6 +18,8 @@ assert.equal(toCallableError(denied, "Fallback"), denied);
 const wrappedDenied = toCallableError(new Error("You cannot pay for this record."), "Payment failed.");
 assert.equal(wrappedDenied.code, "permission-denied");
 assert.equal(wrappedDenied.message, "You cannot pay for this record.");
+const firestoreDenied = toCallableError(Object.assign(new Error("Missing or insufficient permissions."), { code: 7 }), "Unable to load records.");
+assert.equal(firestoreDenied.code, "permission-denied");
 
 const internal = toCallableError(new Error("ECONNRESET: private provider details"), "Unable to verify payment.");
 assert.equal(internal.code, "internal");
