@@ -178,12 +178,14 @@ async function calculateDrivingRoute(
     } catch (cause) {
         const error = new Error("The routing service is temporarily unavailable.");
         error.code = "unavailable";
+        error.cause = cause;
         throw error;
     }
 
     if (!response.ok) {
         const error = new Error("The routing service is temporarily unavailable.");
         error.code = "unavailable";
+        error.cause = { status: response.status };
         throw error;
     }
 
@@ -194,6 +196,7 @@ async function calculateDrivingRoute(
     } catch (cause) {
         const error = new Error("The routing service returned an invalid response.");
         error.code = "unavailable";
+        error.cause = cause;
         throw error;
     }
 
