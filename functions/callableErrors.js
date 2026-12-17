@@ -68,6 +68,23 @@ function toCallableError(error, fallbackMessage) {
     const rawCode = GRPC_CODES[rawCodeValue] || rawCodeValue;
 
     const message = String(error && error.message || "");
+    const networkCode = String(
+        error && (error.code || error.cause && error.cause.code) || ""
+    ).toUpperCase();
+
+    if (
+        ["ECONNRESET", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ETIMEDOUT",
+            "ECONNABORTED", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET", "ABORT_ERR"]
+            .includes(networkCode) ||
+        (error && error.name === "AbortError") ||
+        /fetch failed|network request failed|socket hang up|connect timeout/.test(message.toLowerCase())
+    ) {
+        return new HttpsError(
+            "unavailable",
+            fallbackMessage || "A connected service is temporarily unavailable. Please try again."
+        );
+    }
+
     const details = error && error.code === "INSUFFICIENT_WALLET_BALANCE"
         ? {
             code: "INSUFFICIENT_WALLET_BALANCE",
