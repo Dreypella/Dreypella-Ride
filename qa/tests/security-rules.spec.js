@@ -69,7 +69,7 @@ test('Marketplace order creation and fulfilment transitions are server-authorita
   const orders = sectionBetween('match /marketplaceOrders/{orderId}', 'match /walletFundings/{fundingId}');
   expect(orders).toContain('allow create: if false;');
   expect(orders).toContain('allow update, delete: if isAdmin();');
-  expect(orders).not.toMatch(/allow update:\\s*if isSignedIn\\(\\)/);
+  expect(orders).not.toMatch(/allow update:\s*if isSignedIn\(\)/);
 });
 
 test('self-service profile updates cannot change referral or identity controls', () => {
