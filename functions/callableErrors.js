@@ -59,9 +59,10 @@ function toCallableError(error, fallbackMessage) {
         return error;
     }
 
-    const rawCode = String(error && error.code || "")
+    const rawCodeValue = String(error && error.code || "")
         .replace(/^functions\//, "")
         .toLowerCase();
+    const rawCode = GRPC_CODES[rawCodeValue] || rawCodeValue;
 
     const message = String(error && error.message || "");
     const details = error && error.code === "INSUFFICIENT_WALLET_BALANCE"
