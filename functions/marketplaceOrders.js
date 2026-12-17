@@ -22,11 +22,11 @@ function requiredText(value, field, maxLength) {
     return result;
 }
 
-function isAdminProfile(userSnapshot, adminSnapshot) {
+function isAdminProfile(userSnapshot) {
     const role = userSnapshot.exists
         ? String(userSnapshot.data().role || "").toUpperCase()
         : "";
-    return role === "ADMIN" || role === "SUPER_ADMIN" || adminSnapshot.exists;
+    return role === "ADMIN" || role === "SUPER_ADMIN";
 }
 
 async function createMarketplaceOrder(data, context) {
@@ -223,19 +223,17 @@ async function updateMarketplaceOrderStatus(data, context) {
     const reason = String(data.reason || "").trim().slice(0, 500);
     const orderRef = db.collection("marketplaceOrders").doc(orderId);
     const userRef = db.collection("users").doc(uid);
-    const adminRef = db.collection("admins").doc(uid);
     const refundRef = db.collection("walletTransactions").doc(`marketplace-refund-${orderId}`);
 
     const result = await db.runTransaction(async transaction => {
         const orderSnapshot = await transaction.get(orderRef);
         const userSnapshot = await transaction.get(userRef);
-        const adminSnapshot = await transaction.get(adminRef);
         if (!orderSnapshot.exists) {
             throw new HttpsError("not-found", "Marketplace order not found.");
         }
 
         const order = orderSnapshot.data();
-        const isAdmin = isAdminProfile(userSnapshot, adminSnapshot);
+        const isAdmin = isAdminProfile(userSnapshot);
         const isVendor = order.vendorId === uid;
         const isCustomer = order.customerId === uid;
         if (!isAdmin && !isVendor && !isCustomer) {
@@ -464,13 +462,12 @@ async function recordVendorSettlement(data, context) {
     return db.runTransaction(async transaction => {
         const [userSnapshot, adminSnapshot, earningSnapshot, settlementSnapshot, referenceSnapshot] = await Promise.all([
             transaction.get(userRef),
-            transaction.get(adminRef),
             transaction.get(earningRef),
             transaction.get(settlementRef),
             transaction.get(referenceRef)
         ]);
 
-        if (!isAdminProfile(userSnapshot, adminSnapshot)) {
+        if (!isAdminProfile(userSnapshot)) {
             throw new HttpsError("permission-denied", "Only administrators can record vendor settlements.");
         }
         if (!earningSnapshot.exists) {
