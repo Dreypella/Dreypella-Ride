@@ -36,7 +36,13 @@ assert.equal(wrappedDenied.message, "You cannot pay for this record.");
 const firestoreDenied = toCallableError(Object.assign(new Error("Missing or insufficient permissions."), { code: 7 }), "Unable to load records.");
 assert.equal(firestoreDenied.code, "permission-denied");
 
-const internal = toCallableError(new Error("ECONNRESET: private provider details"), "Unable to verify payment.");
+const networkFailure = new Error("fetch failed");
+networkFailure.cause = { code: "ECONNRESET" };
+const unavailable = toCallableError(networkFailure, "Unable to verify payment.");
+assert.equal(unavailable.code, "unavailable");
+assert.equal(unavailable.message, "Unable to verify payment.");
+
+const internal = toCallableError(new Error("TypeError: Cannot read properties of undefined"), "Unable to verify payment.");
 assert.equal(internal.code, "internal");
 assert.equal(internal.message, "Unable to verify payment.");
 
