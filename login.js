@@ -141,6 +141,31 @@ async function getUserRole(uid) {
 
 function redirectUser(role) {
 
+    const requestedReturnUrl =
+        new URLSearchParams(window.location.search).get("returnUrl") ||
+        new URLSearchParams(window.location.search).get("redirect");
+
+    if (role === "CUSTOMER" && requestedReturnUrl) {
+        try {
+            const requestedTarget = new URL(
+                requestedReturnUrl,
+                window.location.origin
+            );
+
+            const targetPage = requestedTarget.pathname.split("/").pop();
+
+            if (
+                requestedTarget.origin === window.location.origin &&
+                ["customer-checkout.html", "customer-cart.html"].includes(targetPage)
+            ) {
+                window.location.replace(requestedTarget.href);
+                return;
+            }
+        } catch (error) {
+            console.warn("Ignoring invalid post-login return URL.");
+        }
+    }
+
     switch (role) {
 
 
@@ -187,7 +212,7 @@ function redirectUser(role) {
         case "DRIVER":
 
             window.location.href =
-                "partner-deliveries.html";
+                "driver-dashboard.html";
 
             break;
 
@@ -222,8 +247,9 @@ function redirectUser(role) {
 
         case "SUPPORT":
 
+            // The public support workspace is the implemented support entry point.
             window.location.href =
-                "support-dashboard.html";
+                "support.html";
 
             break;
 
