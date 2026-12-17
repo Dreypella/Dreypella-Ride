@@ -2,7 +2,8 @@ const admin = require("./firebase-admin-compat");
 
 admin.initializeApp();
 
-const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onCall } = require("firebase-functions/v2/https");
+const { toCallableError } = require("./callableErrors");
 
 const walletFunctions = require("./wallet-functions");
 const walletPayments = require("./firebase-functions");
@@ -34,10 +35,7 @@ module.exports = {
             );
         } catch (error) {
             console.error("Delivery OTP verification error:", error);
-            throw new HttpsError(
-                "failed-precondition",
-                error.message || "Unable to verify delivery OTP."
-            );
+            throw toCallableError(error, "Unable to verify delivery OTP.");
         }
     }),
 
