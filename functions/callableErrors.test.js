@@ -11,6 +11,11 @@ assert.equal(classifyMessage("Account number is required."), "invalid-argument")
 assert.equal(classifyMessage("Insufficient wallet balance."), "failed-precondition");
 assert.equal(classifyMessage("Database connection reset"), "internal");
 assert.equal(classifyMessage("Missing or insufficient permissions."), "permission-denied");
+assert.equal(classifyMessage("Your partner account is not currently eligible to accept deliveries."), "permission-denied");
+assert.equal(classifyMessage("Payment amount does not match the ride fare."), "failed-precondition");
+assert.equal(classifyMessage("The pickup verification code is incorrect."), "failed-precondition");
+assert.equal(classifyMessage("Seat count must be between 1 and 8."), "invalid-argument");
+assert.equal(classifyMessage("Unable to calculate the delivery route."), "internal");
 
 const denied = new HttpsError("permission-denied", "Admin access is required.");
 assert.equal(toCallableError(denied, "Fallback"), denied);
