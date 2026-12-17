@@ -1,0 +1,41 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const { HttpsError } = require("firebase-functions/v2/https");
+const { classifyMessage, toCallableError } = require("./callableErrors");
+
+assert.equal(classifyMessage("You must be logged in."), "unauthenticated");
+assert.equal(classifyMessage("You cannot pay for this record."), "permission-denied");
+assert.equal(classifyMessage("Ride booking not found."), "not-found");
+assert.equal(classifyMessage("Account number is required."), "invalid-argument");
+assert.equal(classifyMessage("Insufficient wallet balance."), "failed-precondition");
+assert.equal(classifyMessage("Database connection reset"), "internal");
+
+const denied = new HttpsError("permission-denied", "Admin access is required.");
+assert.equal(toCallableError(denied, "Fallback"), denied);
+
+const wrappedDenied = toCallableError(new Error("You cannot pay for this record."), "Payment failed.");
+assert.equal(wrappedDenied.code, "permission-denied");
+assert.equal(wrappedDenied.message, "You cannot pay for this record.");
+
+const internal = toCallableError(new Error("ECONNRESET: private provider details"), "Unable to verify payment.");
+assert.equal(internal.code, "internal");
+assert.equal(internal.message, "Unable to verify payment.");
+
+const shortfall = new Error("Insufficient wallet balance.");
+shortfall.code = "INSUFFICIENT_WALLET_BALANCE";
+shortfall.shortfall = 250;
+shortfall.walletBalance = 750;
+shortfall.requiredAmount = 1000;
+const mappedShortfall = toCallableError(shortfall, "Payment failed.");
+assert.equal(mappedShortfall.code, "failed-precondition");
+assert.deepEqual(mappedShortfall.details, {
+    code: "INSUFFICIENT_WALLET_BALANCE",
+    shortfall: 250,
+    walletBalance: 750,
+    requiredAmount: 1000
+});
+
+console.log("PASS: callable errors preserve authentication and permission codes");
+console.log("PASS: validation, missing-record, and business-state errors receive stable codes");
+console.log("PASS: unexpected infrastructure errors are reported as internal without leaking details");
