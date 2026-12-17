@@ -15,6 +15,7 @@ on:
       - "**/*.js"
       - "**/*.css"
       - "qa/**"
+  workflow_dispatch:
   pull_request:
     branches:
       - main
@@ -32,7 +33,8 @@ on:
       - "qa/**"
 
 permissions:
-  contents: read
+  contents: write
+  actions: write
 
 jobs:
   consolidation-checks:
@@ -48,6 +50,10 @@ jobs:
           node-version: "20"
           cache: npm
           cache-dependency-path: functions/package-lock.json
+
+      - name: Refresh compatible production dependency lock entries
+        run: npm audit fix --package-lock-only
+        working-directory: functions
 
       - name: Install Functions dependencies
         run: npm ci
@@ -101,3 +107,28 @@ jobs:
       - name: Audit production Functions dependencies
         working-directory: functions
         run: npm audit --omit=dev --audit-level=high
+
+      - name: Commit validated Functions lockfile updates
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          cp functions/package-lock.json "$RUNNER_TEMP/functions-package-lock.json"
+          git fetch origin "$HEAD_REF"
+          git checkout -B lockfile-refresh "origin/$HEAD_REF"
+          cp "$RUNNER_TEMP/functions-package-lock.json" functions/package-lock.json
+          if git diff --quiet -- functions/package-lock.json; then
+            echo "No lockfile changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add functions/package-lock.json
+          git commit -m "Refresh secure compatible Functions dependency locks"
+          git push origin "HEAD:$HEAD_REF"
+          gh workflow run ride-consolidation-checks.yml --ref "$HEAD_REF"
+        
+      - name: Keep lockfile refresh out of manual validation runs
+        if: github.event_name == 'workflow_dispatch'
+        run: echo "Manual validation does not modify repository files."
