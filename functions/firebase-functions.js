@@ -754,11 +754,7 @@ exports.findConsolidationCandidates =
                     error
                 );
 
-                if (error instanceof HttpsError) {
-                    throw error;
-                }
-
-                throw new HttpsError("internal", "Unable to find consolidation candidates.");
+                throw toCallableError(error, "Unable to find consolidation candidates.");
 
             }
 
@@ -788,11 +784,7 @@ exports.proposeRideConsolidation =
                     error
                 );
 
-                if (error instanceof HttpsError) {
-                    throw error;
-                }
-
-                throw new HttpsError("internal", "Unable to propose ride consolidation.");
+                throw toCallableError(error, "Unable to propose ride consolidation.");
 
             }
 
@@ -822,11 +814,7 @@ exports.respondToRideConsolidation =
                     error
                 );
 
-                if (error instanceof HttpsError) {
-                    throw error;
-                }
-
-                throw new HttpsError("internal", "Unable to respond to ride consolidation.");
+                throw toCallableError(error, "Unable to respond to ride consolidation.");
 
             }
 
