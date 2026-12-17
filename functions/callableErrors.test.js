@@ -15,7 +15,9 @@ assert.equal(classifyMessage("Your partner account is not currently eligible to 
 assert.equal(classifyMessage("Payment amount does not match the ride fare."), "failed-precondition");
 assert.equal(classifyMessage("The pickup verification code is incorrect."), "failed-precondition");
 assert.equal(classifyMessage("Seat count must be between 1 and 8."), "invalid-argument");
-assert.equal(classifyMessage("Unable to calculate the delivery route."), "internal");
+assert.equal(classifyMessage("Unable to calculate the delivery route."), "unavailable");
+assert.equal(classifyMessage("Paystack did not return a payment authorization URL."), "unavailable");
+assert.equal(classifyMessage("Paystack returned no transaction data."), "unavailable");
 assert.equal(classifyMessage("A marketplace product is out of stock or unavailable."), "failed-precondition");
 assert.equal(classifyMessage("Delivery pricing has not been configured by Admin."), "failed-precondition");
 assert.equal(classifyMessage("Please select a valid gathering point and vehicle group."), "invalid-argument");
