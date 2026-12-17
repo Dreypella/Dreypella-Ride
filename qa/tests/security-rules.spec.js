@@ -86,3 +86,11 @@ test('Admin settlement page relies on the same users.role authorization rule', a
   expect(source).toContain('collection("users")');
   expect(source).not.toContain('collection("admins")');
 });
+
+
+test('wallet administration authorizes both Admin and Super Admin roles', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.resolve(__dirname, '../../functions/wallet-functions.js'), 'utf8');
+  expect(source).toContain('["ADMIN", "SUPER_ADMIN"].includes(');
+});
