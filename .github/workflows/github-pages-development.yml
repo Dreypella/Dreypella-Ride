@@ -3,6 +3,7 @@ name: Deploy Dreypella Ride to GitHub Pages
 on:
   push:
     branches:
+      - main
       - fix/customer-consolidation-offers
   workflow_dispatch:
 
@@ -20,7 +21,7 @@ jobs:
     name: Test and build static website
     runs-on: ubuntu-latest
     steps:
-      - name: Check out development branch
+      - name: Check out validated branch
         uses: actions/checkout@v4
 
       - name: Set up Node.js
@@ -89,7 +90,7 @@ jobs:
           path: _site
 
   deploy:
-    name: Publish development preview
+    name: Publish GitHub Pages site
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
