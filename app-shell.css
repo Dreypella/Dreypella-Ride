@@ -514,6 +514,7 @@ html[data-theme="dark"] .app-tilt:hover {
 .hero-card,
 .app-photo-card {
     position: relative;
+    overflow: hidden;
 }
 
 .btn,
