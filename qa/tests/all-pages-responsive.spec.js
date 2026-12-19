@@ -22,6 +22,15 @@ test('all website pages fit common desktop and mobile viewports without page-lev
   ];
   const failures = [];
 
+  // This is a local layout audit, not a Firebase/network integration test.
+  // Keep external SDKs, fonts and third-party services from slowing navigation.
+  await page.route('**/*', route => {
+    const requestUrl = new URL(route.request().url());
+    return requestUrl.origin === 'http://127.0.0.1:4173'
+      ? route.continue()
+      : route.abort();
+  });
+
   for (const viewport of viewports) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     for (const pageFile of pages) {
@@ -29,7 +38,7 @@ test('all website pages fit common desktop and mobile viewports without page-lev
       try {
         const response = await page.goto('./' + relative, {
           waitUntil: 'domcontentloaded',
-          timeout: 15000
+          timeout: 8000
         });
         if (!response || response.status() >= 400) {
           failures.push(viewport.label + ': ' + relative + ' returned ' + (response ? response.status() : 'no response'));
