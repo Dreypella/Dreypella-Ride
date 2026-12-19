@@ -2,17 +2,20 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
+    function isApprovedVendor(uid) {
+      return firestore.get(/databases/(default)/documents/users/$(uid)).data.get("role", "") == "VENDOR"
+        && firestore.get(/databases/(default)/documents/vendors/$(uid)).data.get("status", "") in ["APPROVED", "ACTIVE"];
+    }
+
     match /vendor-products/{vendorId}/{fileName} {
       // Product images are public catalogue assets.
       allow read: if true;
 
       // Only an approved vendor may upload to their own public product-image folder.
+      // Exactly two Firestore documents are checked for role and approval.
       allow create, update: if request.auth != null
         && request.auth.uid == vendorId
-        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
-        && firestore.exists(/databases/(default)/documents/vendors/$(request.auth.uid))
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
-        && firestore.get(/databases/(default)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"]
+        && isApprovedVendor(request.auth.uid)
         && request.resource != null
         && request.resource.size <= 5 * 1024 * 1024
         && request.resource.contentType.matches("image/(jpeg|png|webp)");
@@ -20,10 +23,7 @@ service firebase.storage {
       // Delete requests have no request.resource; keep authorization separate.
       allow delete: if request.auth != null
         && request.auth.uid == vendorId
-        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
-        && firestore.exists(/databases/(default)/documents/vendors/$(request.auth.uid))
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
-        && firestore.get(/databases/(default)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"];
+        && isApprovedVendor(request.auth.uid);
     }
   }
 }
