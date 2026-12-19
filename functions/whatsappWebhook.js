@@ -241,10 +241,20 @@ async function processInbound(inbound, conversationRef, conversationId, appSecre
         case "AWAITING_PACKAGE_DETAILS": {
             const packageDetails = parsePackageDetails(text);
             Object.assign(draft, packageDetails);
+            await conversationRef.set({ state: "AWAITING_PREFERRED_TIME", draft, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+            reply = "When should the package be picked up? Reply ASAP or provide a date, time and time zone, for example: Tomorrow 10:00 AM WAT.";
+            break;
+        }
+
+        case "AWAITING_PREFERRED_TIME":
+            if (!text || text.length > 120) {
+                reply = "Please provide a pickup time in 120 characters or fewer, including the date and time zone, or reply ASAP.";
+                break;
+            }
+            draft.preferredPickupTime = upper === "NOW" ? "ASAP" : text.slice(0, 120);
             await conversationRef.set({ state: "AWAITING_CONTACT_DETAILS", draft, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
             reply = "Send: Sender name | Sender email (or -) | Recipient name | Recipient phone with country code | Recipient email. Local same-state requests use receiver payment; other routes require sender upfront payment.";
             break;
-        }
 
         case "AWAITING_CONTACT_DETAILS": {
             const contact = parseContactDetails(text);
@@ -264,6 +274,7 @@ async function processInbound(inbound, conversationRef, conversationId, appSecre
                 size: draft.size,
                 weightKg: draft.weightKg,
                 description: draft.description,
+                preferredPickupTime: draft.preferredPickupTime,
                 category: "PACKAGE",
                 instructions: ""
             }, { appSecret });
@@ -277,7 +288,7 @@ async function processInbound(inbound, conversationRef, conversationId, appSecre
                 draft,
                 lastProcessedMessageId: inbound.messageId,
                 lastReplyEncrypted: admin.firestore.FieldValue.delete(),
-                lastReply: "Delivery quote " + created.bookingReference + ": " + created.distanceKm.toFixed(2) + " km, estimated " + created.estimatedTime + ", total ₦" + created.customerPrice.toLocaleString("en-NG") + ". " + (created.payer === "RECEIVER" ? "The recipient pays for this local delivery." : "Sender upfront payment is required for this route.") + " Reply ACCEPT to proceed or contact support if you need to amend the request.",
+                lastReply: "Delivery quote " + created.bookingReference + ": " + created.distanceKm.toFixed(2) + " km, estimated " + created.estimatedTime + ", pickup preference " + draft.preferredPickupTime + ", total ₦" + created.customerPrice.toLocaleString("en-NG") + ". " + (created.payer === "RECEIVER" ? "The recipient pays for this local delivery." : "Sender upfront payment is required for this route.") + " Reply ACCEPT to proceed or contact support if you need to amend the request.",
                 updatedAt: admin.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
             return (await conversationRef.get()).data().lastReply;
