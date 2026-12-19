@@ -463,6 +463,14 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /whatsappDeliveryRequests/{requestId} {
+      allow read, write: if false;
+    }
+
+    match /whatsappPaymentSessions/{deliveryId} {
+      allow read, write: if false;
+    }
+
     match /walletFundings/{fundingId} {
       allow read, write: if false;
     }
