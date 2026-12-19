@@ -97,6 +97,7 @@ test.describe('Dreypella Ride — Marketplace', () => {
   test('checkout exposes the wallet payment and server-priced order summary', async ({ page }) => {
     await page.route('**/customer-checkout.js', route => route.abort());
     await page.route('**/auth-guard.js', route => route.abort());
+    await page.route('**/app-shell.js', route => route.abort());
     const response = await page.goto('./customer-checkout.html', { waitUntil: 'domcontentloaded' });
     expect(response).not.toBeNull();
     expect(response.status()).toBeLessThan(400);
