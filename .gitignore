@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Firebase private credentials
+*-firebase-adminsdk-*.json
+firebase-adminsdk*.json
+serviceAccount*.json
+google-credentials*.json
+
+# Local Firebase files
+.firebase/
+firebase-debug.log
+firebaserc.local
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Temporary files
+*.tmp
+*.temp
+
+# Local security/recovery backups
+auth-guard.backup.js
+firebase-config.backup.js
+index.before-homepage-reduction.html
+index.before-homepage-reduction.html
+index.before-faq-cleanup.html
+index.before-faq-cleanup.html
+qa/node_modules/
+
+# Exclude temporary backup files
+*.bak
+*.pre-*.bak

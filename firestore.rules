@@ -1,0 +1,431 @@
+rules_version = '2';
+
+service cloud.firestore {
+
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid))
+            .data.get('role', '') in ['ADMIN', 'SUPER_ADMIN'];
+    }
+
+    match /supportTickets/{ticketId} {
+
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid;
+
+      allow read: if isSignedIn()
+        && (
+          resource.data.userId == request.auth.uid
+          || isAdmin()
+        );
+
+      allow update, delete: if isAdmin();
+
+      match /messages/{messageId} {
+
+        function ticket() {
+          return get(/databases/$(database)/documents/supportTickets/$(ticketId));
+        }
+
+        allow read: if isSignedIn()
+          && (
+            ticket().data.userId == request.auth.uid
+            || isAdmin()
+          );
+
+        allow create: if isSignedIn()
+          && (
+            (
+              ticket().data.userId == request.auth.uid
+              && request.resource.data.senderId == request.auth.uid
+              && request.resource.data.senderRole == "CUSTOMER"
+            )
+            || isAdmin()
+          );
+
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    match /settings/pricing {
+      allow read, write: if isAdmin();
+    }
+
+    match /settings/deliveryPricing {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /deliveries/{deliveryId} {
+
+      allow read, update, delete: if isAdmin();
+
+      // Delivery records and their prices are created by the server-side
+      // createDelivery callable so clients cannot submit altered quotes.
+      allow create: if false;
+
+      allow read: if isSignedIn()
+        && resource.data.customerId == request.auth.uid;
+
+      allow read: if isSignedIn()
+        && resource.data.get('partnerId', '') == request.auth.uid;
+
+      allow update, delete: if false;
+    }
+
+    match /rides/{rideId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /rideBookings/{bookingId} {
+
+      allow read: if isSignedIn()
+        && (
+          resource.data.userId == request.auth.uid
+          || isAdmin()
+        );
+
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /rideSeatHolds/{holdId} {
+      allow read, write: if false;
+    }
+
+    match /trips/{tripId} {
+
+      allow read: if isSignedIn();
+
+      allow create: if isAdmin()
+        && request.resource.data.createdBy == request.auth.uid;
+
+      allow update, delete: if isAdmin();
+    }
+
+    match /vendors/{vendorId} {
+      allow read: if isSignedIn()
+        && (request.auth.uid == vendorId || isAdmin());
+
+      allow create: if isSignedIn()
+        && request.auth.uid == vendorId
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == "PENDING"
+        && request.resource.data.applicationStatus == "PENDING";
+
+      allow update: if isAdmin()
+        || (isSignedIn()
+          && request.auth.uid == vendorId
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.applicationStatus == resource.data.applicationStatus
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            "businessName", "storeName", "category", "businessType",
+            "description", "phone", "email", "logoUrl", "address",
+            "updatedAt"
+          ]));
+
+      allow delete: if isAdmin();
+    }
+
+    match /withdrawals/{withdrawalId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /auditLogs/{auditLogId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Audit records are written by trusted server code. Administrators may
+    // inspect them, but clients must never create or alter audit entries.
+    match /adminAuditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /walletTransactions/{transactionId} {
+      allow read: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /expenses/{expenseId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /users/{userId} {
+
+      allow read: if isSignedIn()
+        && (
+          request.auth.uid == userId
+          || isAdmin()
+        );
+
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          "uid", "name", "email", "phone", "role",
+          "referralCode", "referredBy", "referredByCode",
+          "accountStatus", "verificationStatus", "emailVerified",
+          "phoneVerified", "profileCompleted", "termsAccepted",
+          "termsVersion", "termsAcceptedAt", "privacyAccepted",
+          "privacyVersion", "privacyAcceptedAt", "partnerAgreementAccepted",
+          "partnerAgreementVersion", "partnerAgreementAcceptedAt",
+          "agreementRole", "createdAt", "updatedAt"
+        ])
+        && request.resource.data.role in [
+          "CUSTOMER",
+          "AMBASSADOR",
+          "VENDOR",
+          "WALKER",
+          "RIDER",
+          "DRIVER"
+        ]
+        && request.resource.data.referralCode is string
+        && request.resource.data.referralCode.size() >= 8
+        && (
+          request.resource.data.referredBy == null
+          || (
+            request.resource.data.referredBy != request.auth.uid
+            && request.resource.data.referredByCode is string
+            && exists(/databases/$(database)/documents/referralCodes/$(request.resource.data.referredByCode))
+            && get(/databases/$(database)/documents/referralCodes/$(request.resource.data.referredByCode)).data.userId == request.resource.data.referredBy
+            && get(/databases/$(database)/documents/users/$(request.resource.data.referredBy)).data.accountStatus == "ACTIVE"
+            && get(/databases/$(database)/documents/users/$(request.resource.data.referredBy)).data.suspended != true
+          )
+        );
+
+      allow update: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.get('role', null) == resource.data.get('role', null)
+        && request.resource.data.get('accountStatus', null) == resource.data.get('accountStatus', null)
+        && request.resource.data.get('verificationStatus', null) == resource.data.get('verificationStatus', null)
+        && request.resource.data.get('emailVerified', null) == resource.data.get('emailVerified', null)
+        && request.resource.data.get('phoneVerified', null) == resource.data.get('phoneVerified', null)
+        && request.resource.data.get('uid', null) == resource.data.get('uid', null)
+        && request.resource.data.get('email', null) == resource.data.get('email', null)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "name", "fullName", "phone", "phoneNumber",
+          "profileCompleted", "updatedAt"
+        ]);
+
+      allow update: if isAdmin();
+
+      allow delete: if false;
+    }
+
+    match /wallets/{userId} {
+
+      allow read: if isSignedIn()
+        && request.auth.uid == userId;
+
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly([
+          "userId",
+          "availableBalance",
+          "pendingBalance",
+          "pendingWithdrawal",
+          "totalEarnings",
+          "totalSpent",
+          "withdrawableBalance",
+          "currency",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.availableBalance == 0
+        && request.resource.data.pendingBalance == 0
+        && request.resource.data.pendingWithdrawal == 0
+        && request.resource.data.totalEarnings == 0
+        && request.resource.data.totalSpent == 0
+        && request.resource.data.withdrawableBalance == 0
+        && request.resource.data.currency == "NGN"
+        && request.resource.data.status == "ACTIVE";
+
+      allow update, delete: if false;
+    }
+
+        match /referralCodes/{code} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.code == code
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.referralCode == code;
+      allow update, delete: if false;
+    }
+
+    match /referrals/{referralId} {
+      allow create: if isSignedIn()
+        && request.resource.data.referredUserId == request.auth.uid
+        && request.resource.data.referrerUserId != request.auth.uid
+        && request.resource.data.status == "ACTIVE"
+        && exists(/databases/$(database)/documents/referralCodes/$(request.resource.data.referralCode))
+        && get(/databases/$(database)/documents/referralCodes/$(request.resource.data.referralCode)).data.userId == request.resource.data.referrerUserId
+        && get(/databases/$(database)/documents/users/$(request.resource.data.referrerUserId)).data.accountStatus == "ACTIVE"
+        && get(/databases/$(database)/documents/users/$(request.resource.data.referrerUserId)).data.suspended != true;
+
+      allow read: if isSignedIn()
+        && (
+          resource.data.referredUserId == request.auth.uid
+          || resource.data.referrerUserId == request.auth.uid
+          || isAdmin()
+        );
+
+      allow update, delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+
+      allow read: if isSignedIn()
+        && resource.data.get('userId', '') == request.auth.uid;
+
+      allow update: if isSignedIn()
+        && resource.data.get('userId', '') == request.auth.uid
+        && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['read']);
+
+      allow create, delete: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if (resource.data.status == "APPROVED")
+        || (isSignedIn()
+          && (resource.data.vendorId == request.auth.uid || isAdmin()));
+
+      allow create: if isSignedIn()
+        && request.resource.data.vendorId == request.auth.uid
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
+        && exists(/databases/$(database)/documents/vendors/$(request.auth.uid))
+        && get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"]
+        && request.resource.data.status == "PENDING_REVIEW"
+        && !request.resource.data.keys().hasAny(["marketplaceSlideEnabled", "marketplaceSlideOrder"])
+        && request.resource.data.vendorPrice is number
+        && request.resource.data.vendorPrice > 0
+        && request.resource.data.stockQuantity is int
+        && request.resource.data.stockQuantity >= 0;
+
+      allow update: if isSignedIn()
+        && (
+          isAdmin()
+          || (
+            resource.data.vendorId == request.auth.uid
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
+            && exists(/databases/$(database)/documents/vendors/$(request.auth.uid))
+            && get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"]
+            && request.resource.data.vendorId == resource.data.vendorId
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "name", "category", "description", "vendorPrice",
+              "platformFeeRate", "platformFee", "customerPrice",
+              "stockQuantity", "variants", "imageUrl", "status", "updatedAt"
+            ])
+            && (
+              request.resource.data.status == "PENDING_REVIEW"
+              || (
+                request.resource.data.status in ["APPROVED", "INACTIVE"]
+                && resource.data.status in ["APPROVED", "INACTIVE"]
+                && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                  "name", "category", "description", "vendorPrice",
+                  "platformFeeRate", "platformFee", "customerPrice",
+                  "variants", "imageUrl"
+                ])
+              )
+            )
+          )
+        );
+
+      allow delete: if isAdmin()
+        || (isSignedIn()
+          && resource.data.vendorId == request.auth.uid
+          && resource.data.status == "PENDING_REVIEW");
+    }
+
+        match /orders/{orderId} {
+
+      allow read: if isSignedIn()
+        && (
+          resource.data.get('customerId', '') == request.auth.uid
+          || resource.data.get('vendorId', '') == request.auth.uid
+          || isAdmin()
+        );
+
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /vendorSettlementReferences/{referenceId} {
+      allow read, create, update, delete: if false;
+    }
+
+    match /vendorSettlements/{settlementId} {
+      allow read: if isSignedIn()
+        && (resource.data.vendorId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /vendorEarnings/{earningId} {
+      allow read: if isSignedIn()
+        && (resource.data.vendorId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /marketplaceOrderRequests/{requestId} {
+      allow read, write: if false;
+    }
+
+    match /marketplaceCategories/{categoryId} {
+      // The catalogue is public; category administration remains restricted.
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /marketplaceOrders/{orderId} {
+
+      allow read: if isSignedIn()
+        && (
+          resource.data.get('customerId', '') == request.auth.uid
+          || resource.data.get('vendorId', '') == request.auth.uid
+          || isAdmin()
+        );
+
+      // Order creation and fulfilment transitions are server-authoritative.
+      // Clients use createMarketplaceOrder / updateMarketplaceOrderStatus callables.
+      allow create: if false;
+      allow update, delete: if isAdmin();
+    }
+
+    match /walletFundings/{fundingId} {
+      allow read, write: if false;
+    }
+
+    match /ridePayments/{paymentId} {
+      allow read, write: if false;
+    }
+
+    match /deliveryPayments/{paymentId} {
+      allow read, write: if false;
+    }
+
+    match /receiverPaymentReconciliations/{reconciliationId} {
+      allow read, write: if false;
+    }
+
+    match /partnerLocations/{partnerId} {
+      allow read: if isSignedIn()
+        && (request.auth.uid == partnerId || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+  }
+}

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Account Profile | Dreypella Ride</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            background:var(--background, #F5F7FA);
+            color:var(--heading, #081B5A);
+        }
+
+        .container {
+            max-width: 600px;
+            width: 100%;
+            margin: auto;
+            padding: 20px;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .back {
+            text-decoration: none;
+            color:var(--heading, #081B5A);
+            font-size: 22px;
+        }
+
+        .card {
+            background:var(--white, #FFFFFF);
+            border-radius: 18px;
+            padding: 25px;
+            box-shadow: 0 8px 25px rgba(8,27,90,.08);
+        }
+
+        .avatar {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 18px;
+            border-radius: 50%;
+            background:var(--navy, #081B5A);
+            color:#FFFFFF;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            font-weight: 700;
+        }
+
+        .row {
+            padding: 15px 0;
+            border-bottom:1px solid var(--border, #E5E7EB);
+        }
+
+        .label {
+            display: block;
+            font-size: 12px;
+            color:var(--muted, #6B7280);
+            margin-bottom: 5px;
+        }
+
+        .value {
+            font-weight: 600;
+            color:var(--heading, #081B5A);
+            word-break: break-word;
+        }
+    </style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app-shell.css">
+<script>try{if(localStorage.getItem("dreypella-theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
+<link rel="icon" type="image/png" href="favicon.png">
+</head>
+
+<body>
+
+<div class="container">
+
+    <header class="header">
+        <a href="customer-dashboard.html" class="back">←</a>
+        <h1>Account Profile</h1>
+    </header>
+
+    <section class="card">
+
+        <div id="profileNotice" class="profile-notice" role="status" hidden></div>
+
+        <div class="avatar" id="avatar">U</div>
+
+        <div class="row">
+            <span class="label">Name</span>
+            <span class="value" id="name">Loading...</span>
+        </div>
+
+        <div class="row">
+            <span class="label">Email</span>
+            <span class="value" id="email">Loading...</span>
+        </div>
+
+        <div class="row">
+            <span class="label">Phone</span>
+            <span class="value" id="phone">Not provided</span>
+        </div>
+
+    </section>
+
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="auth-guard.js"></script>
+
+<script>
+dreypellaAuth.onAuthStateChanged(async function(user) {
+
+    if (!user) {
+        return;
+    }
+
+    let profile = {};
+    let profileMissing = false;
+    let profileError = false;
+
+    try {
+
+        const doc =
+            await dreypellaDB
+                .collection("users")
+                .doc(user.uid)
+                .get();
+
+        if (doc.exists) {
+            profile = doc.data() || {};
+        } else {
+            profileMissing = true;
+        }
+
+    } catch (error) {
+        console.error(
+            "Profile loading error:",
+            error
+        );
+        profileError = true;
+    }
+
+    const notice = document.getElementById("profileNotice");
+
+    if (profileError) {
+        notice.textContent = "We could not load your profile details right now. Check your connection and reload the page.";
+        notice.hidden = false;
+    } else if (profileMissing) {
+        notice.textContent = "Your account is ready. Add your name and phone from the dashboard to complete your profile.";
+        notice.hidden = false;
+    }
+
+    const name =
+        profile.fullName ||
+        profile.name ||
+        user.displayName ||
+        "User";
+
+    const email =
+        user.email ||
+        profile.email ||
+        "Not provided";
+
+    const phone =
+        profile.phone ||
+        profile.phoneNumber ||
+        user.phoneNumber ||
+        "Not provided";
+
+    document.getElementById("name").textContent = name;
+    document.getElementById("email").textContent = email;
+    document.getElementById("phone").textContent = phone;
+
+    document.getElementById("avatar").textContent =
+        name.charAt(0).toUpperCase();
+});
+</script>
+
+<script src="app-shell.js"></script>
+</body>
+</html>

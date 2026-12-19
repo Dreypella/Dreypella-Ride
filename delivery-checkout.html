@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>
+        Delivery Checkout | Dreypella Ride
+    </title>
+
+    <link
+        rel="stylesheet"
+        href="delivery-checkout.css"
+    >
+
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app-shell.css">
+<script>try{if(localStorage.getItem("dreypella-theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
+<link rel="icon" type="image/png" href="favicon.png">
+</head>
+
+
+<body>
+
+
+<header class="checkout-header">
+
+    <a
+        href="index.html"
+        class="logo"
+    >
+
+        <strong>
+            DREYPELLA
+        </strong>
+
+        <span>
+            RIDE
+        </span>
+
+    </a>
+
+
+    <a
+        href="customer-dashboard.html"
+        class="dashboard-link"
+    >
+        Dashboard
+    </a>
+
+</header>
+
+
+
+<main class="checkout-container">
+
+
+    <div class="checkout-card">
+
+
+        <div class="title-area">
+
+            <div class="title-icon">
+                📦
+            </div>
+
+            <div>
+
+                <h1>
+                    Delivery Checkout
+                </h1>
+
+                <p>
+                    Choose who will pay for this delivery.
+                </p>
+
+            </div>
+
+        </div>
+
+
+
+        <!-- DELIVERY SUMMARY -->
+
+        <section class="section">
+
+            <h2>
+                Delivery Summary
+            </h2>
+
+
+            <div class="route-card">
+
+
+                <div class="route-item">
+
+                    <span class="route-dot pickup"></span>
+
+                    <div>
+
+                        <small>
+                            PICKUP
+                        </small>
+
+                        <p id="pickupText">
+                            Loading...
+                        </p>
+
+                    </div>
+
+                </div>
+
+
+                <div class="route-line"></div>
+
+
+                <div class="route-item">
+
+                    <span class="route-dot destination"></span>
+
+                    <div>
+
+                        <small>
+                            DESTINATION
+                        </small>
+
+                        <p id="destinationText">
+                            Loading...
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="summary-grid">
+
+
+                <div>
+
+                    <span>
+                        Distance
+                    </span>
+
+                    <strong id="distanceText">
+                        —
+                    </strong>
+
+                </div>
+
+
+                <div>
+
+                    <span>
+                        Estimated Time
+                    </span>
+
+                    <strong id="timeText">
+                        —
+                    </strong>
+
+                </div>
+
+
+                <div>
+
+                    <span>
+                        Delivery Method
+                    </span>
+
+                    <strong id="methodText">
+                        —
+                    </strong>
+
+                </div>
+
+
+                <div>
+
+                    <span>
+                        Package
+                    </span>
+
+                    <strong id="packageText">
+                        —
+                    </strong>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+
+        <!-- RECEIVER -->
+
+        <section class="section">
+              <h2>Recipients</h2>
+              <div id="recipientsContainer" class="receiver-card"></div>
+          </section>
+
+
+
+        <!-- WHO PAYS -->
+
+        <section class="section">
+
+            <h2>
+                Who will pay?
+            </h2>
+
+
+            <div class="payment-choice-container">
+
+
+                <label
+                    class="payment-choice"
+                    id="senderChoice"
+                >
+
+                    <input
+                        type="radio"
+                        name="payer"
+                        value="SENDER"
+                        checked
+                    >
+
+                    <div class="choice-content">
+
+                        <div class="choice-icon">
+                            👤
+                        </div>
+
+                        <div>
+
+                            <strong>
+                                Sender pays
+                            </strong>
+
+                            <small>
+                                You pay for the delivery now.
+                            </small>
+
+                        </div>
+
+                    </div>
+
+                </label>
+
+
+
+                <label
+                    class="payment-choice"
+                    id="receiverChoice"
+                >
+
+                    <input
+                        type="radio"
+                        name="payer"
+                        value="RECEIVER"
+                    >
+
+                    <div class="choice-content">
+
+                        <div class="choice-icon">
+                            📱
+                        </div>
+
+                        <div>
+
+                            <strong>
+                                Receiver pays
+                            </strong>
+
+                            <small>
+                                Send a secure Paystack payment link to each recipient.
+                            </small>
+
+                        </div>
+
+                    </div>
+
+                </label>
+
+
+            </div>
+
+        </section>
+
+
+
+          <!-- SENDER PAYMENT METHOD -->
+
+          <section class="section" id="senderPaymentMethodSection">
+
+              <h2>How will the sender pay?</h2>
+
+              <div class="payment-choice-container">
+
+                  <label class="payment-choice selected" id="walletPaymentChoice">
+                      <input type="radio" name="senderPaymentMethod" value="WALLET" checked>
+                      <div class="choice-content">
+                          <div class="choice-icon">💰</div>
+                          <div>
+                              <strong>Dreypella Wallet</strong>
+                              <small>Pay using your Dreypella wallet balance.</small>
+                          </div>
+                      </div>
+                  </label>
+
+                  <label class="payment-choice" id="paystackPaymentChoice">
+                      <input type="radio" name="senderPaymentMethod" value="PAYSTACK">
+                      <div class="choice-content">
+                          <div class="choice-icon">💳</div>
+                          <div>
+                              <strong>Paystack / Card / Online</strong>
+                              <small>Pay securely with Paystack or an available online payment method.</small>
+                          </div>
+                      </div>
+                  </label>
+
+              </div>
+
+          </section>
+
+
+        <!-- PRICE -->
+
+        <section class="price-card">
+
+
+            <div>
+
+                <span>
+                    Delivery Fee
+                </span>
+
+                <strong id="priceText">
+                    ₦0
+                </strong>
+
+            </div>
+
+
+        </section>
+
+
+
+        <!-- RECEIVER PAYMENT NOTICE -->
+
+        <div
+            id="receiverNotice"
+            class="receiver-notice"
+        >
+
+            <strong>
+                Receiver payment
+            </strong>
+
+            <p>
+                Each recipient will receive a secure online payment request. The delivery proceeds only after every required payment is confirmed.
+                The delivery will only proceed after the payment is
+                successfully confirmed.
+            </p>
+
+        </div>
+
+
+
+        <!-- MESSAGE -->
+
+        <div
+            id="checkoutMessage"
+            class="checkout-message"
+        ></div>
+
+
+
+        <!-- ACTION -->
+
+        <button
+            id="checkoutButton"
+            class="checkout-button"
+        >
+            PAY NOW
+        </button>
+
+
+        <button
+            id="backButton"
+            class="back-button"
+        >
+            ← Back to Confirmation
+        </button>
+
+
+    </div>
+
+</main>
+
+
+
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="auth-guard.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
+<script src="delivery-checkout.js"></script>
+<script src="app-shell.js"></script>
+</body>
+
+</html>

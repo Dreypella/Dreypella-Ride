@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Admin ride details compatibility route | Dreypella Ride</title>
+</head>
+<body>
+  <p>This page has moved. <a href="admin-live-monitoring.html">Continue to Dreypella Ride</a>.</p>
+  <script>(function () {
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get("id") || params.get("operationId");
+  const target = new URL("admin-live-monitoring.html", window.location.href);
+  if (id) target.searchParams.set("operationId", id);
+  target.searchParams.set("type", "RIDE");
+  window.location.replace(target.href);
+})();</script>
+</body>
+</html>
