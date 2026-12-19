@@ -76,8 +76,12 @@ async function createWhatsAppDeliveryRequest(input, options = {}) {
         const pickup = input.pickup || {};
         const destination = input.destination || {};
         const payer = isLocalRoute(pickup, destination) ? "RECEIVER" : "SENDER";
-        const senderEmail = validateEmail(input.senderEmail, "sender");
-        const recipientEmail = validateEmail(input.recipientEmail, "recipient");
+        const senderEmail = payer === "SENDER"
+            ? validateEmail(input.senderEmail, "sender")
+            : String(input.senderEmail || "").trim().toLowerCase();
+        const recipientEmail = payer === "RECEIVER"
+            ? validateEmail(input.recipientEmail, "recipient")
+            : String(input.recipientEmail || "").trim().toLowerCase();
 
         const result = await createDelivery({
             pickup: {
