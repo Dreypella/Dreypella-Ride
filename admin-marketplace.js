@@ -1728,34 +1728,56 @@ function loadDeliveryOperations() {
 function renderDeliveryOperations() {
     if (!deliveryQuoteList || !dispatchJobList || !deliverySettlementList) return;
 
-    const quoteOrders = ordersCache.filter(order =>
-        order.deliveryQuoteStatus === "READY_FOR_QUOTE" ||
-        order.orderStatus === "AWAITING_DELIVERY_QUOTE"
-    );
+    const quoteOrders = ordersCache.filter(order => {
+        const quoteStatus = String(order.deliveryQuoteStatus || "").toUpperCase();
+        return [
+            "READY_FOR_QUOTE",
+            "PENDING_CUSTOMER_ACCEPTANCE",
+            "ACCEPTED",
+            "EXPIRED",
+            "BLOCKED_VENDOR_UNAVAILABLE"
+        ].includes(quoteStatus) || order.orderStatus === "AWAITING_DELIVERY_QUOTE";
+    });
 
-    deliveryQuoteList.innerHTML = quoteOrders.length ? quoteOrders.map(order => `
-        <article class="delivery-quote-card" data-order-id="${escapeHTML(order.id)}">
-            <h4>${escapeHTML(order.orderReference || order.id)}</h4>
-            <p>Customer: ${escapeHTML(order.customerName || "Customer")} · Vendors: ${escapeHTML((order.vendorNames || []).join(", ") || order.vendorName || "—")}</p>
-            <p>Products subtotal: ₦${formatMoney(order.productTotalBeforeDelivery || order.subtotal || 0)}</p>
-            <label>Fulfilment method
-                <select data-quote-method>
-                    <option value="MANUAL">Manual confirmed quote</option>
-                    <option value="DIRECT">Route-based direct delivery</option>
-                </select>
-            </label>
-            <label>Delivery fee (required for manual quotes)
-                <input type="number" min="1" step="1" data-quote-fee placeholder="Enter confirmed fee">
-            </label>
-            <label>Delivery partner ID (required for direct route quotes)
-                <input type="text" data-quote-partner placeholder="Partner account ID">
-            </label>
-            <label>Quote notes and fulfilment arrangement
-                <textarea data-quote-notes rows="2" placeholder="Record the delivery arrangement and fee basis"></textarea>
-            </label>
-            <button type="button" data-action="issue-delivery-quote" data-id="${escapeHTML(order.id)}">ISSUE CUSTOMER QUOTE</button>
-        </article>
-    `).join("") : emptyMessage("No orders are currently awaiting a delivery quote.");
+    deliveryQuoteList.innerHTML = quoteOrders.length ? quoteOrders.map(order => {
+        const quoteStatus = String(order.deliveryQuoteStatus || "").toUpperCase();
+        const canIssueQuote = quoteStatus === "READY_FOR_QUOTE" || order.orderStatus === "AWAITING_DELIVERY_QUOTE";
+        if (!canIssueQuote) {
+            return `
+                <article class="delivery-quote-card">
+                    <h4>${escapeHTML(order.orderReference || order.id)}</h4>
+                    <p>Customer: ${escapeHTML(order.customerName || "Customer")} · Vendors: ${escapeHTML((order.vendorNames || []).join(", ") || order.vendorName || "—")}</p>
+                    <p>Quote status: <strong>${escapeHTML(quoteStatus || "—")}</strong></p>
+                    <p>Delivery fee: ₦${formatMoney(order.deliveryFee || 0)} · Customer total: ₦${formatMoney(order.total || order.productTotalBeforeDelivery || 0)}</p>
+                    <p>Payment status: ${escapeHTML(order.paymentStatus || "—")}</p>
+                </article>
+            `;
+        }
+
+        return `
+            <article class="delivery-quote-card" data-order-id="${escapeHTML(order.id)}">
+                <h4>${escapeHTML(order.orderReference || order.id)}</h4>
+                <p>Customer: ${escapeHTML(order.customerName || "Customer")} · Vendors: ${escapeHTML((order.vendorNames || []).join(", ") || order.vendorName || "—")}</p>
+                <p>Products subtotal: ₦${formatMoney(order.productTotalBeforeDelivery || order.subtotal || 0)}</p>
+                <label>Fulfilment method
+                    <select data-quote-method>
+                        <option value="MANUAL">Manual confirmed quote</option>
+                        <option value="DIRECT">Route-based direct delivery</option>
+                    </select>
+                </label>
+                <label>Delivery fee (required for manual quotes)
+                    <input type="number" min="1" step="1" data-quote-fee placeholder="Enter confirmed fee">
+                </label>
+                <label>Delivery partner ID (required for direct route quotes)
+                    <input type="text" data-quote-partner placeholder="Partner account ID">
+                </label>
+                <label>Quote notes and fulfilment arrangement
+                    <textarea data-quote-notes rows="2" placeholder="Record the delivery arrangement and fee basis"></textarea>
+                </label>
+                <button type="button" data-action="issue-delivery-quote" data-id="${escapeHTML(order.id)}">ISSUE CUSTOMER QUOTE</button>
+            </article>
+        `;
+    }).join("") : emptyMessage("No orders are currently in the delivery quote pipeline.");
 
     const dispatchJobs = deliveryJobsCache.filter(job =>
         ["AWAITING_PARTNER_ASSIGNMENT", "PARTNER_ASSIGNED", "IN_TRANSIT", "AWAITING_HUB_INTAKE"].includes(String(job.status || "").toUpperCase())
@@ -1787,6 +1809,7 @@ function renderDeliveryOperations() {
             </article>
         `).join("") : emptyMessage("No completed delivery settlements have been recorded yet.");
 }
+
 
 async function issueMarketplaceDeliveryQuote(orderId, card) {
     const method = card.querySelector("[data-quote-method]").value;
