@@ -65,6 +65,11 @@ async function seed() {
         category: "General", vendorPrice: 2000, stockQuantity: 5,
         packageWeightKg: 1, packageLengthCm: 10, packageWidthCm: 10, packageHeightCm: 10
     });
+    await db.collection("products").doc("product-pending").set({
+        vendorId: "vendorA", status: "PENDING_REVIEW", name: "Pending Product",
+        category: "General", vendorPrice: 3000, stockQuantity: 5,
+        packageWeightKg: 1, packageLengthCm: 10, packageWidthCm: 10, packageHeightCm: 10
+    });
 
     await db.collection("wallets").doc("customer").set({
         userId: "customer", availableBalance: 50000, totalSpent: 0,
@@ -118,6 +123,16 @@ async function seed() {
 
 async function main() {
     await seed();
+
+    await assert.rejects(
+        call("approveMarketplaceProduct", "vendorA", { productId: "product-pending" }),
+        /administrator access/i
+    );
+    const approvedProduct = await call("approveMarketplaceProduct", "admin", { productId: "product-pending" });
+    assert.equal(approvedProduct.status, "APPROVED");
+    assert.equal(approvedProduct.platformFee, 150);
+    assert.equal(approvedProduct.customerPrice, 3150);
+    assert.equal((await db.collection("products").doc("product-pending").get()).data().approvedBy, "admin");
 
     const requestData = {
         requestId: "multi_vendor_req_001",
@@ -268,6 +283,7 @@ async function main() {
         assert.ok(Number(wallet.data().availableBalance) > 0);
     }
 
+    console.log("PASS: Admin-only product approval and five-percent Marketplace commission calculation");
     console.log("PASS: authenticated multi-vendor checkout and idempotent inventory reservation");
     console.log("PASS: Vendor A and Vendor B readiness; unrelated vendor and Ambassador denied");
     console.log("PASS: Admin-only delivery quote issuance and customer-only quote acceptance");
