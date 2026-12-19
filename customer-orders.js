@@ -1361,6 +1361,11 @@ function getOrderTotal(
     }
 
 
+    if (order.productTotalBeforeDelivery !== undefined && order.productTotalBeforeDelivery !== null) {
+        return Number(order.productTotalBeforeDelivery);
+    }
+
+
     if (
         order.customerTotal !== undefined &&
         order.customerTotal !== null
