@@ -65,7 +65,8 @@ async function main() {
             method: "RIDER",
             size: "SMALL",
             weightKg: 1,
-            description: "Documents"
+            description: "Documents",
+            preferredPickupTime: "Tomorrow 10:00 AM WAT"
         };
 
         assert.equal(isLocalRoute(input.pickup, input.destination), true);
@@ -89,6 +90,8 @@ async function main() {
         assert.equal(delivery.paymentMethod, "PAYSTACK");
         assert.equal(delivery.paymentStatus, "PAYMENT_PENDING");
         assert.equal(delivery.deliveryType, "LOCAL");
+        assert.equal(delivery.preferredPickupTime, "Tomorrow 10:00 AM WAT");
+        assert.equal(delivery.pickupTimePreference, "SCHEDULED");
 
         const duplicate = await createWhatsAppDeliveryRequest(input, { appSecret });
         assert.equal(duplicate.alreadyCreated, true);
