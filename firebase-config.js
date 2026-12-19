@@ -45,7 +45,8 @@ const dreypellaStorage = (typeof firebase.storage === "function") ? firebase.sto
 // Production and hosted users continue using the configured Firebase project.
 if (
     typeof window !== "undefined" &&
-    ["localhost", "127.0.0.1"].includes(window.location.hostname)
+    ["localhost", "127.0.0.1"].includes(window.location.hostname) &&
+    window.localStorage.getItem("dreypella-use-firebase-emulators") === "true"
 ) {
     dreypellaAuth.useEmulator("http://127.0.0.1:9099");
     dreypellaDB.useEmulator("127.0.0.1", 8080);
