@@ -13,6 +13,7 @@ const adminRides = require("./adminRides");
 const rideExpiryCleanup = require("./rideExpiryCleanup");
 const deliveryCompletion = require("./deliveryCompletion");
 const marketplaceOrders = require("./marketplaceOrders");
+const advancedMarketplaceOrders = require("./advancedMarketplaceOrders");
 
 // Most ride, delivery, receiver-payment and partner callables are defined in
 // firebase-functions.js with their existing authentication and error mapping.
@@ -24,6 +25,7 @@ module.exports = {
     ...adminWithdrawals,
     ...adminRides,
     ...rideExpiryCleanup,
+    ...advancedMarketplaceOrders,
 
     // Recipient OTP verification is a separate server-side step before
     // delivery completion. It was not part of the legacy callable bundle.
