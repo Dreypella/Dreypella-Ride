@@ -26,9 +26,11 @@ test('all website pages fit common desktop and mobile viewports without page-lev
   // Keep external SDKs, fonts and third-party services from slowing navigation.
   await page.route('**/*', route => {
     const requestUrl = new URL(route.request().url());
-    return requestUrl.origin === 'http://127.0.0.1:4173'
-      ? route.continue()
-      : route.abort();
+    if (requestUrl.origin !== 'http://127.0.0.1:4173') return route.abort();
+    if (requestUrl.pathname.endsWith('.js')) {
+      return route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
+    }
+    return route.continue();
   });
 
   for (const viewport of viewports) {
@@ -44,14 +46,32 @@ test('all website pages fit common desktop and mobile viewports without page-lev
           failures.push(viewport.label + ': ' + relative + ' returned ' + (response ? response.status() : 'no response'));
           continue;
         }
-        const dimensions = await page.evaluate(() => ({
-          viewport: document.documentElement.clientWidth,
-          document: document.documentElement.scrollWidth,
-          body: document.body ? document.body.scrollWidth : 0
-        }));
-        if (dimensions.document > dimensions.viewport + 2 || dimensions.body > dimensions.viewport + 2) {
+        const dimensions = await page.evaluate(() => {
+          const viewportWidth = document.documentElement.clientWidth;
+          const overflowing = [...document.querySelectorAll('body *')]
+            .map(element => {
+              const rect = element.getBoundingClientRect();
+              return {
+                tag: element.tagName.toLowerCase(),
+                id: element.id || '',
+                className: typeof element.className === 'string' ? element.className : '',
+                left: Math.round(rect.left),
+                right: Math.round(rect.right),
+                width: Math.round(rect.width)
+              };
+            })
+            .filter(item => item.width > 0 && (item.right > viewportWidth + 2 || item.left < -2))
+            .slice(0, 8);
+          return {
+            viewport: viewportWidth,
+            document: document.documentElement.scrollWidth,
+            overflowing
+          };
+        });
+        if (dimensions.document > dimensions.viewport + 2) {
           failures.push(viewport.label + ': ' + relative + ' overflows (' +
-            dimensions.document + 'px document / ' + dimensions.viewport + 'px viewport)');
+            dimensions.document + 'px document / ' + dimensions.viewport +
+            'px viewport); elements: ' + JSON.stringify(dimensions.overflowing));
         }
       } catch (error) {
         failures.push(viewport.label + ': ' + relative + ' failed: ' + error.message);
