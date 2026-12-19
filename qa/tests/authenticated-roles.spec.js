@@ -30,14 +30,19 @@ test.describe("Authenticated role workspaces and access boundaries", () => {
         await expect(page).toHaveURL(/login\.html/, { timeout: 15000 });
     });
 
-    test("Admin authenticates into the Admin workspace", async ({ page }) => {
+    test("Admin authenticates into the Admin workspace and can open delivery operations", async ({ page }) => {
         await loginAs(page, "qa.admin@dreypella.test", "admin.html");
         await expect(page.locator("body")).toBeVisible();
+        await page.goto("./admin-marketplace.html", { waitUntil: "domcontentloaded" });
+        await page.locator('[data-section="delivery"]').click();
+        await expect(page.locator("#deliverySection")).toBeVisible();
+        await expect(page.locator("#deliveryQuoteList")).toBeVisible();
     });
 
-    test("Delivery partner authenticates into the delivery workspace", async ({ page }) => {
+    test("Delivery partner authenticates into the delivery workspace and sees Marketplace dispatch", async ({ page }) => {
         await loginAs(page, "qa.partner@dreypella.test", "partner-deliveries.html");
         await expect(page.locator("body")).toBeVisible();
+        await expect(page.locator("#marketplaceDeliveryList")).toBeVisible();
     });
 
     test("Customer cannot enter Vendor workspace", async ({ page }) => {
