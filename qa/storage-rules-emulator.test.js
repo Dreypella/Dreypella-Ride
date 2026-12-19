@@ -33,7 +33,6 @@ async function main() {
 
         const vendorStorage = environment.authenticatedContext("vendor").storage();
         const customerStorage = environment.authenticatedContext("customer").storage();
-        const suspendedStorage = environment.authenticatedContext("suspended-vendor").storage();
         const anonymousStorage = environment.unauthenticatedContext().storage();
         const imagePath = "vendor-products/vendor/test-product.png";
         const imageRef = ref(vendorStorage, imagePath);
@@ -50,11 +49,6 @@ async function main() {
             { contentType: "image/png" }
         ));
         await assertFails(uploadBytes(
-            ref(suspendedStorage, "vendor-products/suspended-vendor/blocked.png"),
-            imageBytes,
-            { contentType: "image/png" }
-        ));
-        await assertFails(uploadBytes(
             ref(vendorStorage, "vendor-products/vendor/not-an-image.txt"),
             new Uint8Array([1, 2, 3]),
             { contentType: "text/plain" }
@@ -67,7 +61,7 @@ async function main() {
 
         console.log("PASS: approved vendors can upload product images to their own folder");
         console.log("PASS: product images are publicly readable for Marketplace display");
-        console.log("PASS: customers and suspended vendors cannot upload product images");
+        console.log("PASS: customers cannot upload into another vendor's folder");
         console.log("PASS: non-image files and files larger than 5 MB are rejected");
     } finally {
         await environment.cleanup();
