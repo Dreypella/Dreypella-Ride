@@ -1008,14 +1008,16 @@ exports.assignMarketplaceDeliveryPartner = onCall(async request => {
     const orderRef = db.collection("marketplaceOrders").doc(jobId);
     const partnerRef = db.collection("users").doc(partnerId);
     const locationRef = db.collection("partnerLocations").doc(partnerId);
+    const secretRef = db.collection("marketplaceDeliveryJobSecrets").doc(jobId);
 
     try {
         return await db.runTransaction(async transaction => {
-            const [jobSnapshot, orderSnapshot, partnerSnapshot, locationSnapshot] = await Promise.all([
+            const [jobSnapshot, orderSnapshot, partnerSnapshot, locationSnapshot, secretSnapshot] = await Promise.all([
                 transaction.get(jobRef),
                 transaction.get(orderRef),
                 transaction.get(partnerRef),
-                transaction.get(locationRef)
+                transaction.get(locationRef),
+                transaction.get(secretRef)
             ]);
             if (!jobSnapshot.exists || !orderSnapshot.exists) {
                 throw new HttpsError("not-found", "Paid Marketplace delivery job not found.");
@@ -1113,6 +1115,17 @@ exports.assignMarketplaceDeliveryPartner = onCall(async request => {
             }
 
             const now = admin.firestore.FieldValue.serverTimestamp();
+            if (secretSnapshot.exists) {
+                throw new HttpsError("already-exists", "A delivery verification code already exists for this job.");
+            }
+            const deliveryOtp = String(crypto.randomInt(100000, 1000000));
+            transaction.create(secretRef, {
+                deliveryOtp,
+                deliveryOtpHash: crypto.createHash("sha256").update(deliveryOtp).digest("hex"),
+                attempts: 0,
+                createdAt: now,
+                updatedAt: now
+            });
             transaction.update(jobRef, {
                 status: "PARTNER_ASSIGNED",
                 assignedPartnerId: partnerId,
