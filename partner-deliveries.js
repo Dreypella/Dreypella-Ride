@@ -640,6 +640,10 @@ function createDeliveryCard(
         </div>
 
 
+        ${delivery.preferredPickupTime ? `
+            <p class="pickup-preference"><strong>Preferred pickup:</strong> ${escapeHtml(delivery.preferredPickupTime)}</p>
+        ` : ""}
+
         <div class="card-route">
 
             <div class="card-location">
