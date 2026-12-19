@@ -88,6 +88,33 @@ async function main() {
                 subtotal: 1000,
                 total: 1050
             });
+            await setDoc(doc(db, "marketplaceOrders/order-other"), {
+                customerId: "another-customer",
+                vendorId: "another-vendor",
+                status: "PENDING",
+                orderStatus: "PENDING",
+                paymentStatus: "PAID",
+                subtotal: 2000,
+                total: 2100
+            });
+            await setDoc(doc(db, "products/other-vendor-product"), {
+                vendorId: "another-vendor",
+                status: "PENDING_REVIEW",
+                name: "Private pending product",
+                vendorPrice: 1000,
+                stockQuantity: 2
+            });
+            await setDoc(doc(db, "vendorEarnings/earning-1"), {
+                vendorId: "vendor",
+                vendorGross: 1000,
+                platformFee: 50,
+                status: "PENDING_SETTLEMENT",
+                settlementStatus: "PENDING"
+            });
+            await setDoc(doc(db, "settings/pricing"), {
+                baseDeliveryFare: 100,
+                pricePerKm: 25
+            });
             await setDoc(doc(db, "referrals/ref-1"), {
                 referrerUserId: "ambassador",
                 referredUserId: "customer",
@@ -158,6 +185,8 @@ async function main() {
         await assertFails(updateDoc(doc(vendor, "vendors/vendor"), {
             status: "SUSPENDED"
         }));
+        await assertFails(getDoc(doc(customer, "vendors/vendor")));
+        await assertSucceeds(getDoc(doc(admin, "vendors/vendor")));
 
         await assertSucceeds(setDoc(doc(vendor, "products/vendor-product"), {
             vendorId: "vendor",
@@ -188,6 +217,16 @@ async function main() {
             collection(vendor, "marketplaceOrders"),
             where("vendorId", "==", "vendor")
         )));
+        await assertSucceeds(getDoc(doc(customer, "marketplaceOrders/order-1")));
+        await assertSucceeds(getDoc(doc(vendor, "marketplaceOrders/order-1")));
+        await assertFails(getDoc(doc(customer, "marketplaceOrders/order-other")));
+        await assertFails(getDoc(doc(vendor, "marketplaceOrders/order-other")));
+        await assertSucceeds(getDoc(doc(admin, "marketplaceOrders/order-other")));
+        await assertSucceeds(getDoc(doc(vendor, "vendorEarnings/earning-1")));
+        await assertFails(getDoc(doc(customer, "vendorEarnings/earning-1")));
+        await assertSucceeds(getDoc(doc(admin, "vendorEarnings/earning-1")));
+        await assertFails(getDoc(doc(vendor, "products/other-vendor-product")));
+        await assertSucceeds(getDoc(doc(admin, "products/other-vendor-product")));
         await assertFails(updateDoc(doc(vendor, "marketplaceOrders/order-1"), {
             status: "COMPLETED",
             orderStatus: "COMPLETED"
@@ -231,6 +270,7 @@ async function main() {
         await assertFails(getDoc(doc(ambassador, "referrals/ref-2")));
 
         await assertSucceeds(getDoc(doc(admin, "users/customer")));
+        await assertSucceeds(getDoc(doc(admin, "settings/pricing")));
         await assertFails(getDoc(doc(customer, "settings/pricing")));
         await assertFails(setDoc(doc(customer, "deliveries/client-forged-delivery"), {
             customerId: "customer",
