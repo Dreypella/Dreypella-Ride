@@ -33,9 +33,15 @@ test.describe('Dreypella Ride — Vendor Workspace', () => {
     await expect(page.locator('#productImagePreview')).toBeAttached();
     await expect(page.locator('input[type="url"]#productImage')).toHaveCount(0);
     await expect(page.locator('script[src*="firebase-storage-compat.js"]')).toHaveCount(1);
+    const source = await page.request.get('./vendor-products.js');
+    const sourceText = await source.text();
+    expect(sourceText).toContain('storage.ref().child(');
+    expect(sourceText).toContain('vendor-products/');
+    expect(sourceText).toContain('5 * 1024 * 1024');
   });
 
   test('Vendor Wallet includes a responsive menu and clear earnings totals', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.route('**/vendor-wallet.js', route => route.abort());
     await page.goto('./vendor-wallet.html', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#walletMenuButton')).toBeVisible();
