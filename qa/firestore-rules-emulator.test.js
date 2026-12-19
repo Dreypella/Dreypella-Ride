@@ -87,6 +87,26 @@ async function main() {
                 referredUserId: "customer",
                 status: "ACTIVE"
             });
+            await setDoc(doc(db, "marketplaceCategories/snacks"), {
+                name: "Snacks",
+                active: true
+            });
+            await setDoc(doc(db, "adminAuditLogs/admin-event"), {
+                action: "TEST_ADMIN_EVENT",
+                adminId: "admin"
+            });
+            await setDoc(doc(db, "withdrawals/withdrawal-1"), {
+                userId: "customer",
+                amount: 500,
+                status: "PENDING"
+            });
+            await setDoc(doc(db, "auditLogs/audit-1"), {
+                action: "TEST_AUDIT_EVENT"
+            });
+            await setDoc(doc(db, "expenses/expense-1"), {
+                amount: 100,
+                description: "Test expense"
+            });
         });
 
         const customer = environment.authenticatedContext("customer").firestore();
@@ -167,12 +187,23 @@ async function main() {
             orderStatus: "COMPLETED"
         }));
 
-        await assertSucceeds(setDoc(doc(admin, "marketplaceCategories/snacks"), {
-            name: "Snacks",
-            active: true
-        }));
+        await assertSucceeds(getDoc(doc(customer, "marketplaceCategories/snacks")));
+        await assertSucceeds(getDoc(doc(vendor, "marketplaceCategories/snacks")));
+        await assertSucceeds(getDoc(doc(ambassador, "marketplaceCategories/snacks")));
         await assertSucceeds(getDoc(doc(admin, "marketplaceCategories/snacks")));
-        await assertFails(getDoc(doc(customer, "marketplaceCategories/snacks")));
+        await assertFails(setDoc(doc(customer, "marketplaceCategories/forged"), { name: "Forged" }));
+        await assertSucceeds(setDoc(doc(admin, "marketplaceCategories/admin-created"), { name: "Admin Created" }));
+
+        await assertSucceeds(getDoc(doc(admin, "adminAuditLogs/admin-event")));
+        await assertFails(getDoc(doc(customer, "adminAuditLogs/admin-event")));
+        await assertFails(getDoc(doc(vendor, "adminAuditLogs/admin-event")));
+        await assertFails(getDoc(doc(ambassador, "adminAuditLogs/admin-event")));
+        await assertSucceeds(getDoc(doc(admin, "withdrawals/withdrawal-1")));
+        await assertFails(getDoc(doc(customer, "withdrawals/withdrawal-1")));
+        await assertSucceeds(getDoc(doc(admin, "auditLogs/audit-1")));
+        await assertFails(getDoc(doc(vendor, "auditLogs/audit-1")));
+        await assertSucceeds(getDoc(doc(admin, "expenses/expense-1")));
+        await assertFails(getDoc(doc(ambassador, "expenses/expense-1")));
 
         await assertSucceeds(getDocs(query(
             collection(ambassador, "referrals"),
