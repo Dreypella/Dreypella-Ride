@@ -54,13 +54,6 @@ html {
 
 }
 
-html,
-body {
-    width: 100%;
-    max-width: 100%;
-    overflow-x: clip;
-}
-
 
 body {
 
@@ -386,6 +379,9 @@ img {
 
     padding:
         80px 0;
+
+    /* The shared hero-card glow is decorative and must not widen the page. */
+    overflow-x: clip;
 
 }
 
