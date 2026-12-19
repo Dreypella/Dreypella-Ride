@@ -29,6 +29,7 @@ on:
       - "consolidation-smoke-test.js"
       - ".github/workflows/ride-consolidation-checks.yml"
       - ".github/workflows/ride-ui-checks.yml"
+      - ".github/workflows/deploy-firebase-rules.yml"
       - "**/*.html"
       - "**/*.js"
       - "**/*.css"
