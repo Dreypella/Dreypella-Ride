@@ -12,7 +12,9 @@ function collectHtmlFiles(directory, results = []) {
   return results;
 }
 
-test('all website pages fit common desktop and mobile viewports without page-level horizontal overflow', async ({ page }) => {
+test('all website pages fit common desktop and mobile viewports without page-level horizontal overflow', async ({ page }, testInfo) => {
+  // This test sets both viewports explicitly, so run it once rather than once per browser project.
+  if (testInfo.project.name !== 'desktop') test.skip();
   test.setTimeout(240000);
   const root = path.resolve(__dirname, '../..');
   const pages = collectHtmlFiles(root).sort();
