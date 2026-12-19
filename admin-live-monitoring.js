@@ -809,6 +809,8 @@ function renderOperations() {
 
                         operation.riderName,
 
+                        operation.preferredPickupTime,
+
                         getLocationText(
                             operation.pickup
                         ),
@@ -965,6 +967,7 @@ function createOperationHTML(
             operation
         );
 
+    const preferredPickupTime = String(operation.preferredPickupTime || "").trim();
 
     const status =
         normalizeStatus(
@@ -1051,6 +1054,8 @@ function createOperationHTML(
                         partner
                     )}
                 </span>
+
+                ${preferredPickupTime ? `<span>Preferred pickup: ${escapeHTML(preferredPickupTime)}</span>` : ""}
 
             </div>
 
