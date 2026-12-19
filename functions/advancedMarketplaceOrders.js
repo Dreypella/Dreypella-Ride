@@ -760,10 +760,14 @@ exports.acceptMarketplaceDeliveryQuote = onCall(async request => {
     const uid = request.auth.uid;
     const orderId = cleanText(request.data?.orderId, "Order ID", 150);
     const orderRef = db.collection("marketplaceOrders").doc(orderId);
+    const jobRef = db.collection("marketplaceDeliveryJobs").doc(orderId);
 
     try {
         return await db.runTransaction(async transaction => {
-            const orderSnapshot = await transaction.get(orderRef);
+            const [orderSnapshot, jobSnapshot] = await Promise.all([
+                transaction.get(orderRef),
+                transaction.get(jobRef)
+            ]);
             if (!orderSnapshot.exists) {
                 throw new HttpsError("not-found", "Marketplace order not found.");
             }
@@ -785,10 +789,36 @@ exports.acceptMarketplaceDeliveryQuote = onCall(async request => {
             }
 
             const now = admin.firestore.FieldValue.serverTimestamp();
+            if (!jobSnapshot.exists) {
+                transaction.create(jobRef, {
+                    orderId,
+                    orderReference: order.orderReference || orderId,
+                    customerId: uid,
+                    vendorIds: Array.isArray(order.vendorIds) ? order.vendorIds : [],
+                    vendorNames: Array.isArray(order.vendorNames) ? order.vendorNames : [],
+                    deliveryAddress: order.deliveryAddress || {},
+                    items: Array.isArray(order.items) ? order.items : [],
+                    deliveryFee: Number(order.deliveryFee),
+                    fulfilmentMethod: order.deliveryQuote?.fulfilmentMethod || "MANUAL",
+                    partnerId: order.deliveryQuote?.partnerId || null,
+                    hub: order.deliveryQuote?.hub || null,
+                    firstMilePlan: order.deliveryQuote?.firstMilePlan || null,
+                    routePlan: order.deliveryQuote?.routePlan || null,
+                    status: "AWAITING_PARTNER_ASSIGNMENT",
+                    assignedPartnerId: null,
+                    createdAt: now,
+                    updatedAt: now
+                });
+            } else {
+                const existingJob = jobSnapshot.data() || {};
+                if (existingJob.orderId !== orderId || existingJob.customerId !== uid) {
+                    throw new HttpsError("already-exists", "A conflicting delivery job already exists for this order.");
+                }
+            }
             transaction.update(orderRef, {
                 deliveryQuoteStatus: "ACCEPTED",
-                orderStatus: "AWAITING_PAYMENT",
-                status: "AWAITING_PAYMENT",
+                orderStatus: "PENDING_PAYMENT",
+                status: "PENDING_PAYMENT",
                 paymentStatus: "UNPAID",
                 deliveryQuoteAcceptedAt: now,
                 updatedAt: now
