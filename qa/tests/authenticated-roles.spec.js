@@ -3,6 +3,9 @@ const { test, expect } = require("@playwright/test");
 const PASSWORD = "DreypellaE2E!2026";
 
 async function loginAs(page, email, expectedPage) {
+    await page.addInitScript(() => {
+        localStorage.setItem("dreypella-use-firebase-emulators", "true");
+    });
     page.on("dialog", dialog => dialog.accept());
     await page.goto("./login.html", { waitUntil: "domcontentloaded" });
     await page.locator("#email").fill(email);
