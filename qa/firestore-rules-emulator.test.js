@@ -187,10 +187,10 @@ async function main() {
             orderStatus: "COMPLETED"
         }));
 
+        await assertSucceeds(getDoc(doc(customer, "marketplaceCategories/snacks")));
+        await assertSucceeds(getDoc(doc(vendor, "marketplaceCategories/snacks")));
+        await assertSucceeds(getDoc(doc(ambassador, "marketplaceCategories/snacks")));
         await assertSucceeds(getDoc(doc(admin, "marketplaceCategories/snacks")));
-        await assertFails(getDoc(doc(customer, "marketplaceCategories/snacks")));
-        await assertFails(getDoc(doc(vendor, "marketplaceCategories/snacks")));
-        await assertFails(getDoc(doc(ambassador, "marketplaceCategories/snacks")));
         await assertFails(setDoc(doc(customer, "marketplaceCategories/forged"), { name: "Forged" }));
         await assertSucceeds(setDoc(doc(admin, "marketplaceCategories/admin-created"), { name: "Admin Created" }));
 
@@ -225,7 +225,7 @@ async function main() {
         console.log("PASS: delivery records and quoted prices can only be created by the server");
         console.log("PASS: vendor profile and product permissions enforce role, approval, and review");
         console.log("PASS: Marketplace orders are server-authoritative; vendor cannot bypass fulfilment callables");
-        console.log("PASS: Admin-only Marketplace category management works");
+        console.log("PASS: Marketplace categories are publicly readable and Admin-managed");
         console.log("PASS: Ambassador referral visibility is limited to their own referrals");
         console.log("PASS: Admin access and customer pricing restrictions are enforced");
     } finally {
