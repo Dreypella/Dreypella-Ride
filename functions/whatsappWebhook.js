@@ -198,12 +198,12 @@ async function processInbound(inbound, conversationRef, conversationId, appSecre
     let reply = "";
 
     if (["START", "DELIVERY", "NEW DELIVERY"].includes(upper) && state === "PAYMENT_VERIFIED") {
-        await conversationRef.set({ state: "NEW", draft: {}, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        await conversationRef.set({ state: "NEW", draft: {}, lastReplyEncrypted: admin.firestore.FieldValue.delete(), updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
         return "Welcome back. Send your pickup location as a WhatsApp location pin.";
     }
 
     if (upper === "CANCEL" && !draft.deliveryId) {
-        await conversationRef.set({ state: "AWAITING_PICKUP", draft: {}, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        await conversationRef.set({ state: "AWAITING_PICKUP", draft: {}, lastReplyEncrypted: admin.firestore.FieldValue.delete(), updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
         return "Your draft request has been cleared. Send your pickup location as a WhatsApp location pin to start again.";
     }
 
@@ -276,6 +276,7 @@ async function processInbound(inbound, conversationRef, conversationId, appSecre
                 state: "AWAITING_QUOTE_ACCEPTANCE",
                 draft,
                 lastProcessedMessageId: inbound.messageId,
+                lastReplyEncrypted: admin.firestore.FieldValue.delete(),
                 lastReply: "Delivery quote " + created.bookingReference + ": " + created.distanceKm.toFixed(2) + " km, estimated " + created.estimatedTime + ", total ₦" + created.customerPrice.toLocaleString("en-NG") + ". " + (created.payer === "RECEIVER" ? "The recipient pays for this local delivery." : "Sender upfront payment is required for this route.") + " Reply ACCEPT to proceed or contact support if you need to amend the request.",
                 updatedAt: admin.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
@@ -323,6 +324,7 @@ async function processInbound(inbound, conversationRef, conversationId, appSecre
                 state: "PAYMENT_VERIFIED",
                 draft: { ...draft, paymentReference: match[1], paymentVerifiedAt: admin.firestore.FieldValue.serverTimestamp() },
                 lastProcessedMessageId: inbound.messageId,
+                lastReplyEncrypted: admin.firestore.FieldValue.delete(),
                 lastReply: "Payment verified successfully for " + draft.bookingReference + ". Your delivery is now in the existing Dreypella dispatch workflow. Keep this reference for tracking: " + draft.bookingReference + ".",
                 updatedAt: admin.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
@@ -341,6 +343,7 @@ async function processInbound(inbound, conversationRef, conversationId, appSecre
 
     await conversationRef.set({
         lastReply: reply,
+        lastReplyEncrypted: admin.firestore.FieldValue.delete(),
         lastProcessedMessageId: inbound.messageId,
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
@@ -399,6 +402,7 @@ exports.whatsappWebhook = onRequest(
                             reply = error.message || "Unable to process the delivery request. Please contact Dreypella support.";
                             await persisted.conversationRef.set({
                                 lastReply: reply,
+                                lastReplyEncrypted: admin.firestore.FieldValue.delete(),
                                 lastProcessingError: String(error.message || "Unknown error").slice(0, 500),
                                 updatedAt: admin.firestore.FieldValue.serverTimestamp()
                             }, { merge: true });
