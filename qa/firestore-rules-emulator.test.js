@@ -272,6 +272,8 @@ async function main() {
         await assertSucceeds(getDoc(doc(admin, "users/customer")));
         await assertSucceeds(getDoc(doc(admin, "settings/pricing")));
         await assertFails(getDoc(doc(customer, "settings/pricing")));
+        await assertFails(getDoc(doc(vendor, "settings/pricing")));
+        await assertFails(getDoc(doc(ambassador, "settings/pricing")));
         await assertFails(setDoc(doc(customer, "deliveries/client-forged-delivery"), {
             customerId: "customer",
             partnerId: null,
