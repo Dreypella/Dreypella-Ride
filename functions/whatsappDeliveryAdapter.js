@@ -143,6 +143,8 @@ async function createWhatsAppDeliveryRequest(input, options = {}) {
             customerName: String(input.customerName || "").slice(0, 120),
             whatsappConversationId: String(input.conversationId || ""),
             whatsappOrderStatus: "QUOTE_ISSUED",
+            preferredPickupTime: String(input.preferredPickupTime || "ASAP").slice(0, 120),
+            pickupTimePreference: String(input.preferredPickupTime || "ASAP").trim().toUpperCase() === "ASAP" ? "ASAP" : "SCHEDULED",
             updatedAt: admin.firestore.FieldValue.serverTimestamp()
         });
 
