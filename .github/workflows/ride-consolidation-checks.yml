@@ -81,7 +81,7 @@ jobs:
         run: node consolidation-smoke-test.js
 
       - name: Run Firestore Emulator integration tests
-        run: npx --yes firebase-tools emulators:exec --only firestore --project demo-dreypella-test "node functions/consolidation-integration-test.js"
+        run: npx --yes firebase-tools emulators:exec --only firestore --project demo-dreypella-test "node functions/consolidation-integration-test.js && node functions/advancedMarketplaceOrders.integration.test.js"
 
       - name: Install QA dependencies
         run: npm ci
