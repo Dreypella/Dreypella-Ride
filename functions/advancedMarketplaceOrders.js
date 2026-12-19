@@ -1721,6 +1721,10 @@ exports.updateMarketplaceVendorStatus = onCall(async request => {
                 applicationStatus: status,
                 statusUpdatedBy: request.auth.uid,
                 statusUpdatedAt: now,
+                reviewedBy: request.auth.uid,
+                reviewedAt: now,
+                ...(status === "APPROVED" ? { approvedAt: now } : {}),
+                ...(status === "REJECTED" ? { rejectedAt: now } : {}),
                 updatedAt: now
             });
             if (productsSnapshot) {
