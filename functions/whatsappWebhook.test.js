@@ -2,6 +2,8 @@
 
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
+const admin = require("./firebase-admin-compat");
+admin.initializeApp({ projectId: "demo-dreypella-whatsapp-unit-test" });
 const {
     safeEqual,
     verifySignature,
