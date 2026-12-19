@@ -1159,3 +1159,10 @@ body {
         gap: 10px;
     }
 }
+
+
+.product-image-upload-preview{display:flex;align-items:center;gap:14px;margin:12px 0;padding:12px;border:1px dashed var(--border);border-radius:12px;background:var(--light)}
+.product-image-upload-preview[hidden]{display:none}
+.product-image-upload-preview img{width:88px;height:88px;object-fit:cover;border-radius:9px;background:#fff}
+.product-image-upload-preview span,.image-upload-help{color:var(--muted);font-size:12px;line-height:1.5}
+#productImageFile{width:100%;padding:12px;border:1px solid var(--border);border-radius:9px;background:#fff}
