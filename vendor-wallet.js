@@ -97,17 +97,6 @@ function escapeText(value) {
     })[char]);
 }
 
-const walletMenuButton = document.getElementById("walletMenuButton");
-const walletSidebar = document.querySelector(".sidebar");
-if (walletMenuButton && walletSidebar) {
-    walletMenuButton.addEventListener("click", () => {
-        const expanded = walletMenuButton.getAttribute("aria-expanded") === "true";
-        walletMenuButton.setAttribute("aria-expanded", String(!expanded));
-        walletSidebar.classList.toggle("mobile-open", !expanded);
-        walletMenuButton.textContent = expanded ? "☰ Menu" : "✕ Close menu";
-    });
-}
-
 document.getElementById("logoutButton").addEventListener("click", async () => {
     await auth.signOut();
     window.location.href = "login.html";
