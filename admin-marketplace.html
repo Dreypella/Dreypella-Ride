@@ -214,6 +214,13 @@ Admin Marketplace Management | Dreypella Ride
             Orders
         </button>
 
+        <button
+            class="tab-button"
+            data-section="delivery"
+        >
+            Delivery &amp; Dispatch
+        </button>
+
 
         <button
             class="tab-button"
@@ -448,6 +455,35 @@ Admin Marketplace Management | Dreypella Ride
 
     </section>
 
+
+
+    <!-- ============================= -->
+    <!-- DELIVERY, DISPATCH & SETTLEMENTS -->
+    <!-- ============================= -->
+
+    <section id="deliverySection" class="management-section">
+        <div class="section-heading">
+            <div>
+                <h2>Delivery Quotes &amp; Dispatch</h2>
+                <p>Review vendor-ready orders, issue customer delivery quotes, assign available partners and monitor completed delivery settlements.</p>
+            </div>
+        </div>
+
+        <h3>Orders awaiting a delivery quote</h3>
+        <div id="deliveryQuoteList" class="data-list">
+            <div class="loading">Loading orders awaiting delivery quotes...</div>
+        </div>
+
+        <h3>Dispatch queue</h3>
+        <div id="dispatchJobList" class="data-list">
+            <div class="loading">Loading delivery jobs...</div>
+        </div>
+
+        <h3>Delivery settlement monitoring</h3>
+        <div id="deliverySettlementList" class="data-list">
+            <div class="loading">Loading delivery settlements...</div>
+        </div>
+    </section>
 
 
     <!-- ============================= -->
