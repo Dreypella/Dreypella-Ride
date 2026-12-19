@@ -111,10 +111,10 @@ test('wallet administration authorizes both Admin and Super Admin roles', () => 
 test('vendor image Storage rules restrict writes to approved vendors and image files', () => {
   const storageRules = fs.readFileSync(path.resolve(__dirname, '../../storage.rules'), 'utf8');
   expect(storageRules).toContain('request.auth.uid == vendorId');
-  expect(storageRules).toContain('data.role == "VENDOR"');
-  expect(storageRules).toContain('data.status in ["APPROVED", "ACTIVE"]');
+  expect(storageRules).toContain('data.get("role", "") == "VENDOR"');
+  expect(storageRules).toContain('data.get("status", "") in ["APPROVED", "ACTIVE"]');
   expect(storageRules).toContain('request.resource.size <= 5 * 1024 * 1024');
-  expect(storageRules).toContain('request.resource.contentType.matches("image/.*")');
+  expect(storageRules).toContain('request.resource.contentType.matches("image/(jpeg|png|webp)")');
   expect(storageRules).toContain('allow read: if true;');
 });
 
