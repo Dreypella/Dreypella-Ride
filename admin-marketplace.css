@@ -1204,3 +1204,37 @@ button {
 .slideshow-admin-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .slideshow-admin-actions button:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:640px){.slideshow-admin-card{grid-template-columns:64px minmax(0,1fr);gap:11px}.slideshow-admin-image{width:64px;height:64px}.slideshow-admin-actions{grid-column:1/-1;justify-content:flex-end}}
+
+
+@media (max-width: 600px) {
+  .admin-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .admin-header .brand {
+    grid-column: 1;
+    min-width: 0;
+  }
+  .admin-header .settlements-link {
+    grid-column: 1;
+    justify-self: start;
+    max-width: 100%;
+    white-space: nowrap;
+  }
+  .admin-header .logout-button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    justify-self: end;
+    min-width: 0;
+  }
+  .admin-tabs {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+}
