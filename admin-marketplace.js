@@ -610,7 +610,7 @@ function renderProducts() {
                 ) {
 
                     return Number(
-                        product.stock || 0
+                        product.stockQuantity ?? product.stock ?? 0
                     ) <= 0;
 
                 }
@@ -678,7 +678,7 @@ function renderProducts() {
 
             const stock =
                 Number(
-                    product.stock || 0
+                    product.stockQuantity ?? product.stock ?? 0
                 );
 
 
@@ -2140,7 +2140,7 @@ function showProductModal(
         <p>
             Stock:
             ${Number(
-                product.stock || 0
+                product.stockQuantity ?? product.stock ?? 0
             )}
         </p>
 
