@@ -52,3 +52,28 @@ test('all website pages fit common desktop and mobile viewports without page-lev
 
   expect(failures, 'Responsive page audit findings:\\n' + failures.join('\\n')).toEqual([]);
 });
+
+test('all static local links and assets resolve to existing website files', () => {
+  const root = path.resolve(__dirname, '../..');
+  const pages = collectHtmlFiles(root);
+  const missing = [];
+  const ignoredSchemes = /^(?:https?:|mailto:|tel:|sms:|javascript:|data:|blob:|\/\/)/i;
+
+  for (const pageFile of pages) {
+    const html = fs.readFileSync(pageFile, 'utf8');
+    const attributes = html.matchAll(/(?:href|src)\\s*=\\s*["']([^"']+)["']/gi);
+    for (const match of attributes) {
+      const raw = match[1].trim();
+      if (!raw || raw.startsWith('#') || ignoredSchemes.test(raw)) continue;
+      const pathname = raw.split(/[?#]/, 1)[0];
+      if (!pathname || !/\\.[a-z0-9]{1,8}$/i.test(pathname)) continue;
+      const target = path.resolve(root, pathname.replace(/^\\//, ''));
+      if (!target.startsWith(root + path.sep) && target !== root) continue;
+      if (!fs.existsSync(target)) {
+        missing.push(path.relative(root, pageFile).split(path.sep).join('/') + ' -> ' + raw);
+      }
+    }
+  }
+
+  expect(missing, 'Missing local links or assets:\\n' + missing.join('\\n')).toEqual([]);
+});
