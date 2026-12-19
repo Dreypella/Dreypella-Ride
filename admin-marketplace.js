@@ -1206,9 +1206,12 @@ function renderOrders() {
 
             const customerTotal =
                 Number(
+                    order.total ??
                     order.totalAmount ??
                     order.customerTotal ??
                     order.amount ??
+                    order.productTotalBeforeDelivery ??
+                    order.subtotal ??
                     0
                 );
 
@@ -1773,7 +1776,7 @@ function renderDeliveryOperations() {
 
     deliverySettlementList.innerHTML = deliverySettlementsCache.length ? deliverySettlementsCache
         .slice()
-        .sort((a, b) => getTimestampValue(b.createdAt) - getTimestampValue(a.createdAt))
+        .sort((a, b) => getDeliveryTimestampValue(b.createdAt) - getDeliveryTimestampValue(a.createdAt))
         .map(settlement => `
             <article class="delivery-settlement-card">
                 <h4>${escapeHTML(settlement.orderReference || settlement.orderId || settlement.id)}</h4>
@@ -2520,6 +2523,13 @@ function calculatePlatformFee(
     HELPERS
     =========================================
 */
+
+
+function getDeliveryTimestampValue(value) {
+    if (value && typeof value.toMillis === "function") return value.toMillis();
+    const parsed = Date.parse(value || "");
+    return Number.isFinite(parsed) ? parsed : 0;
+}
 
 
 function normalizeStatus(
