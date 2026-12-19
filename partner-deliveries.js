@@ -16,6 +16,7 @@ let activeDeliveryId = null;
 let unsubscribeAssigned = null;
 
 let unsubscribeActive = null;
+let unsubscribeMarketplaceJobs = null;
 
 let gpsWatchId = null;
 
@@ -55,6 +56,9 @@ const deliveryList =
     document.getElementById(
         "deliveryList"
     );
+
+const marketplaceDeliveryList =
+    document.getElementById("marketplaceDeliveryList");
 
 const message =
     document.getElementById(
@@ -278,6 +282,8 @@ function loadDeliveries() {
 
     refreshAvailableDeliveries();
 
+    loadMarketplaceDeliveryJobs();
+
     unsubscribeAssigned =
         db
             .collection("deliveries")
@@ -301,6 +307,109 @@ function loadDeliveries() {
                 }
             );
 }
+
+function loadMarketplaceDeliveryJobs() {
+    if (!currentUser || !marketplaceDeliveryList) return;
+    if (unsubscribeMarketplaceJobs) unsubscribeMarketplaceJobs();
+
+    marketplaceDeliveryList.innerHTML = '<div class="loading">Loading Marketplace dispatch jobs...</div>';
+    unsubscribeMarketplaceJobs = db.collection("marketplaceDeliveryJobs")
+        .where("assignedPartnerId", "==", currentUser.uid)
+        .onSnapshot(snapshot => {
+            renderMarketplaceDeliveryJobs(snapshot);
+        }, error => {
+            console.error("Marketplace dispatch listener error:", error);
+            marketplaceDeliveryList.innerHTML = '<div class="loading">Unable to load Marketplace dispatch jobs.</div>';
+        });
+}
+
+function renderMarketplaceDeliveryJobs(snapshot) {
+    marketplaceDeliveryList.innerHTML = "";
+    if (snapshot.empty) {
+        marketplaceDeliveryList.innerHTML = '<div class="loading">No Marketplace deliveries are assigned to you.</div>';
+        return;
+    }
+
+    snapshot.forEach(doc => {
+        const job = doc.data() || {};
+        const status = String(job.status || "").toUpperCase();
+        const card = document.createElement("article");
+        card.className = "delivery-card marketplace-dispatch-card";
+        const address = job.deliveryAddress || {};
+        const destination = [address.address, address.city, address.state, address.country].filter(Boolean).join(", ");
+        const vendors = Array.isArray(job.vendorNames) ? job.vendorNames.join(", ") : "";
+        card.innerHTML = `
+            <div class="delivery-card-top">
+                <div>
+                    <h3>${escapeHtml(job.orderReference || doc.id)}</h3>
+                    <p>Marketplace multi-vendor delivery</p>
+                </div>
+                <span class="status-badge">${escapeHtml(status.replace(/_/g, " "))}</span>
+            </div>
+            <div class="card-route">
+                <div class="card-location">
+                    <div class="location-dot"></div>
+                    <div><strong>Vendors</strong><span>${escapeHtml(vendors || "Marketplace vendors")}</span></div>
+                </div>
+                <div class="card-location">
+                    <div class="location-dot"></div>
+                    <div><strong>Destination</strong><span>${escapeHtml(destination || "Customer delivery address")}</span></div>
+                </div>
+            </div>
+            <div class="card-bottom">
+                <span class="price">₦${formatMoney(job.deliveryFee || 0)}</span>
+                ${status === "PARTNER_ASSIGNED" ? `<button type="button" class="primary-btn marketplace-start" data-job-id="${escapeHtml(doc.id)}">START DELIVERY</button>` : ""}
+                ${status === "IN_TRANSIT" ? `
+                    <div class="otp-row">
+                        <input type="text" class="marketplace-delivery-otp" maxlength="6" inputmode="numeric" placeholder="Customer OTP" aria-label="Marketplace delivery OTP">
+                        <button type="button" class="primary-btn marketplace-complete" data-job-id="${escapeHtml(doc.id)}">COMPLETE</button>
+                    </div>
+                ` : ""}
+                ${status === "DELIVERED" ? "<strong>COMPLETED</strong>" : ""}
+            </div>
+        `;
+
+        const startButton = card.querySelector(".marketplace-start");
+        if (startButton) {
+            startButton.addEventListener("click", async () => {
+                startButton.disabled = true;
+                try {
+                    const start = firebase.functions().httpsCallable("markMarketplaceDeliveryInTransit");
+                    await start({ jobId: doc.id });
+                    showMessage("Marketplace delivery is now in transit.");
+                } catch (error) {
+                    console.error("Unable to start Marketplace delivery:", error);
+                    showMessage(error.message || "Unable to start delivery.");
+                    startButton.disabled = false;
+                }
+            });
+        }
+
+        const completeButton = card.querySelector(".marketplace-complete");
+        if (completeButton) {
+            completeButton.addEventListener("click", async () => {
+                const otp = card.querySelector(".marketplace-delivery-otp").value.trim();
+                if (!/^\d{6}$/.test(otp)) {
+                    showMessage("Enter the six-digit OTP provided by the customer.");
+                    return;
+                }
+                completeButton.disabled = true;
+                try {
+                    const complete = firebase.functions().httpsCallable("completeMarketplaceDeliveryJob");
+                    await complete({ jobId: doc.id, deliveryOtp: otp });
+                    showMessage("Marketplace delivery completed. Your settlement has been recorded.");
+                } catch (error) {
+                    console.error("Unable to complete Marketplace delivery:", error);
+                    showMessage(error.message || "Unable to verify delivery completion.");
+                    completeButton.disabled = false;
+                }
+            });
+        }
+
+        marketplaceDeliveryList.appendChild(card);
+    });
+}
+
 
 async function refreshAvailableDeliveries() {
     try {
