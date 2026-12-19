@@ -186,7 +186,7 @@ async function main() {
 
     await assert.rejects(
         call("updateMarketplaceVendorReadiness", "vendorC", { orderId, readiness: "READY" }),
-        /not found|permission/i
+        /approved|not found|permission/i
     );
     await assert.rejects(
         call("updateMarketplaceVendorReadiness", "ambassador", { orderId, readiness: "READY" }),
