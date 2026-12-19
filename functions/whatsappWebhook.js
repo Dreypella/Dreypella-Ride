@@ -7,7 +7,9 @@ const { defineSecret, defineString } = require("firebase-functions/params");
 const {
     createWhatsAppDeliveryRequest,
     acceptWhatsAppDeliveryQuote,
-    verifyWhatsAppDeliveryPayment
+    verifyWhatsAppDeliveryPayment,
+    encryptSensitiveValue,
+    decryptSensitiveValue
 } = require("./whatsappDeliveryAdapter");
 
 const db = admin.firestore();
@@ -183,8 +185,11 @@ function locationWithDetails(pin, details) {
 async function processInbound(inbound, conversationRef, conversationId, appSecret) {
     const snapshot = await conversationRef.get();
     const conversation = snapshot.exists ? snapshot.data() || {} : {};
-    if (conversation.lastProcessedMessageId === inbound.messageId && conversation.lastReply) {
-        return conversation.lastReply;
+    if (conversation.lastProcessedMessageId === inbound.messageId &&
+        (conversation.lastReply || conversation.lastReplyEncrypted)) {
+        return conversation.lastReplyEncrypted
+            ? decryptSensitiveValue(conversation.lastReplyEncrypted, appSecret)
+            : conversation.lastReply;
     }
     const state = String(conversation.state || "NEW").toUpperCase();
     const draft = { ...(conversation.draft || {}) };
@@ -290,15 +295,16 @@ async function processInbound(inbound, conversationRef, conversationId, appSecre
                 }, { appSecret });
                 draft.paymentType = payment.paymentType;
                 draft.paymentReference = payment.reference;
-                draft.receiverPaymentToken = payment.receiverPaymentToken;
+                const paymentReply = "Quote accepted. Pay ₦" + payment.amount.toLocaleString("en-NG") + " using this secure link: " + payment.paymentUrl + ". After payment, reply PAID followed by the payment reference.";
                 await conversationRef.set({
                     state: "AWAITING_PAYMENT",
                     draft,
                     lastProcessedMessageId: inbound.messageId,
-                    lastReply: "Quote accepted. Pay ₦" + payment.amount.toLocaleString("en-NG") + " using this secure link: " + payment.paymentUrl + ". After payment, reply PAID followed by the payment reference.",
+                    lastReply: admin.firestore.FieldValue.delete(),
+                    lastReplyEncrypted: encryptSensitiveValue(paymentReply, appSecret),
                     updatedAt: admin.firestore.FieldValue.serverTimestamp()
                 }, { merge: true });
-                return (await conversationRef.get()).data().lastReply;
+                return paymentReply;
             }
 
         case "AWAITING_PAYMENT": {
