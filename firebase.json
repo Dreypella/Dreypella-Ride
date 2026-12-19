@@ -44,7 +44,8 @@
       "firestore.indexes.json",
       "firebase.json",
       "package.json",
-      "package-lock.json"
+      "package-lock.json",
+      "storage.rules"
     ]
   },
   "emulators": {
