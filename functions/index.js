@@ -29,7 +29,7 @@ module.exports = {
     ...rideExpiryCleanup,
     ...advancedMarketplaceOrders,
     ...marketplaceOrderCleanup,
-    ...whatsappWebhook,
+    whatsappWebhook: whatsappWebhook.whatsappWebhook,
 
     // Recipient OTP verification is a separate server-side step before
     // delivery completion. It was not part of the legacy callable bundle.
