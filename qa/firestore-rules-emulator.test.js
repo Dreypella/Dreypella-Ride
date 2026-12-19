@@ -253,6 +253,12 @@ async function main() {
         await assertSucceeds(setDoc(doc(admin, "marketplaceCategories/admin-created"), { name: "Admin Created" }));
 
         await assertSucceeds(getDoc(doc(admin, "adminAuditLogs/admin-event")));
+        await assertFails(setDoc(doc(admin, "adminAuditLogs/client-forged"), {
+            action: "CLIENT_FORGED_ADMIN_EVENT"
+        }));
+        await assertFails(updateDoc(doc(admin, "adminAuditLogs/admin-event"), {
+            action: "CLIENT_EDITED_ADMIN_EVENT"
+        }));
         await assertFails(getDoc(doc(customer, "adminAuditLogs/admin-event")));
         await assertFails(getDoc(doc(vendor, "adminAuditLogs/admin-event")));
         await assertFails(getDoc(doc(ambassador, "adminAuditLogs/admin-event")));
