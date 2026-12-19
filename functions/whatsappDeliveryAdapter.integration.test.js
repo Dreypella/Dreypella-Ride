@@ -13,6 +13,8 @@ const {
     createWhatsAppDeliveryRequest,
     acceptWhatsAppDeliveryQuote,
     whatsappCustomerId,
+    encryptSensitiveValue,
+    decryptSensitiveValue,
     isLocalRoute
 } = require("./whatsappDeliveryAdapter");
 
@@ -99,12 +101,15 @@ async function main() {
         }, { appSecret });
         assert.equal(payment.paymentType, "RECEIVER");
         assert.match(payment.paymentUrl, /^https:\/\/dreypella\.github\.io\/Dreypella-Ride\/receiver-payment\.html\?token=/);
-        assert.ok(payment.receiverPaymentToken.length >= 32);
 
         const session = (await db.collection("whatsappPaymentSessions").doc(created.deliveryId).get()).data();
         assert.equal(session.status, "READY");
         assert.equal(session.paymentType, "RECEIVER");
-        assert.equal(session.receiverPaymentToken, payment.receiverPaymentToken);
+        assert.equal(typeof session.receiverPaymentTokenEncrypted, "string");
+        assert.equal(session.receiverPaymentToken, undefined);
+        assert.equal(session.paymentUrl, undefined);
+        assert.match(decryptSensitiveValue(session.receiverPaymentTokenEncrypted, appSecret), /^[A-Za-z0-9_-]{32,}$/);
+        assert.equal(decryptSensitiveValue(session.paymentUrlEncrypted, appSecret), payment.paymentUrl);
 
         console.log("PASS: WhatsApp delivery quote uses the shared deliveries collection and Admin pricing.");
         console.log("PASS: local WhatsApp orders use the existing receiver-payment workflow.");
