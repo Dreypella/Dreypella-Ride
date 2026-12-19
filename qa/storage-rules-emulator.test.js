@@ -10,7 +10,7 @@ const {
 const { doc, setDoc } = require("firebase/firestore");
 const { ref, uploadBytes, getBytes, deleteObject } = require("firebase/storage");
 
-const projectId = "demo-dreypella-storage-rules-test";
+const projectId = "demo-dreypella-storage-test";
 const firestoreRules = fs.readFileSync(path.resolve(__dirname, "../firestore.rules"), "utf8");
 const storageRules = fs.readFileSync(path.resolve(__dirname, "../storage.rules"), "utf8");
 
