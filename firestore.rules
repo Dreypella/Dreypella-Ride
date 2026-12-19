@@ -385,9 +385,7 @@ service cloud.firestore {
     }
 
     match /marketplaceCategories/{categoryId} {
-      // The catalogue is public; category administration remains restricted.
-      allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow read, create, update, delete: if isAdmin();
     }
 
     match /marketplaceOrders/{orderId} {

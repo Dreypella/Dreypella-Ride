@@ -187,10 +187,10 @@ async function main() {
             orderStatus: "COMPLETED"
         }));
 
-        await assertSucceeds(getDoc(doc(customer, "marketplaceCategories/snacks")));
-        await assertSucceeds(getDoc(doc(vendor, "marketplaceCategories/snacks")));
-        await assertSucceeds(getDoc(doc(ambassador, "marketplaceCategories/snacks")));
         await assertSucceeds(getDoc(doc(admin, "marketplaceCategories/snacks")));
+        await assertFails(getDoc(doc(customer, "marketplaceCategories/snacks")));
+        await assertFails(getDoc(doc(vendor, "marketplaceCategories/snacks")));
+        await assertFails(getDoc(doc(ambassador, "marketplaceCategories/snacks")));
         await assertFails(setDoc(doc(customer, "marketplaceCategories/forged"), { name: "Forged" }));
         await assertSucceeds(setDoc(doc(admin, "marketplaceCategories/admin-created"), { name: "Admin Created" }));
 

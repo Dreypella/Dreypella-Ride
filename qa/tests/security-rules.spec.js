@@ -65,10 +65,9 @@ test('Delivery creation and pricing are server-authoritative', () => {
   expect(deliveries).toContain('allow create: if false;');
 });
 
-test('Marketplace categories are publicly readable but administrator-managed', () => {
+test('Marketplace categories remain administrator-managed', () => {
   const categories = sectionBetween('match /marketplaceCategories/{categoryId}', 'match /marketplaceOrders/{orderId}');
-  expect(categories).toContain('allow read: if true;');
-  expect(categories).toContain('allow create, update, delete: if isAdmin();');
+  expect(categories).toContain('allow read, create, update, delete: if isAdmin();');
 });
 
 test('administrators can inspect server-written audit logs without client mutation', () => {
