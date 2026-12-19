@@ -729,13 +729,13 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
                     issuedBy: request.auth.uid,
                     issuedAt: now,
                     expiresAt,
-                    partnerId: quoteData.partnerId,
-                    partnerRole: quoteData.partnerRole,
+                    partnerId: quoteData.partnerId || null,
+                    partnerRole: quoteData.partnerRole || null,
                     partnerPercentage: quoteData.partnerPercentage,
                     platformPercentage: quoteData.platformPercentage,
-                    hub: quoteData.hub,
-                    firstMilePlan: quoteData.firstMilePlan,
-                    routePlan: quoteData.routePlan
+                    hub: quoteData.hub || null,
+                    firstMilePlan: quoteData.firstMilePlan || null,
+                    routePlan: quoteData.routePlan || null
                 },
                 deliveryQuoteStatus: "PENDING_CUSTOMER_ACCEPTANCE",
                 status: "AWAITING_CUSTOMER_QUOTE_ACCEPTANCE",
