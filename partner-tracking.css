@@ -50,13 +50,6 @@ body {
 
 }
 
-html,
-body {
-    width: 100%;
-    max-width: 100%;
-    overflow-x: clip;
-}
-
 
 .tracking-header {
 
@@ -118,6 +111,9 @@ body {
 
     margin:
         25px auto 50px;
+
+    /* Clip the shared hero-card glow to this page's content column. */
+    overflow-x: clip;
 
 }
 
