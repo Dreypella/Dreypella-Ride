@@ -183,6 +183,9 @@ function locationWithDetails(pin, details) {
 async function processInbound(inbound, conversationRef, conversationId, appSecret) {
     const snapshot = await conversationRef.get();
     const conversation = snapshot.exists ? snapshot.data() || {} : {};
+    if (conversation.lastProcessedMessageId === inbound.messageId && conversation.lastReply) {
+        return conversation.lastReply;
+    }
     const state = String(conversation.state || "NEW").toUpperCase();
     const draft = { ...(conversation.draft || {}) };
     const text = String(inbound.text || "").trim();
@@ -267,6 +270,7 @@ async function processInbound(inbound, conversationRef, conversationId, appSecre
             await conversationRef.set({
                 state: "AWAITING_QUOTE_ACCEPTANCE",
                 draft,
+                lastProcessedMessageId: inbound.messageId,
                 lastReply: "Delivery quote " + created.bookingReference + ": " + created.distanceKm.toFixed(2) + " km, estimated " + created.estimatedTime + ", total ₦" + created.customerPrice.toLocaleString("en-NG") + ". " + (created.payer === "RECEIVER" ? "The recipient pays for this local delivery." : "Sender upfront payment is required for this route.") + " Reply ACCEPT to proceed or contact support if you need to amend the request.",
                 updatedAt: admin.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
@@ -290,6 +294,7 @@ async function processInbound(inbound, conversationRef, conversationId, appSecre
                 await conversationRef.set({
                     state: "AWAITING_PAYMENT",
                     draft,
+                    lastProcessedMessageId: inbound.messageId,
                     lastReply: "Quote accepted. Pay ₦" + payment.amount.toLocaleString("en-NG") + " using this secure link: " + payment.paymentUrl + ". After payment, reply PAID followed by the payment reference.",
                     updatedAt: admin.firestore.FieldValue.serverTimestamp()
                 }, { merge: true });
@@ -311,6 +316,7 @@ async function processInbound(inbound, conversationRef, conversationId, appSecre
             await conversationRef.set({
                 state: "PAYMENT_VERIFIED",
                 draft: { ...draft, paymentReference: match[1], paymentVerifiedAt: admin.firestore.FieldValue.serverTimestamp() },
+                lastProcessedMessageId: inbound.messageId,
                 lastReply: "Payment verified successfully for " + draft.bookingReference + ". Your delivery is now in the existing Dreypella dispatch workflow. Keep this reference for tracking: " + draft.bookingReference + ".",
                 updatedAt: admin.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
@@ -375,26 +381,21 @@ exports.whatsappWebhook = onRequest(
                         if (!persisted) continue;
 
                         let reply;
-                        if (persisted.isNew) {
-                            try {
-                                reply = await processInbound(
-                                    persisted.inbound,
-                                    persisted.conversationRef,
-                                    persisted.conversationId,
-                                    whatsappAppSecret.value()
-                                );
-                            } catch (error) {
-                                console.error("WhatsApp delivery workflow failed:", error);
-                                reply = error.message || "Unable to process the delivery request. Please contact Dreypella support.";
-                                await persisted.conversationRef.set({
-                                    lastReply: reply,
-                                    lastProcessingError: String(error.message || "Unknown error").slice(0, 500),
-                                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
-                                }, { merge: true });
-                            }
-                        } else {
-                            const conversation = await persisted.conversationRef.get();
-                            reply = conversation.data()?.lastReply || "Your request is being processed. Please wait.";
+                        try {
+                            reply = await processInbound(
+                                persisted.inbound,
+                                persisted.conversationRef,
+                                persisted.conversationId,
+                                whatsappAppSecret.value()
+                            );
+                        } catch (error) {
+                            console.error("WhatsApp delivery workflow failed:", error);
+                            reply = error.message || "Unable to process the delivery request. Please contact Dreypella support.";
+                            await persisted.conversationRef.set({
+                                lastReply: reply,
+                                lastProcessingError: String(error.message || "Unknown error").slice(0, 500),
+                                updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                            }, { merge: true });
                         }
 
                         if (reply) {
