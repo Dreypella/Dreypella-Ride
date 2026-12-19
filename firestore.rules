@@ -385,7 +385,10 @@ service cloud.firestore {
     }
 
     match /marketplaceCategories/{categoryId} {
-      allow read, create, update, delete: if isAdmin();
+      // Category names are needed by the public Marketplace catalogue.
+      // Only administrators may create, edit or remove categories.
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
     }
 
     match /marketplaceOrders/{orderId} {
