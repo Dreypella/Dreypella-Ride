@@ -7,7 +7,7 @@ const { initializeDeliveryPayment, verifyDeliveryPayment } = require("./delivery
 const { createReceiverPaymentRequest, verifyReceiverPayment } = require("./receiverPayments");
 
 const db = admin.firestore();
-const PAYMENT_BASE_URL = "https://dreypella-ride-4.web.app/";
+const PAYMENT_BASE_URL = "https://dreypella.github.io/Dreypella-Ride/";
 
 function normalizePhone(value) {
     return String(value || "").replace(/[^0-9]/g, "");
