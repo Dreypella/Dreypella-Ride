@@ -44,7 +44,7 @@ async function main() {
         await assertSucceeds(deleteObject(imageRef));
 
         await assertFails(uploadBytes(
-            ref(customerStorage, "vendor-products/customer/forged.png"),
+            ref(customerStorage, "vendor-products/vendor/forged.png"),
             imageBytes,
             { contentType: "image/png" }
         ));
