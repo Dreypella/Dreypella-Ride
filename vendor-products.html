@@ -485,20 +485,25 @@
 
 
 
-            <!-- IMAGE -->
+            <!-- PRODUCT IMAGE -->
 
-            <label>
-                Product Image URL
-                <small>
-                    Optional
-                </small>
+            <label for="productImageFile">
+                Product Image
+                <small>Optional · JPG, PNG or WEBP · up to 5 MB</small>
             </label>
 
             <input
-                type="url"
-                id="productImage"
-                placeholder="https://..."
+                type="file"
+                id="productImageFile"
+                accept="image/*"
+                capture="environment"
             >
+
+            <div class="product-image-upload-preview" id="productImagePreviewWrap" hidden>
+                <img id="productImagePreview" alt="Product image preview">
+                <span id="productImagePreviewLabel">Selected product image</span>
+            </div>
+            <p class="image-upload-help">Take a photo with your camera or choose an image from your device. No image URL is required.</p>
 
 
 
@@ -551,6 +556,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js"></script>
 
 <script src="firebase-config.js"></script>
 
