@@ -1113,6 +1113,15 @@ function formatStatus(
         PENDING:
             "New Order",
 
+        AWAITING_VENDOR_CONFIRMATION:
+            "Awaiting Your Confirmation",
+
+        READY:
+            "Ready",
+
+        UNAVAILABLE:
+            "Unavailable",
+
         ACCEPTED:
             "Accepted",
 
