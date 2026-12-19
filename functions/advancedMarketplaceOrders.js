@@ -1285,6 +1285,10 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
             }
             const fulfilmentsSnapshot = await transaction.get(orderRef.collection("vendorFulfilments"));
             const fulfilmentEntries = fulfilmentsSnapshot.docs.map(doc => ({ ref: doc.ref, id: doc.id, data: doc.data() || {} }));
+            const marketplaceCommission = money(fulfilmentEntries.reduce(
+                (sum, entry) => sum + Number(entry.data.platformFee || 0),
+                0
+            ));
             if (!fulfilmentEntries.length || fulfilmentEntries.some(entry => entry.data.status !== "READY" && entry.data.status !== "IN_TRANSIT")) {
                 throw new HttpsError("failed-precondition", "Vendor fulfilment records are incomplete or not ready for settlement.");
             }
@@ -1315,7 +1319,8 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
             const partnerEarnings = settlement.partnerEarnings;
             const platformGrossEarnings = settlement.platformGrossEarnings;
             const platformFirstMileExpense = settlement.platformFirstMileExpense;
-            const platformEarnings = settlement.platformEarnings;
+            const deliveryPlatformEarnings = settlement.platformEarnings;
+            const platformEarnings = money(deliveryPlatformEarnings + marketplaceCommission);
             if (partnerEarnings <= 0) throw new HttpsError("failed-precondition", "The delivery partner share is invalid.");
 
             const credits = new Map();
@@ -1436,6 +1441,8 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
                 platformPercentage,
                 platformGrossEarnings,
                 platformFirstMileExpense,
+                deliveryPlatformEarnings,
+                marketplaceCommission,
                 platformEarnings,
                 firstMileSettlementStatus: firstMilePlan ? "MANUAL_SETTLEMENT_REQUIRED" : "NOT_APPLICABLE",
                 status: "SETTLED",
