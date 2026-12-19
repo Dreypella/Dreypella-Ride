@@ -138,7 +138,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-        match /withdrawals/{withdrawalId} {
+    match /withdrawals/{withdrawalId} {
       allow read, write: if isAdmin();
     }
 
@@ -146,8 +146,11 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Audit records are written by trusted server code. Administrators may
+    // inspect them, but clients must never create or alter audit entries.
     match /adminAuditLogs/{logId} {
-      allow read, write: if false;
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
     }
 
     match /walletTransactions/{transactionId} {
@@ -156,7 +159,7 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
-        match /expenses/{expenseId} {
+    match /expenses/{expenseId} {
       allow read, write: if isAdmin();
     }
 
@@ -382,7 +385,9 @@ service cloud.firestore {
     }
 
     match /marketplaceCategories/{categoryId} {
-      allow read, create, update, delete: if isAdmin();
+      // The catalogue is public; category administration remains restricted.
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
     }
 
     match /marketplaceOrders/{orderId} {
