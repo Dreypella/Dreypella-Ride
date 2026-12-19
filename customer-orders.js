@@ -583,6 +583,10 @@ function createOrderCard(
                 <button class="view-order" type="button">
                     VIEW ORDER
                 </button>
+                ${String(order.deliveryStatus || "").toUpperCase() === "IN_TRANSIT" ? `
+                    <button class="show-delivery-otp" type="button">VIEW DELIVERY OTP</button>
+                    <span class="delivery-otp-display" aria-live="polite"></span>
+                ` : ""}
                 ${quotePending || quoteAcceptedUnpaid ? `
                     <button class="accept-delivery-quote" type="button">
                         ${quotePending ? "ACCEPT DELIVERY QUOTE & PAY" : "PAY NOW"}
@@ -605,6 +609,23 @@ function createOrderCard(
         .addEventListener("click", function() {
             openOrderDetails(order);
         });
+
+    const otpButton = card.querySelector(".show-delivery-otp");
+    if (otpButton) {
+        otpButton.addEventListener("click", async function() {
+            otpButton.disabled = true;
+            try {
+                const getOtp = firebase.functions().httpsCallable("getMarketplaceDeliveryOtp");
+                const result = await getOtp({ orderId: order.id });
+                const display = card.querySelector(".delivery-otp-display");
+                display.textContent = "Share this six-digit code with your delivery partner: " + result.data.deliveryOtp;
+                display.classList.add("otp-visible");
+            } catch (error) {
+                showError(error.message || "Unable to retrieve the delivery OTP.");
+                otpButton.disabled = false;
+            }
+        });
+    }
 
     const quoteButton = card.querySelector(".accept-delivery-quote");
     if (quoteButton) {
