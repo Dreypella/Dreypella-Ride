@@ -40,3 +40,13 @@ const dreypellaAuth = firebase.auth();
 const dreypellaDB = firebase.firestore();
 
 const dreypellaStorage = (typeof firebase.storage === "function") ? firebase.storage() : null;
+
+// Local-only Auth and Firestore emulators for authenticated browser tests.
+// Production and hosted users continue using the configured Firebase project.
+if (
+    typeof window !== "undefined" &&
+    ["localhost", "127.0.0.1"].includes(window.location.hostname)
+) {
+    dreypellaAuth.useEmulator("http://127.0.0.1:9099");
+    dreypellaDB.useEmulator("127.0.0.1", 8080);
+}
