@@ -90,6 +90,9 @@ jobs:
       - name: Run Firestore security rules emulator tests
         run: npx --yes firebase-tools emulators:exec --only firestore --project demo-dreypella-rules-test "node qa/firestore-rules-emulator.test.js"
 
+      - name: Run Firebase Storage security rules emulator tests
+        run: npx --yes firebase-tools emulators:exec --only firestore,storage --project demo-dreypella-storage-test "node qa/storage-rules-emulator.test.js"
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
         working-directory: qa
