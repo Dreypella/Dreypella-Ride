@@ -1309,7 +1309,7 @@ async function loadPartners() {
 
 
 // =====================================================
-// CAMPUS AMBASSADORS
+// COMMUNITY AMBASSADORS
 // =====================================================
 
 async function loadAmbassadors() {
@@ -1323,7 +1323,7 @@ async function loadAmbassadors() {
         ]);
 
         if (usersSnapshot.empty) {
-            container.innerHTML = "<p>No campus ambassadors have registered yet.</p>";
+            container.innerHTML = "<p>No community ambassadors have registered yet.</p>";
             return;
         }
 
