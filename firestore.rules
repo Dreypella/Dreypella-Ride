@@ -397,13 +397,70 @@ service cloud.firestore {
         && (
           resource.data.get('customerId', '') == request.auth.uid
           || resource.data.get('vendorId', '') == request.auth.uid
+          || resource.data.get('vendorIds', []).hasAny([request.auth.uid])
           || isAdmin()
         );
 
       // Order creation and fulfilment transitions are server-authoritative.
-      // Clients use createMarketplaceOrder / updateMarketplaceOrderStatus callables.
+      // Clients use callable functions; client writes remain denied.
       allow create: if false;
       allow update, delete: if isAdmin();
+
+      match /vendorFulfilments/{vendorId} {
+        allow read: if isSignedIn()
+          && (
+            request.auth.uid == vendorId
+            || get(/databases/$(database)/documents/marketplaceOrders/$(orderId)).data.get('customerId', '') == request.auth.uid
+            || isAdmin()
+          );
+        allow create, update, delete: if false;
+      }
+    }
+
+    match /marketplaceDeliveryJobs/{jobId} {
+      allow read: if isSignedIn()
+        && (
+          resource.data.get('customerId', '') == request.auth.uid
+          || resource.data.get('assignedPartnerId', '') == request.auth.uid
+          || isAdmin()
+        );
+      allow create, update, delete: if false;
+    }
+
+    match /marketplaceDeliveryJobSecrets/{jobId} {
+      allow read, write: if false;
+    }
+
+    match /marketplaceDeliverySettlements/{settlementId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /marketplaceRefunds/{refundId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.get('customerId', '') == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /marketplaceHubs/{hubId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /marketplaceOrderRequestKeys/{requestKey} {
+      allow read, write: if false;
+    }
+
+    match /whatsappInboundMessages/{messageId} {
+      allow read, write: if false;
+    }
+
+    match /whatsappConversations/{conversationId} {
+      allow read, write: if false;
+    }
+
+    match /whatsappDeliveryQuotes/{quoteId} {
+      allow read, write: if false;
     }
 
     match /walletFundings/{fundingId} {
