@@ -478,44 +478,14 @@ function renderVendors() {
 */
 
 
-async function updateVendorStatus(
-    vendorId,
-    status
-) {
-
+async function updateVendorStatus(vendorId, status) {
     try {
-
-        await db
-            .collection("vendors")
-            .doc(vendorId)
-            .update({
-
-                status:
-                    status,
-
-                updatedAt:
-                    firebase.firestore
-                        .FieldValue
-                        .serverTimestamp()
-
-            });
-
-
+        const updateVendor = firebase.functions().httpsCallable("updateMarketplaceVendorStatus");
+        await updateVendor({ vendorId, status });
+    } catch (error) {
+        console.error("Vendor status error:", error);
+        alert(error.message || "Unable to update vendor.");
     }
-    catch(error) {
-
-        console.error(
-            "Vendor status error:",
-            error
-        );
-
-
-        alert(
-            "Unable to update vendor."
-        );
-
-    }
-
 }
 
 
@@ -955,104 +925,29 @@ async function moveMarketplaceSlide(productId, direction) {
 */
 
 
-async function updateProductStatus(
-    productId,
-    status
-) {
-
+async function updateProductStatus(productId, status) {
     try {
+        let action;
+        let payload = { productId };
 
-        const product =
-            productsCache.find(
-                function(item) {
-
-                    return (
-                        item.id ===
-                        productId
-                    );
-
-                }
-            );
-
-
-        const updates = {
-
-            status:
-                status,
-
-            ...(status === "APPROVED" ? { marketplaceSlideEnabled: firebase.firestore.FieldValue.delete() } : {}),
-            ...(status === "REJECTED" ? { marketplaceSlideEnabled: false } : {}),
-
-
-            updatedAt:
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp()
-
-        };
-
-
-        /*
-            When product is approved,
-            automatically preserve the
-            5% pricing structure.
-        */
-
-
-        if (
-            product
-        ) {
-
-            const vendorPrice =
-                Number(
-                    product.vendorPrice ??
-                    product.price ??
-                    0
-                );
-
-
-            const fee =
-                calculatePlatformFee(
-                    vendorPrice
-                );
-
-
-            updates.platformFeePercent =
-                PLATFORM_FEE_PERCENT;
-
-
-            updates.platformFee =
-                fee;
-
-
-            updates.customerPrice =
-                vendorPrice + fee;
-
+        if (status === "APPROVED") {
+            action = "approveMarketplaceProduct";
+        } else if (status === "REJECTED") {
+            action = "rejectMarketplaceProduct";
+            payload.reason = "This listing did not meet Dreypella Marketplace approval requirements.";
+        } else if (status === "INACTIVE") {
+            action = "deactivateMarketplaceProductAdmin";
+            payload.reason = "Listing deactivated by an administrator.";
+        } else {
+            throw new Error("Unsupported product moderation action.");
         }
 
-
-        await db
-            .collection("products")
-            .doc(productId)
-            .update(
-                updates
-            );
-
+        const moderateProduct = firebase.functions().httpsCallable(action);
+        await moderateProduct(payload);
+    } catch (error) {
+        console.error("Product moderation error:", error);
+        alert(error.message || "Unable to update product status.");
     }
-    catch(error) {
-
-        console.error(
-            "Product status error:",
-            error
-        );
-
-
-        alert(
-            "Unable to update product."
-        );
-
-    }
-
 }
 
 
