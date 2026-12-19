@@ -22,6 +22,27 @@ function whatsappCustomerId(phone, appSecret) {
     return "wa_" + digest.slice(0, 40);
 }
 
+function encryptSensitiveValue(value, appSecret) {
+    const key = crypto.createHash("sha256").update(String(appSecret)).digest();
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+    const encrypted = Buffer.concat([cipher.update(String(value), "utf8"), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return [iv, tag, encrypted].map(part => part.toString("base64url")).join(".");
+}
+
+function decryptSensitiveValue(value, appSecret) {
+    const [ivText, tagText, encryptedText] = String(value || "").split(".");
+    if (!ivText || !tagText || !encryptedText) throw new Error("Encrypted WhatsApp payment data is invalid.");
+    const key = crypto.createHash("sha256").update(String(appSecret)).digest();
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(ivText, "base64url"));
+    decipher.setAuthTag(Buffer.from(tagText, "base64url"));
+    return Buffer.concat([
+        decipher.update(Buffer.from(encryptedText, "base64url")),
+        decipher.final()
+    ]).toString("utf8");
+}
+
 function isLocalRoute(pickup, destination) {
     return String(pickup.countryCode || "").toLowerCase() === "ng" &&
         String(destination.countryCode || "").toLowerCase() === "ng" &&
@@ -173,7 +194,11 @@ async function acceptWhatsAppDeliveryQuote(input, options = {}) {
     const sessionRef = db.collection("whatsappPaymentSessions").doc(deliveryId);
     const previous = await sessionRef.get();
     if (previous.exists && previous.data()?.status === "READY") {
-        return previous.data();
+        const record = previous.data();
+        return {
+            ...record,
+            paymentUrl: decryptSensitiveValue(record.paymentUrlEncrypted, options.appSecret)
+        };
     }
     if (previous.exists && previous.data()?.status === "PROCESSING") {
         throw new Error("Your payment link is being prepared. Please wait a moment.");
@@ -209,18 +234,27 @@ async function acceptWhatsAppDeliveryQuote(input, options = {}) {
             paymentType = "SENDER";
         }
 
+        const paymentUrl = payment.authorizationUrl || payment.paymentUrl;
         const result = {
             deliveryId,
             paymentType,
-            paymentUrl: payment.authorizationUrl || payment.paymentUrl,
+            paymentUrl,
             reference: payment.reference || null,
-            receiverPaymentToken: payment.receiverPaymentToken || null,
             amount: Number(payment.amount || delivery.customerPrice),
             currency: "NGN",
             status: "READY"
         };
         await sessionRef.set({
-            ...result,
+            deliveryId,
+            customerId: uid,
+            paymentType,
+            reference: payment.reference || null,
+            amount: result.amount,
+            currency: "NGN",
+            paymentUrlEncrypted: encryptSensitiveValue(paymentUrl, options.appSecret),
+            receiverPaymentTokenEncrypted: payment.receiverPaymentToken
+                ? encryptSensitiveValue(payment.receiverPaymentToken, options.appSecret)
+                : null,
             status: "READY",
             updatedAt: admin.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
@@ -257,7 +291,7 @@ async function verifyWhatsAppDeliveryPayment(input, options = {}) {
     }
     if (session.paymentType === "RECEIVER") {
         return verifyReceiverPayment({
-            token: session.receiverPaymentToken,
+            token: decryptSensitiveValue(session.receiverPaymentTokenEncrypted, options.appSecret),
             reference
         });
     }
@@ -273,6 +307,8 @@ async function verifyWhatsAppDeliveryPayment(input, options = {}) {
 module.exports = {
     normalizePhone,
     whatsappCustomerId,
+    encryptSensitiveValue,
+    decryptSensitiveValue,
     isLocalRoute,
     createWhatsAppDeliveryRequest,
     acceptWhatsAppDeliveryQuote,
