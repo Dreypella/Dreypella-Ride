@@ -1,0 +1,20 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /vendor-products/{vendorId}/{fileName} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.uid == vendorId
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
+        && firestore.get(/databases/(default)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"]
+        && request.resource != null
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches("image/.*");
+      allow delete: if request.auth != null
+        && request.auth.uid == vendorId
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
+        && firestore.get(/databases/(default)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"];
+    }
+  }
+}
