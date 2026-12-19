@@ -1804,7 +1804,9 @@ function renderDeliveryOperations() {
                 <h4>${escapeHTML(settlement.orderReference || settlement.orderId || settlement.id)}</h4>
                 <p>Status: <strong>${escapeHTML(settlement.status || "RECORDED")}</strong></p>
                 <p>Partner earnings: ₦${formatMoney(settlement.partnerEarnings || 0)}</p>
-                <p>Platform earnings: ₦${formatMoney(settlement.platformEarnings || 0)}</p>
+                <p>Marketplace commission: ₦${formatMoney(settlement.marketplaceCommission || 0)}</p>
+                <p>Delivery platform share: ₦${formatMoney(settlement.deliveryPlatformEarnings || 0)}</p>
+                <p>Total platform earnings: ₦${formatMoney(settlement.platformEarnings || 0)}</p>
                 <p>First-mile cost: ₦${formatMoney(settlement.firstMileCost || 0)}</p>
             </article>
         `).join("") : emptyMessage("No completed delivery settlements have been recorded yet.");
