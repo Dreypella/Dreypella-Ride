@@ -258,7 +258,9 @@ async function main() {
     assert.equal(settlement.exists, true);
     assert.equal(settlement.data().status, "SETTLED");
     assert.equal(settlement.data().partnerEarnings, 650);
-    assert.equal(settlement.data().platformEarnings, 350);
+    assert.equal(settlement.data().deliveryPlatformEarnings, 350);
+    assert.equal(settlement.data().marketplaceCommission, 150);
+    assert.equal(settlement.data().platformEarnings, 500);
 
     for (const vendorId of ["vendorA", "vendorB", "partner"]) {
         const wallet = await db.collection("wallets").doc(vendorId).get();
