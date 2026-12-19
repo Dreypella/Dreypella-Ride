@@ -41,9 +41,9 @@ async function seed() {
     ]) {
         await db.collection("vendors").doc(uid).set({
             ownerId: uid,
-            status: "APPROVED",
+            status: uid === "vendorC" ? "PENDING" : "APPROVED",
             businessName: name,
-            pickupLocationStatus: "VERIFIED",
+            pickupLocationStatus: uid === "vendorC" ? "PENDING" : "VERIFIED",
             pickupLocation: {
                 addressLine: name + " Pickup",
                 city: "Test City",
@@ -133,6 +133,19 @@ async function main() {
     assert.equal(approvedProduct.platformFee, 150);
     assert.equal(approvedProduct.customerPrice, 3150);
     assert.equal((await db.collection("products").doc("product-pending").get()).data().approvedBy, "admin");
+
+    await assert.rejects(
+        call("updateMarketplaceVendorStatus", "vendorA", { vendorId: "vendorC", status: "APPROVED" }),
+        /administrator access/i
+    );
+    const vendorApproval = await call("updateMarketplaceVendorStatus", "admin", {
+        vendorId: "vendorC",
+        status: "APPROVED"
+    });
+    assert.equal(vendorApproval.success, true);
+    const approvedVendor = (await db.collection("vendors").doc("vendorC").get()).data();
+    assert.equal(approvedVendor.status, "APPROVED");
+    assert.equal(approvedVendor.reviewedBy, "admin");
 
     const requestData = {
         requestId: "multi_vendor_req_001",
@@ -283,7 +296,7 @@ async function main() {
         assert.ok(Number(wallet.data().availableBalance) > 0);
     }
 
-    console.log("PASS: Admin-only product approval and five-percent Marketplace commission calculation");
+    console.log("PASS: Admin-only vendor approval and product approval with five-percent Marketplace commission");
     console.log("PASS: authenticated multi-vendor checkout and idempotent inventory reservation");
     console.log("PASS: Vendor A and Vendor B readiness; unrelated vendor and Ambassador denied");
     console.log("PASS: Admin-only delivery quote issuance and customer-only quote acceptance");
