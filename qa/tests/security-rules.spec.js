@@ -105,3 +105,20 @@ test('wallet administration authorizes both Admin and Super Admin roles', () => 
   const source = fs.readFileSync(path.resolve(__dirname, '../../functions/wallet-functions.js'), 'utf8');
   expect(source).toContain('["ADMIN", "SUPER_ADMIN"].includes(');
 });
+
+
+test('vendor image Storage rules restrict writes to approved vendors and image files', () => {
+  const storageRules = fs.readFileSync(path.resolve(__dirname, '../../storage.rules'), 'utf8');
+  expect(storageRules).toContain('request.auth.uid == vendorId');
+  expect(storageRules).toContain('data.role == "VENDOR"');
+  expect(storageRules).toContain('data.status in ["APPROVED", "ACTIVE"]');
+  expect(storageRules).toContain('request.resource.size <= 5 * 1024 * 1024');
+  expect(storageRules).toContain('request.resource.contentType.matches("image/.*")');
+  expect(storageRules).toContain('allow read: if true;');
+});
+
+test('Firebase Hosting does not publish Storage security rules as static assets', () => {
+  const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../firebase.json'), 'utf8'));
+  expect(config.storage.rules).toBe('storage.rules');
+  expect(config.hosting.ignore).toContain('storage.rules');
+});
