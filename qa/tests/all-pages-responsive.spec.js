@@ -67,7 +67,9 @@ test('all static local links and assets resolve to existing website files', () =
       if (!raw || raw.startsWith('#') || ignoredSchemes.test(raw)) continue;
       const pathname = raw.split(/[?#]/, 1)[0];
       if (!pathname || !/\\.[a-z0-9]{1,8}$/i.test(pathname)) continue;
-      const target = path.resolve(root, pathname.replace(/^\\//, ''));
+      const target = pathname.startsWith('/')
+        ? path.resolve(root, pathname.slice(1))
+        : path.resolve(path.dirname(pageFile), pathname);
       if (!target.startsWith(root + path.sep) && target !== root) continue;
       if (!fs.existsSync(target)) {
         missing.push(path.relative(root, pageFile).split(path.sep).join('/') + ' -> ' + raw);
