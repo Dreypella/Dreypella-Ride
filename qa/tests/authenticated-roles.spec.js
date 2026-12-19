@@ -6,6 +6,16 @@ async function loginAs(page, email, expectedPage) {
     await page.addInitScript(() => {
         localStorage.setItem("dreypella-use-firebase-emulators", "true");
     });
+    await page.route(/cloudfunctions\\.net/, route => route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: {
+            "access-control-allow-origin": "*",
+            "access-control-allow-methods": "POST, OPTIONS",
+            "access-control-allow-headers": "content-type, authorization, x-firebase-appcheck"
+        },
+        body: JSON.stringify({ result: { success: true, transactions: [], orders: [], data: [] } })
+    }));
     page.on("dialog", dialog => dialog.accept());
     await page.goto("./login.html", { waitUntil: "domcontentloaded" });
     await page.locator("#email").fill(email);
