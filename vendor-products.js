@@ -915,7 +915,7 @@ productImageFile.addEventListener("change", function() {
         showProductImagePreview(currentProductImageUrl, "Current product image");
         return;
     }
-    if (!file.type || !file.type.startsWith("image/")) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
         productImageFile.value = "";
         showProductImagePreview(currentProductImageUrl, "Current product image");
         showFormMessage("Please choose an image file.", "error");
@@ -1210,7 +1210,7 @@ async function saveProduct(
     try {
 
         if (selectedImageFile) {
-            if (!selectedImageFile.type || !selectedImageFile.type.startsWith("image/") ||
+            if (!["image/jpeg", "image/png", "image/webp"].includes(selectedImageFile.type) ||
                 selectedImageFile.size > 5 * 1024 * 1024) {
                 throw new Error("Choose a valid image no larger than 5 MB.");
             }
