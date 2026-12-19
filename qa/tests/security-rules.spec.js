@@ -123,3 +123,13 @@ test('Firebase Hosting does not publish Storage security rules as static assets'
   expect(config.storage.rules).toBe('storage.rules');
   expect(config.hosting.ignore).toContain('storage.rules');
 });
+
+
+test('production Firebase rules deployment requires a separate manual YES confirmation', () => {
+  const workflow = fs.readFileSync(path.resolve(__dirname, '../../.github/workflows/deploy-firebase-rules.yml'), 'utf8');
+  expect(workflow).toContain('workflow_dispatch:');
+  expect(workflow).toContain('confirm_production_rules_deploy');
+  expect(workflow).toContain("if: inputs.confirm_production_rules_deploy == 'YES'");
+  expect(workflow).toContain('firebase deploy --only firestore:rules,storage');
+  expect(workflow).not.toContain('firebase deploy --only functions');
+});
