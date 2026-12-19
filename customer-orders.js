@@ -1570,6 +1570,11 @@ function showError(
 
 }
 
+function showSuccess(message) {
+    orderMessage.textContent = message;
+    orderMessage.className = "message success";
+}
+
 
 /*
 ==================================================
