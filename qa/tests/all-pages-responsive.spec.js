@@ -64,10 +64,43 @@ test('all website pages fit common desktop and mobile viewports without page-lev
             })
             .filter(item => item.width > 0 && (item.right > viewportWidth + 2 || item.left < -2))
             .slice(0, 8);
+          const body = document.body;
+          const scrollContainers = [...document.querySelectorAll('body *')]
+            .filter(element => element.scrollWidth > element.clientWidth + 2)
+            .slice(0, 8)
+            .map(element => ({
+              tag: element.tagName.toLowerCase(),
+              id: element.id || '',
+              className: typeof element.className === 'string' ? element.className : '',
+              clientWidth: element.clientWidth,
+              scrollWidth: element.scrollWidth,
+              overflowX: getComputedStyle(element).overflowX
+            }));
+          const pseudoOverflow = [...document.querySelectorAll('body *')].flatMap(element =>
+            ['::before', '::after'].map(pseudo => {
+              const style = getComputedStyle(element, pseudo);
+              return {
+                tag: element.tagName.toLowerCase(),
+                id: element.id || '',
+                className: typeof element.className === 'string' ? element.className : '',
+                pseudo,
+                content: style.content,
+                width: style.width,
+                position: style.position,
+                left: style.left,
+                right: style.right
+              };
+            })
+          ).filter(item => item.content !== 'none' && item.content !== 'normal' &&
+            (item.width.endsWith('px') && Number.parseFloat(item.width) > viewportWidth));
           return {
             viewport: viewportWidth,
             document: document.documentElement.scrollWidth,
-            overflowing
+            html: { clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth },
+            body: { clientWidth: body.clientWidth, scrollWidth: body.scrollWidth, rectWidth: Math.round(body.getBoundingClientRect().width) },
+            overflowing,
+            scrollContainers,
+            pseudoOverflow: pseudoOverflow.slice(0, 8)
           };
         });
         if (dimensions.document > dimensions.viewport + 2) {
