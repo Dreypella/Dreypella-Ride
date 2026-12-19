@@ -12,6 +12,9 @@ const auth =
 const db =
     firebase.firestore();
 
+const storage =
+    firebase.storage();
+
 
 /* =========================================
    CONFIGURATION
@@ -125,10 +128,19 @@ const productVariants =
         "productVariants"
     );
 
-const productImage =
-    document.getElementById(
-        "productImage"
-    );
+const productImageFile =
+    document.getElementById("productImageFile");
+
+const productImagePreviewWrap =
+    document.getElementById("productImagePreviewWrap");
+
+const productImagePreview =
+    document.getElementById("productImagePreview");
+
+const productImagePreviewLabel =
+    document.getElementById("productImagePreviewLabel");
+
+let currentProductImageUrl = "";
 
 const productStatus =
     document.getElementById(
@@ -746,6 +758,8 @@ addProductButton.addEventListener(
 function openAddProduct() {
 
     productForm.reset();
+    currentProductImageUrl = "";
+    showProductImagePreview("", "");
 
 
     productId.value =
@@ -817,9 +831,9 @@ function openEditProduct(
               "";
 
 
-    productImage.value =
-        product.imageUrl ||
-        "";
+    currentProductImageUrl = product.imageUrl || "";
+    productImageFile.value = "";
+    showProductImagePreview(currentProductImageUrl, "Current product image");
 
 
     productStatus.value =
@@ -878,11 +892,44 @@ productModal.addEventListener(
 
 function closeProductModal() {
 
-    productModal.classList.add(
-        "hidden"
-    );
+    productModal.classList.add("hidden");
 
 }
+
+function showProductImagePreview(url, label) {
+    if (!productImagePreviewWrap || !productImagePreview) return;
+    if (!url) {
+        productImagePreviewWrap.hidden = true;
+        productImagePreview.removeAttribute("src");
+        productImagePreviewLabel.textContent = "";
+        return;
+    }
+    productImagePreview.src = url;
+    productImagePreviewLabel.textContent = label || "Product image";
+    productImagePreviewWrap.hidden = false;
+}
+
+productImageFile.addEventListener("change", function() {
+    const file = productImageFile.files && productImageFile.files[0];
+    if (!file) {
+        showProductImagePreview(currentProductImageUrl, "Current product image");
+        return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        productImageFile.value = "";
+        showProductImagePreview(currentProductImageUrl, "Current product image");
+        showFormMessage("Please choose an image file.", "error");
+        return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+        productImageFile.value = "";
+        showProductImagePreview(currentProductImageUrl, "Current product image");
+        showFormMessage("The image must be 5 MB or smaller.", "error");
+        return;
+    }
+    showProductImagePreview(URL.createObjectURL(file), file.name);
+    clearMessage(formMessage);
+});
 
 
 /* =========================================
@@ -1085,13 +1132,14 @@ async function saveProduct(
     const existingProduct = productId.value
         ? allProducts.find(item => item.id === productId.value)
         : null;
+    const selectedImageFile = productImageFile.files && productImageFile.files[0];
 
     const publicContentChanged = Boolean(existingProduct) && (
         String(existingProduct.name || "") !== name ||
         String(existingProduct.category || "") !== category ||
         String(existingProduct.description || "") !== description ||
         Number(existingProduct.vendorPrice ?? existingProduct.price ?? 0) !== price ||
-        String(existingProduct.imageUrl || "") !== String(productImage.value.trim() || "") ||
+        Boolean(selectedImageFile) ||
         JSON.stringify(existingProduct.variants || []) !== JSON.stringify(variants)
     );
 
@@ -1132,8 +1180,7 @@ async function saveProduct(
             variants,
 
         imageUrl:
-            productImage.value.trim() ||
-            "",
+            currentProductImageUrl || "",
 
         status: (function () {
             if (!existingProduct) return "PENDING_REVIEW";
@@ -1161,6 +1208,21 @@ async function saveProduct(
 
 
     try {
+
+        if (selectedImageFile) {
+            if (!["image/jpeg", "image/png", "image/webp"].includes(selectedImageFile.type) ||
+                selectedImageFile.size > 5 * 1024 * 1024) {
+                throw new Error("Choose a valid image no larger than 5 MB.");
+            }
+            const safeFileName = selectedImageFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+            const imageRef = storage.ref().child(
+                "vendor-products/" + user.uid + "/" + Date.now() + "-" + safeFileName
+            );
+            const upload = await imageRef.put(selectedImageFile, {
+                contentType: selectedImageFile.type
+            });
+            productData.imageUrl = await upload.ref.getDownloadURL();
+        }
 
         if (
             productId.value

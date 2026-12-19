@@ -112,6 +112,9 @@ body {
     margin:
         25px auto 50px;
 
+    /* Clip the shared hero-card glow to this page's content column. */
+    overflow-x: clip;
+
 }
 
 

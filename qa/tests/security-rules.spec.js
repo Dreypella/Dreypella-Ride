@@ -65,9 +65,16 @@ test('Delivery creation and pricing are server-authoritative', () => {
   expect(deliveries).toContain('allow create: if false;');
 });
 
-test('Marketplace categories are available only to administrators', () => {
+test('Marketplace categories are public to read and administrator-managed', () => {
   const categories = sectionBetween('match /marketplaceCategories/{categoryId}', 'match /marketplaceOrders/{orderId}');
-  expect(categories).toContain('allow read, create, update, delete: if isAdmin();');
+  expect(categories).toContain('allow read: if true;');
+  expect(categories).toContain('allow create, update, delete: if isAdmin();');
+});
+
+test('administrators can inspect server-written audit logs without client mutation', () => {
+  const audit = sectionBetween('match /adminAuditLogs/{logId}', 'match /walletTransactions/{transactionId}');
+  expect(audit).toContain('allow read: if isAdmin();');
+  expect(audit).toContain('allow create, update, delete: if false;');
 });
 
 test('Marketplace order creation and fulfilment transitions are server-authoritative', () => {
@@ -98,4 +105,31 @@ test('wallet administration authorizes both Admin and Super Admin roles', () => 
   const path = require('node:path');
   const source = fs.readFileSync(path.resolve(__dirname, '../../functions/wallet-functions.js'), 'utf8');
   expect(source).toContain('["ADMIN", "SUPER_ADMIN"].includes(');
+});
+
+
+test('vendor image Storage rules restrict writes to approved vendors and image files', () => {
+  const storageRules = fs.readFileSync(path.resolve(__dirname, '../../storage.rules'), 'utf8');
+  expect(storageRules).toContain('request.auth.uid == vendorId');
+  expect(storageRules).toContain('data.get("role", "") == "VENDOR"');
+  expect(storageRules).toContain('data.get("status", "") in ["APPROVED", "ACTIVE"]');
+  expect(storageRules).toContain('request.resource.size <= 5 * 1024 * 1024');
+  expect(storageRules).toContain('request.resource.contentType.matches("image/(jpeg|png|webp)")');
+  expect(storageRules).toContain('allow read: if true;');
+});
+
+test('Firebase Hosting does not publish Storage security rules as static assets', () => {
+  const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../firebase.json'), 'utf8'));
+  expect(config.storage.rules).toBe('storage.rules');
+  expect(config.hosting.ignore).toContain('storage.rules');
+});
+
+
+test('production Firebase rules deployment requires a separate manual YES confirmation', () => {
+  const workflow = fs.readFileSync(path.resolve(__dirname, '../../.github/workflows/deploy-firebase-rules.yml'), 'utf8');
+  expect(workflow).toContain('workflow_dispatch:');
+  expect(workflow).toContain('confirm_production_rules_deploy');
+  expect(workflow).toContain("if: inputs.confirm_production_rules_deploy == 'YES'");
+  expect(workflow).toContain('firebase deploy --only firestore:rules,storage');
+  expect(workflow).not.toContain('firebase deploy --only functions');
 });

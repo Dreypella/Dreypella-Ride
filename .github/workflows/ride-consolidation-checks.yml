@@ -9,10 +9,12 @@ on:
     paths:
       - "functions/**"
       - "firestore.rules"
+      - "storage.rules"
       - "firebase.json"
       - "firestore.indexes.json"
       - "consolidation-smoke-test.js"
       - ".github/workflows/ride-consolidation-checks.yml"
+      - ".github/workflows/deploy-firebase-rules.yml"
       - "**/*.html"
       - "**/*.js"
       - "**/*.css"
@@ -29,6 +31,8 @@ on:
       - "consolidation-smoke-test.js"
       - ".github/workflows/ride-consolidation-checks.yml"
       - ".github/workflows/ride-ui-checks.yml"
+      - ".github/workflows/deploy-firebase-rules.yml"
+      - "storage.rules"
       - "**/*.html"
       - "**/*.js"
       - "**/*.css"
@@ -89,6 +93,9 @@ jobs:
 
       - name: Run Firestore security rules emulator tests
         run: npx --yes firebase-tools emulators:exec --only firestore --project demo-dreypella-rules-test "node qa/firestore-rules-emulator.test.js"
+
+      - name: Run Firebase Storage security rules emulator tests
+        run: npx --yes firebase-tools emulators:exec --only firestore,storage --project demo-dreypella-storage-test "node qa/storage-rules-emulator.test.js"
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium

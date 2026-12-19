@@ -380,6 +380,9 @@ img {
     padding:
         80px 0;
 
+    /* The shared hero-card glow is decorative and must not widen the page. */
+    overflow-x: clip;
+
 }
 
 

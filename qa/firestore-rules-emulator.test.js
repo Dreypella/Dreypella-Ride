@@ -68,6 +68,17 @@ async function main() {
                 applicationStatus: "APPROVED",
                 storeName: "Vendor Store"
             });
+            await setDoc(doc(db, "users/suspended-vendor"), {
+                uid: "suspended-vendor",
+                role: "VENDOR",
+                accountStatus: "ACTIVE"
+            });
+            await setDoc(doc(db, "vendors/suspended-vendor"), {
+                uid: "suspended-vendor",
+                ownerId: "suspended-vendor",
+                status: "SUSPENDED",
+                applicationStatus: "SUSPENDED"
+            });
             await setDoc(doc(db, "marketplaceOrders/order-1"), {
                 customerId: "customer",
                 vendorId: "vendor",
@@ -76,6 +87,33 @@ async function main() {
                 paymentStatus: "PAID",
                 subtotal: 1000,
                 total: 1050
+            });
+            await setDoc(doc(db, "marketplaceOrders/order-other"), {
+                customerId: "another-customer",
+                vendorId: "another-vendor",
+                status: "PENDING",
+                orderStatus: "PENDING",
+                paymentStatus: "PAID",
+                subtotal: 2000,
+                total: 2100
+            });
+            await setDoc(doc(db, "products/other-vendor-product"), {
+                vendorId: "another-vendor",
+                status: "PENDING_REVIEW",
+                name: "Private pending product",
+                vendorPrice: 1000,
+                stockQuantity: 2
+            });
+            await setDoc(doc(db, "vendorEarnings/earning-1"), {
+                vendorId: "vendor",
+                vendorGross: 1000,
+                platformFee: 50,
+                status: "PENDING_SETTLEMENT",
+                settlementStatus: "PENDING"
+            });
+            await setDoc(doc(db, "settings/pricing"), {
+                baseDeliveryFare: 100,
+                pricePerKm: 25
             });
             await setDoc(doc(db, "referrals/ref-1"), {
                 referrerUserId: "ambassador",
@@ -87,12 +125,33 @@ async function main() {
                 referredUserId: "customer",
                 status: "ACTIVE"
             });
+            await setDoc(doc(db, "marketplaceCategories/snacks"), {
+                name: "Snacks",
+                active: true
+            });
+            await setDoc(doc(db, "adminAuditLogs/admin-event"), {
+                action: "TEST_ADMIN_EVENT",
+                adminId: "admin"
+            });
+            await setDoc(doc(db, "withdrawals/withdrawal-1"), {
+                userId: "customer",
+                amount: 500,
+                status: "PENDING"
+            });
+            await setDoc(doc(db, "auditLogs/audit-1"), {
+                action: "TEST_AUDIT_EVENT"
+            });
+            await setDoc(doc(db, "expenses/expense-1"), {
+                amount: 100,
+                description: "Test expense"
+            });
         });
 
         const customer = environment.authenticatedContext("customer").firestore();
         const vendor = environment.authenticatedContext("vendor").firestore();
         const admin = environment.authenticatedContext("admin").firestore();
         const ambassador = environment.authenticatedContext("ambassador").firestore();
+        const suspendedVendor = environment.authenticatedContext("suspended-vendor").firestore();
 
         await assertSucceeds(updateDoc(doc(customer, "users/customer"), {
             name: "Updated Customer"
@@ -126,6 +185,8 @@ async function main() {
         await assertFails(updateDoc(doc(vendor, "vendors/vendor"), {
             status: "SUSPENDED"
         }));
+        await assertFails(getDoc(doc(customer, "vendors/vendor")));
+        await assertSucceeds(getDoc(doc(admin, "vendors/vendor")));
 
         await assertSucceeds(setDoc(doc(vendor, "products/vendor-product"), {
             vendorId: "vendor",
@@ -144,11 +205,28 @@ async function main() {
             vendorPrice: 1000,
             stockQuantity: 3
         }));
+        await assertFails(setDoc(doc(suspendedVendor, "products/suspended-vendor-product"), {
+            vendorId: "suspended-vendor",
+            name: "Suspended Vendor Product",
+            status: "PENDING_REVIEW",
+            vendorPrice: 1000,
+            stockQuantity: 3
+        }));
 
         await assertSucceeds(getDocs(query(
             collection(vendor, "marketplaceOrders"),
             where("vendorId", "==", "vendor")
         )));
+        await assertSucceeds(getDoc(doc(customer, "marketplaceOrders/order-1")));
+        await assertSucceeds(getDoc(doc(vendor, "marketplaceOrders/order-1")));
+        await assertFails(getDoc(doc(customer, "marketplaceOrders/order-other")));
+        await assertFails(getDoc(doc(vendor, "marketplaceOrders/order-other")));
+        await assertSucceeds(getDoc(doc(admin, "marketplaceOrders/order-other")));
+        await assertSucceeds(getDoc(doc(vendor, "vendorEarnings/earning-1")));
+        await assertFails(getDoc(doc(customer, "vendorEarnings/earning-1")));
+        await assertSucceeds(getDoc(doc(admin, "vendorEarnings/earning-1")));
+        await assertFails(getDoc(doc(vendor, "products/other-vendor-product")));
+        await assertSucceeds(getDoc(doc(admin, "products/other-vendor-product")));
         await assertFails(updateDoc(doc(vendor, "marketplaceOrders/order-1"), {
             status: "COMPLETED",
             orderStatus: "COMPLETED"
@@ -167,12 +245,29 @@ async function main() {
             orderStatus: "COMPLETED"
         }));
 
-        await assertSucceeds(setDoc(doc(admin, "marketplaceCategories/snacks"), {
-            name: "Snacks",
-            active: true
-        }));
+        await assertSucceeds(getDoc(doc(customer, "marketplaceCategories/snacks")));
+        await assertSucceeds(getDoc(doc(vendor, "marketplaceCategories/snacks")));
+        await assertSucceeds(getDoc(doc(ambassador, "marketplaceCategories/snacks")));
         await assertSucceeds(getDoc(doc(admin, "marketplaceCategories/snacks")));
-        await assertFails(getDoc(doc(customer, "marketplaceCategories/snacks")));
+        await assertFails(setDoc(doc(customer, "marketplaceCategories/forged"), { name: "Forged" }));
+        await assertSucceeds(setDoc(doc(admin, "marketplaceCategories/admin-created"), { name: "Admin Created" }));
+
+        await assertSucceeds(getDoc(doc(admin, "adminAuditLogs/admin-event")));
+        await assertFails(setDoc(doc(admin, "adminAuditLogs/client-forged"), {
+            action: "CLIENT_FORGED_ADMIN_EVENT"
+        }));
+        await assertFails(updateDoc(doc(admin, "adminAuditLogs/admin-event"), {
+            action: "CLIENT_EDITED_ADMIN_EVENT"
+        }));
+        await assertFails(getDoc(doc(customer, "adminAuditLogs/admin-event")));
+        await assertFails(getDoc(doc(vendor, "adminAuditLogs/admin-event")));
+        await assertFails(getDoc(doc(ambassador, "adminAuditLogs/admin-event")));
+        await assertSucceeds(getDoc(doc(admin, "withdrawals/withdrawal-1")));
+        await assertFails(getDoc(doc(customer, "withdrawals/withdrawal-1")));
+        await assertSucceeds(getDoc(doc(admin, "auditLogs/audit-1")));
+        await assertFails(getDoc(doc(vendor, "auditLogs/audit-1")));
+        await assertSucceeds(getDoc(doc(admin, "expenses/expense-1")));
+        await assertFails(getDoc(doc(ambassador, "expenses/expense-1")));
 
         await assertSucceeds(getDocs(query(
             collection(ambassador, "referrals"),
@@ -181,7 +276,10 @@ async function main() {
         await assertFails(getDoc(doc(ambassador, "referrals/ref-2")));
 
         await assertSucceeds(getDoc(doc(admin, "users/customer")));
+        await assertSucceeds(getDoc(doc(admin, "settings/pricing")));
         await assertFails(getDoc(doc(customer, "settings/pricing")));
+        await assertFails(getDoc(doc(vendor, "settings/pricing")));
+        await assertFails(getDoc(doc(ambassador, "settings/pricing")));
         await assertFails(setDoc(doc(customer, "deliveries/client-forged-delivery"), {
             customerId: "customer",
             partnerId: null,
@@ -194,7 +292,7 @@ async function main() {
         console.log("PASS: delivery records and quoted prices can only be created by the server");
         console.log("PASS: vendor profile and product permissions enforce role, approval, and review");
         console.log("PASS: Marketplace orders are server-authoritative; vendor cannot bypass fulfilment callables");
-        console.log("PASS: Admin-only Marketplace category management works");
+        console.log("PASS: Marketplace categories are publicly readable and Admin-managed");
         console.log("PASS: Ambassador referral visibility is limited to their own referrals");
         console.log("PASS: Admin access and customer pricing restrictions are enforced");
     } finally {

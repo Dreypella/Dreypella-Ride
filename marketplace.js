@@ -286,7 +286,7 @@ function renderMarketplaceShowcase() {
     if (!marketplaceShowcase || !marketplaceShowcaseTrack) return;
     marketplaceSlides = products.filter(function(product) {
         if (String(product.status || "").toUpperCase() !== "APPROVED") return false;
-        if (product.marketplaceSlideEnabled === false) return false;
+        if (product.marketplaceSlideEnabled !== true) return false;
         if (product.isActive === false || product.isDeleted === true) return false;
         const offerExpiry = getMarketplaceOfferExpiry(product);
         const hasOfferExpiry = Boolean(product.offerEndsAt || product.discountEndsAt || product.promotionEndsAt);

@@ -23,6 +23,45 @@ test.describe('Dreypella Ride — Vendor Workspace', () => {
     await expect(page.locator('#productForm')).toBeAttached();
   });
 
+  test('vendor product upload supports camera or gallery images instead of URL entry', async ({ page }) => {
+    await page.route('**/vendor-products.js', route => route.abort());
+    await page.route('**/auth-guard.js', route => route.abort());
+    await page.goto('./vendor-products.html', { waitUntil: 'domcontentloaded' });
+    const imagePicker = page.locator('#productImageFile');
+    await expect(imagePicker).toHaveAttribute('type', 'file');
+    await expect(imagePicker).toHaveAttribute('accept', 'image/*');
+    await expect(page.locator('#productImagePreview')).toBeAttached();
+    await expect(page.locator('input[type="url"]#productImage')).toHaveCount(0);
+    await expect(page.locator('script[src*="firebase-storage-compat.js"]')).toHaveCount(1);
+    const source = await page.request.get('./vendor-products.js');
+    const sourceText = await source.text();
+    expect(sourceText).toContain('storage.ref().child(');
+    expect(sourceText).toContain('vendor-products/');
+    expect(sourceText).toContain('5 * 1024 * 1024');
+  });
+
+  test('Vendor Wallet includes a responsive menu and clear earnings totals', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({
+      status: 200, contentType: 'application/javascript', body: ''
+    }));
+    await page.route('**/firebase-config.js', route => route.fulfill({
+      status: 200,
+      contentType: 'application/javascript',
+      body: `window.firebase = {
+        auth: () => ({ onAuthStateChanged: () => {}, signOut: async () => {} }),
+        firestore: () => ({})
+      };`
+    }));
+    await page.goto('./vendor-wallet.html', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#walletMenuButton')).toBeVisible();
+    await expect(page.locator('#vendorWalletNav a[href="vendor-products.html"]')).toBeAttached();
+    await expect(page.locator('#vendorWalletNav a[href="vendor-orders.html"]')).toBeAttached();
+    await expect(page.locator('#completedRecordCount')).toBeAttached();
+    await page.locator('#walletMenuButton').click();
+    await expect(page.locator('#walletMenuButton')).toHaveAttribute('aria-expanded', 'true');
+  });
+
   test('vendor store settings exposes only store profile fields', async ({ page }) => {
     await page.route('**/vendor-profile.js', route => route.abort());
     await page.goto('./vendor-profile.html', { waitUntil: 'domcontentloaded' });

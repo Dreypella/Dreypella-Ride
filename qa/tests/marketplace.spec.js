@@ -46,7 +46,7 @@ test.describe('Dreypella Ride — Marketplace', () => {
     await page.goto('./marketplace.html', { waitUntil: 'domcontentloaded' });
     const showcase = page.locator('#marketplaceShowcase');
     await expect(showcase).toBeVisible();
-    await expect(showcase.locator('.marketplace-slide-link')).toHaveCount(3);
+    await expect(showcase.locator('.marketplace-slide-link')).toHaveCount(2);
     await expect(showcase).toHaveAttribute('data-active-product-id', 'slide-one');
 
     await page.locator('#marketplaceSlideNext').click();
@@ -59,6 +59,39 @@ test.describe('Dreypella Ride — Marketplace', () => {
     await viewport.dispatchEvent('pointerdown', { clientX: 240, clientY: 120, pointerId: 1, pointerType: 'touch' });
     await viewport.dispatchEvent('pointerup', { clientX: 120, clientY: 120, pointerId: 1, pointerType: 'touch' });
     await expect(showcase).toHaveAttribute('data-active-product-id', 'slide-two');
+  });
+
+  test('slideshow excludes approved products unless explicitly selected by Admin', async ({ page }) => {
+    await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({
+      status: 200, contentType: 'application/javascript', body: ''
+    }));
+    await page.route('**/firebase-config.js', route => route.fulfill({
+      status: 200,
+      contentType: 'application/javascript',
+      body: `
+        const demoProducts = [
+          { id: 'featured', data: () => ({ status: 'APPROVED', marketplaceSlideEnabled: true, name: 'Featured', stockQuantity: 2 }) },
+          { id: 'not-selected', data: () => ({ status: 'APPROVED', name: 'Not selected', stockQuantity: 2 }) }
+        ];
+        window.firebase = {
+          auth: () => ({ currentUser: null, onAuthStateChanged: () => {} }),
+          firestore: () => ({ collection: () => ({ where: () => ({ onSnapshot: callback => callback({ forEach: visit => demoProducts.forEach(visit) }) }) }) })
+        };
+      `
+    }));
+    await page.goto('./marketplace.html', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#marketplaceShowcase')).toBeVisible();
+    await expect(page.locator('.marketplace-slide-link')).toHaveCount(1);
+    await expect(page.locator('.marketplace-slide-link')).toContainText('Featured');
+    await expect(page.locator('.marketplace-slide-link')).not.toContainText('Not selected');
+  });
+
+  test('Admin Marketplace has a dedicated slideshow management tab', async ({ page }) => {
+    await page.route('**/admin-marketplace.js', route => route.abort());
+    await page.goto('./admin-marketplace.html', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.tab-button[data-section="slideshow"]')).toContainText('Slideshow');
+    await expect(page.locator('#slideshowSection')).toContainText('Only products you explicitly feature');
+    await expect(page.locator('#marketplaceSlideshowList')).toBeAttached();
   });
 
   test('checkout exposes the wallet payment and server-priced order summary', async ({ page }) => {

@@ -63,6 +63,7 @@ auth.onAuthStateChanged(async user => {
         document.getElementById("settledAmount").textContent = money(settled);
         document.getElementById("totalAmount").textContent = money(total);
         document.getElementById("recordCount").textContent = records.length + (records.length === 1 ? " record" : " records");
+        document.getElementById("completedRecordCount").textContent = records.length.toLocaleString("en-NG");
 
         if (!records.length) {
             rows.innerHTML = '<tr><td colspan="5" class="empty">No completed marketplace earnings have been recorded yet.</td></tr>';

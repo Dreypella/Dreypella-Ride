@@ -44,7 +44,8 @@
       "firestore.indexes.json",
       "firebase.json",
       "package.json",
-      "package-lock.json"
+      "package-lock.json",
+      "storage.rules"
     ]
   },
   "emulators": {
@@ -60,6 +61,12 @@
     "ui": {
       "enabled": true,
       "port": 4000
+    },
+    "storage": {
+      "port": 9199
     }
+  },
+  "storage": {
+    "rules": "storage.rules"
   }
 }

@@ -108,6 +108,9 @@ const categoryList =
         "categoryList"
     );
 
+const marketplaceSlideshowList =
+    document.getElementById("marketplaceSlideshowList");
+
 
 const vendorFilter =
     document.getElementById(
@@ -548,6 +551,7 @@ function loadProducts() {
 
 
                 renderProducts();
+                renderMarketplaceSlideshow();
 
                 updateProductStats();
 
@@ -813,11 +817,11 @@ function renderProducts() {
                         ?
                         `
                         <button
-                            class="action-button ${product.marketplaceSlideEnabled === false ? "approve" : "reject"}"
-                            data-action="${product.marketplaceSlideEnabled === false ? "feature-marketplace-slide" : "remove-marketplace-slide"}"
+                            class="action-button ${product.marketplaceSlideEnabled === true ? "reject" : "approve"}"
+                            data-action="${product.marketplaceSlideEnabled === true ? "remove-marketplace-slide" : "feature-marketplace-slide"}"
                             data-id="${product.id}"
                         >
-                            ${product.marketplaceSlideEnabled === false ? "FEATURE IN SLIDESHOW" : "REMOVE FROM SLIDESHOW"}
+                            ${product.marketplaceSlideEnabled === true ? "REMOVE FROM SLIDESHOW" : "FEATURE IN SLIDESHOW"}
                         </button>
                         `
                         :
@@ -858,6 +862,83 @@ function renderProducts() {
 
 }
 
+
+/*
+    =========================================
+    ADMIN MARKETPLACE SLIDESHOW CONTROL
+    =========================================
+*/
+
+function getFeaturedMarketplaceProducts() {
+    return productsCache
+        .filter(product =>
+            normalizeStatus(product.status) === "APPROVED" &&
+            product.marketplaceSlideEnabled === true &&
+            product.isActive !== false &&
+            product.isDeleted !== true &&
+            Number(product.stockQuantity ?? product.stock ?? 0) > 0
+        )
+        .sort((a, b) =>
+            Number(a.marketplaceSlideOrder || 0) - Number(b.marketplaceSlideOrder || 0)
+        );
+}
+
+function renderMarketplaceSlideshow() {
+    if (!marketplaceSlideshowList) return;
+    const featured = getFeaturedMarketplaceProducts();
+    if (!featured.length) {
+        marketplaceSlideshowList.innerHTML = emptyMessage(
+            "No products are featured yet. Open Products, approve a product, then choose FEATURE IN SLIDESHOW."
+        );
+        return;
+    }
+
+    marketplaceSlideshowList.innerHTML = "";
+    featured.forEach((product, index) => {
+        const card = document.createElement("article");
+        card.className = "slideshow-admin-card";
+        const image = product.imageUrl || product.image || "";
+        card.innerHTML = `
+            <div class="slideshow-admin-image">${image ? '<img src="' + escapeHTML(image) + '" alt="">' : '<span>🛍️</span>'}</div>
+            <div class="slideshow-admin-copy">
+                <strong>${escapeHTML(product.name || product.productName || "Marketplace product")}</strong>
+                <span>${escapeHTML(product.vendorName || "Vendor product")}</span>
+                <small>Display position ${index + 1} · ${escapeHTML(product.category || "General")}</small>
+            </div>
+            <div class="slideshow-admin-actions">
+                <button type="button" class="action-button view" data-action="move-slide-up" data-id="${product.id}" ${index === 0 ? "disabled" : ""} aria-label="Move up">↑</button>
+                <button type="button" class="action-button view" data-action="move-slide-down" data-id="${product.id}" ${index === featured.length - 1 ? "disabled" : ""} aria-label="Move down">↓</button>
+                <button type="button" class="action-button reject" data-action="remove-marketplace-slide" data-id="${product.id}">REMOVE</button>
+            </div>
+        `;
+        marketplaceSlideshowList.appendChild(card);
+    });
+}
+
+async function moveMarketplaceSlide(productId, direction) {
+    const featured = getFeaturedMarketplaceProducts();
+    const index = featured.findIndex(product => product.id === productId);
+    const targetIndex = index + direction;
+    if (index < 0 || targetIndex < 0 || targetIndex >= featured.length) return;
+
+    const current = featured[index];
+    const target = featured[targetIndex];
+    const batch = db.batch();
+    batch.update(db.collection("products").doc(current.id), {
+        marketplaceSlideOrder: Number(target.marketplaceSlideOrder || targetIndex + 1),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    batch.update(db.collection("products").doc(target.id), {
+        marketplaceSlideOrder: Number(current.marketplaceSlideOrder || index + 1),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    try {
+        await batch.commit();
+    } catch (error) {
+        console.error("Marketplace slideshow ordering failed:", error);
+        alert("Unable to change slideshow order. Please try again.");
+    }
+}
 
 /*
     =========================================
@@ -968,16 +1049,25 @@ async function updateProductStatus(
 
 
 async function setMarketplaceSlide(productId, enabled) {
-    const product = productsCache.find(function(item) { return item.id === productId; });
+    const product = productsCache.find(item => item.id === productId);
     if (!product || normalizeStatus(product.status || "PENDING") !== "APPROVED") {
         alert("Only approved products can be featured in the Marketplace slideshow.");
         return;
     }
     try {
-        await db.collection("products").doc(productId).update({
+        const updates = {
             marketplaceSlideEnabled: enabled,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
+        };
+        if (enabled) {
+            const current = getFeaturedMarketplaceProducts();
+            updates.marketplaceSlideOrder = current.length
+                ? Math.max(...current.map(item => Number(item.marketplaceSlideOrder || 0))) + 1
+                : 1;
+        } else {
+            updates.marketplaceSlideOrder = firebase.firestore.FieldValue.delete();
+        }
+        await db.collection("products").doc(productId).update(updates);
     } catch (error) {
         console.error("Marketplace slideshow update failed:", error);
         alert("Unable to update the Marketplace slideshow.");
@@ -1777,6 +1867,14 @@ document.addEventListener(
 
         if (action === "remove-marketplace-slide") {
             await setMarketplaceSlide(id, false);
+        }
+
+        if (action === "move-slide-up") {
+            await moveMarketplaceSlide(id, -1);
+        }
+
+        if (action === "move-slide-down") {
+            await moveMarketplaceSlide(id, 1);
         }
 
 
