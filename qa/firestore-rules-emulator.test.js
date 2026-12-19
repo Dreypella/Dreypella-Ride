@@ -142,6 +142,22 @@ async function main() {
                 orderId: "job-1",
                 amount: 650
             });
+            await setDoc(doc(db, "whatsappConversations/private-conversation-key"), {
+                customerPhone: "2348000000000",
+                state: "AWAITING_PICKUP"
+            });
+            await setDoc(doc(db, "whatsappInboundMessages/private-message-key"), {
+                sender: "2348000000000",
+                text: "delivery"
+            });
+            await setDoc(doc(db, "whatsappDeliveryRequests/private-request-key"), {
+                status: "CREATED",
+                deliveryId: "delivery-private"
+            });
+            await setDoc(doc(db, "whatsappPaymentSessions/delivery-private"), {
+                status: "READY",
+                reference: "private-reference"
+            });
             await setDoc(doc(db, "products/other-vendor-product"), {
                 vendorId: "another-vendor",
                 status: "PENDING_REVIEW",
@@ -287,6 +303,11 @@ async function main() {
         await assertFails(getDoc(doc(admin, "marketplaceDeliveryJobSecrets/job-1")));
         await assertSucceeds(getDoc(doc(admin, "marketplaceDeliverySettlements/job-1")));
         await assertFails(getDoc(doc(partner, "marketplaceDeliverySettlements/job-1")));
+        await assertFails(getDoc(doc(customer, "whatsappConversations/private-conversation-key")));
+        await assertFails(getDoc(doc(admin, "whatsappConversations/private-conversation-key")));
+        await assertFails(getDoc(doc(customer, "whatsappInboundMessages/private-message-key")));
+        await assertFails(getDoc(doc(admin, "whatsappDeliveryRequests/private-request-key")));
+        await assertFails(getDoc(doc(admin, "whatsappPaymentSessions/delivery-private")));
         await assertSucceeds(getDoc(doc(vendor, "vendorEarnings/earning-1")));
         await assertFails(getDoc(doc(customer, "vendorEarnings/earning-1")));
         await assertSucceeds(getDoc(doc(admin, "vendorEarnings/earning-1")));
