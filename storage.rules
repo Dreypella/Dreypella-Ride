@@ -15,6 +15,8 @@ service firebase.storage {
         && request.resource.contentType.matches("image/.*");
       allow delete: if request.auth != null
         && request.auth.uid == vendorId
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && firestore.exists(/databases/(default)/documents/vendors/$(request.auth.uid))
         && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
         && firestore.get(/databases/(default)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"];
     }
