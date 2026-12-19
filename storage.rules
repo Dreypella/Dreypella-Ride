@@ -3,20 +3,27 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     match /vendor-products/{vendorId}/{fileName} {
-      // Marketplace product images are public catalogue assets.
+      // Product images are public catalogue assets.
       allow read: if true;
 
-      // Keep uploads inside the authenticated user's own folder.
-      // Firestore product writes separately enforce the VENDOR role and approval state.
+      // Only the approved vendor who owns this folder may upload images.
       allow create, update: if request.auth != null
         && request.auth.uid == vendorId
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && firestore.exists(/databases/(default)/documents/vendors/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
+        && firestore.get(/databases/(default)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"]
         && request.resource != null
         && request.resource.size <= 5 * 1024 * 1024
-        && request.resource.contentType.matches("image/.*");
+        && request.resource.contentType.matches("image/(jpeg|png|webp)");
 
-      // Delete requests have no request.resource, so authorize them separately.
+      // Vendors may delete only their own stored product images.
       allow delete: if request.auth != null
-        && request.auth.uid == vendorId;
+        && request.auth.uid == vendorId
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && firestore.exists(/databases/(default)/documents/vendors/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
+        && firestore.get(/databases/(default)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"];
     }
   }
 }
