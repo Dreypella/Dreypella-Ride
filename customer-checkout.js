@@ -1361,3 +1361,33 @@ function escapeHTML(
         );
 
 }
+
+/* =====================================================
+   DELIVERY DESTINATION LOCATION HELPER
+===================================================== */
+const useDeliveryLocationButton = document.getElementById("useDeliveryLocation");
+if (useDeliveryLocationButton) {
+    useDeliveryLocationButton.addEventListener("click", function() {
+        if (!navigator.geolocation) {
+            showMessage("Location access is not supported on this device. You can enter coordinates manually or request a manual quote.", "error");
+            return;
+        }
+        useDeliveryLocationButton.disabled = true;
+        useDeliveryLocationButton.textContent = "GETTING LOCATION...";
+        navigator.geolocation.getCurrentPosition(
+            function(position) {
+                document.getElementById("deliveryLatitude").value = position.coords.latitude.toFixed(6);
+                document.getElementById("deliveryLongitude").value = position.coords.longitude.toFixed(6);
+                useDeliveryLocationButton.disabled = false;
+                useDeliveryLocationButton.textContent = "LOCATION ADDED";
+            },
+            function(error) {
+                console.warn("Delivery destination location unavailable:", error);
+                showMessage("Unable to get your current location. Enter the coordinates manually or request a manual quote.", "error");
+                useDeliveryLocationButton.disabled = false;
+                useDeliveryLocationButton.textContent = "USE MY CURRENT LOCATION";
+            },
+            { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+        );
+    });
+}
