@@ -422,6 +422,7 @@ exports.whatsappWebhook = onRequest(
 );
 
 module.exports = {
+    whatsappWebhook: exports.whatsappWebhook,
     safeEqual,
     verifySignature,
     conversationIdForPhone,
