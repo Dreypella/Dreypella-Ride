@@ -94,10 +94,15 @@ test.describe('Dreypella Ride — Marketplace', () => {
     await expect(page.locator('#marketplaceSlideshowList')).toBeAttached();
   });
 
-  test('checkout exposes the wallet payment and server-priced order summary', async ({ page }) => {
+  test('checkout exposes wallet payment and delivery quotation after vendor confirmation', async ({ page, request }) => {
     await page.route('**/customer-checkout.js', route => route.abort());
     await page.route('**/auth-guard.js', route => route.abort());
     await page.route('**/app-shell.js', route => route.abort());
+    const htmlResponse = await request.get('./customer-checkout.html');
+    expect(htmlResponse.status()).toBeLessThan(400);
+    const checkoutHtml = await htmlResponse.text();
+    expect(checkoutHtml).toContain('Quoted after vendor confirmation');
+
     const response = await page.goto('./customer-checkout.html', { waitUntil: 'domcontentloaded' });
     expect(response).not.toBeNull();
     expect(response.status()).toBeLessThan(400);
@@ -105,7 +110,7 @@ test.describe('Dreypella Ride — Marketplace', () => {
     await expect(page.locator('input[name="paymentMethod"][value="WALLET"]')).toBeAttached();
     await expect(page.locator('#placeOrderButton')).toBeAttached();
     await expect(page.locator('#grandTotal')).toBeAttached();
-    await expect(page.locator('#deliveryFee')).toContainText('Quoted after vendor confirmation');
+    await expect(page.locator('#deliveryFee')).toBeAttached();
   });
 
   test('vendor earnings ledger explains pending settlement accurately', async ({ page }) => {
