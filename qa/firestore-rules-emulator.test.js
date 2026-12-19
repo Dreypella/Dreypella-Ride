@@ -68,6 +68,17 @@ async function main() {
                 applicationStatus: "APPROVED",
                 storeName: "Vendor Store"
             });
+            await setDoc(doc(db, "users/suspended-vendor"), {
+                uid: "suspended-vendor",
+                role: "VENDOR",
+                accountStatus: "ACTIVE"
+            });
+            await setDoc(doc(db, "vendors/suspended-vendor"), {
+                uid: "suspended-vendor",
+                ownerId: "suspended-vendor",
+                status: "SUSPENDED",
+                applicationStatus: "SUSPENDED"
+            });
             await setDoc(doc(db, "marketplaceOrders/order-1"), {
                 customerId: "customer",
                 vendorId: "vendor",
@@ -113,6 +124,7 @@ async function main() {
         const vendor = environment.authenticatedContext("vendor").firestore();
         const admin = environment.authenticatedContext("admin").firestore();
         const ambassador = environment.authenticatedContext("ambassador").firestore();
+        const suspendedVendor = environment.authenticatedContext("suspended-vendor").firestore();
 
         await assertSucceeds(updateDoc(doc(customer, "users/customer"), {
             name: "Updated Customer"
@@ -161,6 +173,13 @@ async function main() {
             vendorId: "vendor",
             name: "Unreviewed Product",
             status: "APPROVED",
+            vendorPrice: 1000,
+            stockQuantity: 3
+        }));
+        await assertFails(setDoc(doc(suspendedVendor, "products/suspended-vendor-product"), {
+            vendorId: "suspended-vendor",
+            name: "Suspended Vendor Product",
+            status: "PENDING_REVIEW",
             vendorPrice: 1000,
             stockQuantity: 3
         }));
