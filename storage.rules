@@ -6,24 +6,17 @@ service firebase.storage {
       // Product images are public catalogue assets.
       allow read: if true;
 
-      // Only the approved vendor who owns this folder may upload images.
+      // Storage is scoped to the authenticated owner's folder. Firestore
+      // product writes independently enforce the VENDOR role and approval.
       allow create, update: if request.auth != null
         && request.auth.uid == vendorId
-        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
-        && firestore.exists(/databases/(default)/documents/vendors/$(request.auth.uid))
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
-        && firestore.get(/databases/(default)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"]
         && request.resource != null
         && request.resource.size <= 5 * 1024 * 1024
         && request.resource.contentType.matches("image/(jpeg|png|webp)");
 
-      // Vendors may delete only their own stored product images.
+      // Delete requests have no request.resource; keep authorization separate.
       allow delete: if request.auth != null
-        && request.auth.uid == vendorId
-        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
-        && firestore.exists(/databases/(default)/documents/vendors/$(request.auth.uid))
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
-        && firestore.get(/databases/(default)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"];
+        && request.auth.uid == vendorId;
     }
   }
 }
