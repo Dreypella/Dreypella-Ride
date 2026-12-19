@@ -191,6 +191,7 @@ async function payWithWallet(data, context) {
             if (!Array.isArray(record.items) || record.items.length < 1) {
                 throw new Error("Marketplace order items are invalid.");
             }
+            const inventoryAlreadyReserved = record.stockReserved === true;
             for (const entry of record.items) {
                 const productId = String(entry.productId || "").trim();
                 const quantity = Number(entry.quantity);
@@ -204,16 +205,21 @@ async function payWithWallet(data, context) {
                 }
                 const product = productSnapshot.data();
                 const stock = Number(product.stockQuantity ?? product.stock ?? 0);
-                if (product.status !== "APPROVED" || product.vendorId !== record.vendorId ||
-                    !Number.isInteger(stock) || stock < quantity) {
+                const expectedVendorId = String(entry.vendorId || record.vendorId || "");
+                if (product.status !== "APPROVED" || !expectedVendorId || product.vendorId !== expectedVendorId ||
+                    !Number.isInteger(stock) || (!inventoryAlreadyReserved && stock < quantity)) {
                     throw new Error("A marketplace product is out of stock or unavailable.");
                 }
-                marketplaceStock.push({
-                    productRef,
-                    stock,
-                    quantity,
-                    hasLegacyStock: Object.prototype.hasOwnProperty.call(product, "stock")
-                });
+                // Multi-vendor requests reserve stock atomically when the order is
+                // created. Do not decrement that reservation a second time at payment.
+                if (!inventoryAlreadyReserved) {
+                    marketplaceStock.push({
+                        productRef,
+                        stock,
+                        quantity,
+                        hasLegacyStock: Object.prototype.hasOwnProperty.call(product, "stock")
+                    });
+                }
             }
         }
 
@@ -720,8 +726,9 @@ async function payWithWallet(data, context) {
             paymentUpdate.status = "PAYMENT_CONFIRMED";
         }
         else {
-            paymentUpdate.status = "PENDING";
-            paymentUpdate.orderStatus = "PENDING";
+            const isAdvancedMultiVendorOrder = Array.isArray(record.vendorIds) && record.vendorIds.length > 1;
+            paymentUpdate.status = isAdvancedMultiVendorOrder ? "AWAITING_PARTNER_ASSIGNMENT" : "PENDING";
+            paymentUpdate.orderStatus = isAdvancedMultiVendorOrder ? "AWAITING_PARTNER_ASSIGNMENT" : "PENDING";
             for (const entry of marketplaceStock) {
                 const remainingStock = entry.stock - entry.quantity;
                 transaction.update(entry.productRef, {
