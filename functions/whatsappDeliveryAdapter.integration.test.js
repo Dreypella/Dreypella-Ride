@@ -98,7 +98,7 @@ async function main() {
             senderEmail: ""
         }, { appSecret });
         assert.equal(payment.paymentType, "RECEIVER");
-        assert.match(payment.paymentUrl, /^https:\/\/dreypella-ride-4\.web\.app\/receiver-payment\.html\?token=/);
+        assert.match(payment.paymentUrl, /^https:\/\/dreypella\.github\.io\/Dreypella-Ride\/receiver-payment\.html\?token=/);
         assert.ok(payment.receiverPaymentToken.length >= 32);
 
         const session = (await db.collection("whatsappPaymentSessions").doc(created.deliveryId).get()).data();
