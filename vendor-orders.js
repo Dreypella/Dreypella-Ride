@@ -119,7 +119,18 @@ function startVendorOrders() {
                     .collection("vendorFulfilments")
                     .doc(currentVendor.uid)
                     .get();
-                return { ...order, vendorFulfilment: fulfilment.exists ? fulfilment.data() : null };
+                const vendorFulfilment = fulfilment.exists ? fulfilment.data() : null;
+                return {
+                    ...order,
+                    vendorFulfilment,
+                    ...(vendorFulfilment ? {
+                        items: Array.isArray(vendorFulfilment.items) ? vendorFulfilment.items : [],
+                        subtotal: Number(vendorFulfilment.subtotal || 0),
+                        platformFee: Number(vendorFulfilment.platformFee || 0)
+                    } : {
+                        items: (order.items || []).filter(item => String(item.vendorId || "") === currentVendor.uid)
+                    })
+                };
             } catch (error) {
                 console.warn("Unable to load vendor fulfilment details:", error);
                 return order;
@@ -259,16 +270,13 @@ function createOrderCard(
     );
 
 
-    const platformFee =
-        calculatePlatformFee(
-            total
-        );
+    const platformFee = order.vendorFulfilment
+        ? Number(order.vendorFulfilment.platformFee || 0)
+        : calculatePlatformFee(total);
 
-
-    const vendorNet =
-        calculateVendorNet(
-            total
-        );
+    const vendorNet = order.vendorFulfilment
+        ? Number(order.vendorFulfilment.subtotal || 0)
+        : calculateVendorNet(total);
 
 
     card.innerHTML = `
@@ -337,7 +345,7 @@ function createOrderCard(
             <div>
 
                 <span>
-                    Customer Total
+                    ${order.vendorFulfilment ? "Your Sales Subtotal" : "Customer Total"}
                 </span>
 
                 <strong>
