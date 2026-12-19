@@ -446,11 +446,31 @@
     }
 
     // =====================================================
+    // VENDOR WALLET NAVIGATION
+    // =====================================================
+
+    function bindVendorWalletMenu() {
+        var button = document.getElementById("walletMenuButton");
+        var sidebar = document.querySelector(".sidebar");
+        if (!button || !sidebar || button.dataset.menuBound === "true") {
+            return;
+        }
+        button.dataset.menuBound = "true";
+        button.addEventListener("click", function () {
+            var expanded = button.getAttribute("aria-expanded") === "true";
+            button.setAttribute("aria-expanded", expanded ? "false" : "true");
+            sidebar.classList.toggle("mobile-open", !expanded);
+            button.textContent = expanded ? "☰ Menu" : "✕ Close menu";
+        });
+    }
+
+    // =====================================================
     // BOOT
     // =====================================================
 
     function boot() {
         buildFabStack();
+        bindVendorWalletMenu();
         buildBottomNav();
         startNotificationBadge();
         startOnboarding();
