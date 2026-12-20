@@ -224,7 +224,7 @@ exports.notifyMarketplaceDeliveryJobUpdated = onDocumentUpdated("marketplaceDeli
         await createEventNotification(event, after.customerId, "MARKETPLACE_DELIVERY_IN_TRANSIT", "Your order is on the way",
             "Marketplace order " + reference + " is now in transit.");
     }
-    if (status !== previousStatus && status === "COMPLETED") {
+    if (status !== previousStatus && ["COMPLETED", "DELIVERED"].includes(status)) {
         await notifyMany(event, recipients, "MARKETPLACE_DELIVERY_COMPLETED", "Marketplace delivery completed",
             "Marketplace delivery " + reference + " has been completed.");
     }
