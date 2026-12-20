@@ -50,7 +50,8 @@ test.describe('Dreypella Ride — Vendor Workspace', () => {
       contentType: 'application/javascript',
       body: `window.firebase = {
         auth: () => ({ onAuthStateChanged: () => {}, signOut: async () => {} }),
-        firestore: () => ({})
+        firestore: () => ({}),
+        functions: () => ({ httpsCallable: () => async () => ({ data: { success: true } }) })
       };`
     }));
     await page.goto('./vendor-wallet.html', { waitUntil: 'domcontentloaded' });
@@ -58,6 +59,10 @@ test.describe('Dreypella Ride — Vendor Workspace', () => {
     await expect(page.locator('#vendorWalletNav a[href="vendor-products.html"]')).toBeAttached();
     await expect(page.locator('#vendorWalletNav a[href="vendor-orders.html"]')).toBeAttached();
     await expect(page.locator('#completedRecordCount')).toBeAttached();
+    await expect(page.locator('#vendorBankCode')).toBeAttached();
+    await expect(page.locator('#vendorAccountNumber')).toBeAttached();
+    await expect(page.locator('#verifyVendorBankButton')).toBeAttached();
+    await expect(page.locator('#earningsRows')).toBeAttached();
     await page.locator('#walletMenuButton').click();
     await expect(page.locator('#walletMenuButton')).toHaveAttribute('aria-expanded', 'true');
   });

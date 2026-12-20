@@ -3,3 +3,19 @@
 .wallet-menu-button{display:none}
 @media(max-width:900px){.sidebar{padding:16px 18px}.wallet-menu-button{display:block;width:100%;margin:16px 0 0;padding:11px 13px;border:1px solid #ffffff55;border-radius:9px;background:#ffffff12;color:#fff;text-align:left;font-weight:700}.sidebar-nav{display:none;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}.sidebar.mobile-open .sidebar-nav{display:grid}.sidebar-nav .nav-link{font-size:13px}.sidebar-bottom{display:none}.sidebar.mobile-open .sidebar-bottom{display:grid}.main-content{max-width:1180px}.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.summary-card{box-shadow:0 5px 18px rgba(8,27,90,.04)}}
 @media(max-width:560px){.summary-grid{grid-template-columns:1fr}.page-header{gap:12px}.page-header h1{font-size:25px}.ledger-card{padding:16px}.ledger-heading{align-items:flex-start;flex-direction:column}.table-wrap table{min-width:620px}}
+
+
+/* Vendor payout request actions */
+.settle-button {
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #081B5A;
+    color: #FFFFFF;
+    font-weight: 700;
+    cursor: pointer;
+}
+.settle-button:disabled {
+    opacity: .6;
+    cursor: wait;
+}

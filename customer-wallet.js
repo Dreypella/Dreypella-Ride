@@ -143,6 +143,7 @@ const transactionDetails =
    ========================================= */
 
 let currentUser = null;
+let walletInitializationInProgress = false;
 
 let walletListener = null;
 
@@ -491,20 +492,29 @@ function renderWallet(
    NO WALLET
    ========================================= */
 
-function showNoWallet() {
+async function showNoWallet() {
+    availableBalance.textContent = "₦0.00";
+    pendingBalance.textContent = "₦0.00";
+    lifetimeSpent.textContent = "₦0.00";
 
-    availableBalance.textContent =
-        "₦0.00";
+    if (!currentUser || walletInitializationInProgress) return;
+    walletInitializationInProgress = true;
+    walletStatus.textContent = "Setting up your wallet...";
 
-    pendingBalance.textContent =
-        "₦0.00";
-
-    lifetimeSpent.textContent =
-        "₦0.00";
-
-    walletStatus.textContent =
-        "Wallet not initialized";
-
+    try {
+        await functions.httpsCallable("createUserWallet")({});
+        walletStatus.textContent = "Wallet ready";
+    } catch (error) {
+        console.error("Wallet initialization error:", error);
+        walletStatus.textContent = "Wallet setup needs attention";
+        showFormMessage(
+            fundMessage,
+            getErrorMessage(error) || "Unable to initialize your wallet. Please refresh and try again.",
+            "error"
+        );
+    } finally {
+        walletInitializationInProgress = false;
+    }
 }
 
 

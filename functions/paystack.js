@@ -1,3 +1,6 @@
+const { defineSecret } = require("firebase-functions/params");
+const PAYSTACK_SECRET_KEY = defineSecret("PAYSTACK_SECRET_KEY");
+
 const PAYSTACK_BASE_URL =
     "https://api.paystack.co";
 
@@ -5,8 +8,12 @@ async function paystackRequest(
     endpoint,
     options = {}
 ) {
-    const secretKey =
-        process.env.PAYSTACK_SECRET_KEY;
+    let secretKey = process.env.PAYSTACK_SECRET_KEY || "";
+    try {
+        secretKey = PAYSTACK_SECRET_KEY.value() || secretKey;
+    } catch (_) {
+        // Local tests and emulators may use an injected environment variable.
+    }
 
     if (!secretKey) {
         throw new Error(
@@ -32,7 +39,14 @@ async function paystackRequest(
                 body:
                     options.body
                         ? JSON.stringify(
-                            options.body
+                            endpoint === "/transaction/initialize"
+                                ? {
+                                    ...options.body,
+                                    channels: Array.isArray(options.body.channels)
+                                        ? options.body.channels
+                                        : ["card", "bank_transfer", "bank", "ussd"]
+                                }
+                                : options.body
                         )
                         : undefined
             }
@@ -64,5 +78,6 @@ async function paystackRequest(
 }
 
 module.exports = {
-    paystackRequest
+    paystackRequest,
+    PAYSTACK_SECRET_KEY
 };

@@ -20,7 +20,10 @@ try {
         advancedMarketplaceOrders: require("./functions/advancedMarketplaceOrders"),
         marketplaceOrderCleanup: require("./functions/marketplaceOrderCleanup"),
         whatsappWebhook: require("./functions/whatsappWebhook"),
-        receiverPayments: require("./functions/receiverPayments")
+        receiverPayments: require("./functions/receiverPayments"),
+        bankFunctions: require("./functions/bankFunctions"),
+        vendorPayouts: require("./functions/vendorPayouts"),
+        pushNotifications: require("./functions/pushNotifications")
     };
 
     const expected = {
@@ -80,11 +83,31 @@ try {
         ],
         marketplaceOrderCleanup: ["expireStaleMarketplaceOrders"],
         whatsappWebhook: ["whatsappWebhook"],
+        bankFunctions: ["getBanks", "verifyBankAccount"],
         receiverPayments: [
             "createReceiverPaymentRequest",
             "getReceiverPaymentRequest",
             "initializeReceiverPayment",
             "verifyReceiverPayment"
+        ],
+        vendorPayouts: [
+            "requestVendorPayout",
+            "approveVendorPayoutRequest",
+            "declineVendorPayoutRequest"
+        ],
+        pushNotifications: [
+            "registerPushToken",
+            "removePushToken",
+            "sendPushForNotification",
+            "notifyMarketplaceOrderCreated",
+            "notifyMarketplaceOrderUpdated",
+            "notifyMarketplaceVendorFulfilmentUpdated",
+            "notifyMarketplaceDeliveryJobUpdated",
+            "notifyWalletFundingCompleted",
+            "notifyDeliveryUpdated",
+            "notifyRideBookingUpdated",
+            "notifyReferralCreated",
+            "notifyAdminOfVendorPayoutRequest"
         ]
     };
 
