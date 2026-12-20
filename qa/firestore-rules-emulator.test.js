@@ -172,6 +172,18 @@ async function main() {
                 status: "PENDING_SETTLEMENT",
                 settlementStatus: "PENDING"
             });
+            await setDoc(doc(db, "vendorPayoutRequests/earning-1"), {
+                vendorId: "vendor",
+                earningId: "earning-1",
+                amount: 1000,
+                bankName: "Test Bank",
+                accountNumber: "1234567890",
+                status: "PENDING"
+            });
+            await setDoc(doc(db, "pushTokens/token-1"), {
+                userId: "customer",
+                token: "private-fcm-token"
+            });
             await setDoc(doc(db, "settings/pricing"), {
                 baseDeliveryFare: 100,
                 pricePerKm: 25
@@ -311,6 +323,18 @@ async function main() {
         await assertSucceeds(getDoc(doc(vendor, "vendorEarnings/earning-1")));
         await assertFails(getDoc(doc(customer, "vendorEarnings/earning-1")));
         await assertSucceeds(getDoc(doc(admin, "vendorEarnings/earning-1")));
+        await assertSucceeds(getDoc(doc(vendor, "vendorPayoutRequests/earning-1")));
+        await assertSucceeds(getDoc(doc(admin, "vendorPayoutRequests/earning-1")));
+        await assertFails(getDoc(doc(customer, "vendorPayoutRequests/earning-1")));
+        await assertFails(getDoc(doc(ambassador, "vendorPayoutRequests/earning-1")));
+        await assertFails(setDoc(doc(vendor, "vendorPayoutRequests/forged"), {
+            vendorId: "vendor", earningId: "earning-1", amount: 1000, status: "PENDING"
+        }));
+        await assertFails(getDoc(doc(customer, "pushTokens/token-1")));
+        await assertFails(getDoc(doc(admin, "pushTokens/token-1")));
+        await assertFails(setDoc(doc(customer, "pushTokens/forged"), {
+            userId: "customer", token: "forged"
+        }));
         await assertFails(getDoc(doc(vendor, "products/other-vendor-product")));
         await assertSucceeds(getDoc(doc(admin, "products/other-vendor-product")));
         await assertFails(updateDoc(doc(vendor, "marketplaceOrders/order-1"), {
