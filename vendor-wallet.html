@@ -40,24 +40,7 @@
     <section class="ledger-card">
       <div class="ledger-heading"><div><h2>Bank payout details</h2><p>Verify the account that Dreypella should use when processing an approved payout request.</p></div></div>
       <div class="payout-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;padding:16px;">
-        <label>Bank<select id="vendorBankCode" required style="width:100%;padding:12px;border:1px solid #d9deea;border-radius:8px;"><option value="">Select bank</option><option value="044">Access Bank</option>
-          <option value="050">Ecobank</option>
-          <option value="011">First Bank</option>
-          <option value="070">Fidelity Bank</option>
-          <option value="058">GTBank</option>
-          <option value="082">Keystone Bank</option>
-          <option value="076">Polaris Bank</option>
-          <option value="221">Stanbic IBTC</option>
-          <option value="232">Sterling Bank</option>
-          <option value="033">UBA</option>
-          <option value="032">Union Bank</option>
-          <option value="215">Unity Bank</option>
-          <option value="035">Wema Bank</option>
-          <option value="057">Zenith Bank</option>
-          <option value="090405">Moniepoint</option>
-          <option value="090267">Kuda Bank</option>
-          <option value="090909">Opay</option>
-          <option value="100033">PalmPay</option></select></label>
+        <label>Bank<select id="vendorBankCode" required style="width:100%;padding:12px;border:1px solid #d9deea;border-radius:8px;"><option value="">Loading banks...</option></select></label>
         <label>Account number<input id="vendorAccountNumber" inputmode="numeric" maxlength="10" placeholder="10-digit account number" style="width:100%;padding:12px;border:1px solid #d9deea;border-radius:8px;"></label>
         <label>Verified account name<input id="vendorAccountName" readonly placeholder="Verify account first" style="width:100%;padding:12px;border:1px solid #d9deea;border-radius:8px;"></label>
         <div style="display:flex;align-items:end;"><button id="verifyVendorBankButton" type="button" class="settle-button">VERIFY BANK ACCOUNT</button></div>
