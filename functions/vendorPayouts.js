@@ -5,7 +5,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { PAYSTACK_SECRET_KEY } = require("./paystack");
 const PAYSTACK_OPTIONS = { secrets: [PAYSTACK_SECRET_KEY] };
 const { recordVendorSettlement } = require("./marketplaceOrders");
-const { verifyBankAccount } = require("./bankFunctions");
+const { getBanks, verifyBankAccount } = require("./bankFunctions");
 
 const db = admin.firestore();
 
@@ -44,6 +44,12 @@ exports.requestVendorPayout = onCall(PAYSTACK_OPTIONS, async request => {
     } catch (error) {
         throw new HttpsError("failed-precondition", error.message || "The payout bank account could not be verified.");
     }
+    const banks = await getBanks();
+    const bankRecord = banks.find(bank => String(bank.code || "") === bankCode && bank.active !== false);
+    if (!bankRecord) {
+        throw new HttpsError("invalid-argument", "The selected bank is not supported.");
+    }
+    const verifiedBankName = String(bankRecord.name || "").trim();
     const verifiedName = String(verifiedAccount.accountName || "").trim();
     if (!verifiedName || verifiedName.toLowerCase() !== accountName.toLowerCase()) {
         throw new HttpsError("failed-precondition", "The payout account name does not match the bank verification result.");
@@ -85,7 +91,7 @@ exports.requestVendorPayout = onCall(PAYSTACK_OPTIONS, async request => {
             amount,
             currency: earning.currency || "NGN",
             bankCode,
-            bankName,
+            bankName: verifiedBankName,
             accountNumber,
             accountName: verifiedName,
             status: "PENDING",
