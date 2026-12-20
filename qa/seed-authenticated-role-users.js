@@ -84,6 +84,31 @@ async function main() {
         lastUpdated: admin.firestore.Timestamp.now()
     }, { merge: true });
 
+    await db.collection("settings").doc("pricing").set({
+        baseDeliveryFare: 100,
+        pricePerKm: 150,
+        minimumDeliveryFee: 150,
+        maximumDeliveryFee: 50000,
+        extraWeightPerKg: 0,
+        mediumPackageFee: 0,
+        largePackageFee: 0,
+        walkerDifferencePercentage: 0,
+        bicyclistDifferencePercentage: 0,
+        riderDifferencePercentage: 0,
+        vehicleDifferencePercentage: 0,
+        partnerPercentage: 65,
+        platformPercentage: 35
+    }, { merge: true });
+
+    await db.collection("products").doc("qa-marketplace-product").set({
+        vendorId: "qa-vendor",
+        status: "APPROVED",
+        name: "QA Marketplace Product",
+        category: "General",
+        vendorPrice: 1000,
+        stockQuantity: 5
+    }, { merge: true });
+
     await db.collection("wallets").doc("qa-customer").set({
         userId: "qa-customer",
         availableBalance: 50000,
