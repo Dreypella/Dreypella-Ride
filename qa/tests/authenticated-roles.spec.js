@@ -75,4 +75,33 @@ test.describe("Authenticated role workspaces and access boundaries", () => {
         await page.goto("./vendor-dashboard.html", { waitUntil: "domcontentloaded" });
         await expect(page).toHaveURL(/customer-dashboard\.html/, { timeout: 15000 });
     });
+    test("Customer can open wallet funding workspace", async ({ page }) => {
+        await loginAs(page, "qa.customer@dreypella.test", "customer-dashboard.html");
+        await page.goto("./customer-wallet.html", { waitUntil: "domcontentloaded" });
+        await expect(page.locator("#fundWalletButton")).toBeVisible();
+        await expect(page.locator("#fundWalletForm")).toBeAttached();
+    });
+
+    test("Vendor can open earnings and verified bank payout workspace", async ({ page }) => {
+        await loginAs(page, "qa.vendor@dreypella.test", "vendor-dashboard.html");
+        await page.goto("./vendor-wallet.html", { waitUntil: "domcontentloaded" });
+        await expect(page.locator("#vendorBankCode")).toBeAttached();
+        await expect(page.locator("#verifyVendorBankButton")).toBeVisible();
+        await expect(page.locator("#earningsRows")).toBeAttached();
+    });
+
+    test("Ambassador can open referral workspace", async ({ page }) => {
+        await loginAs(page, "qa.ambassador@dreypella.test", "ambassador-dashboard.html");
+        await page.goto("./ambassador-dashboard.html", { waitUntil: "domcontentloaded" });
+        await expect(page.locator("#referralRows")).toBeAttached();
+        await expect(page.locator("#totalReferrals")).toBeAttached();
+    });
+
+    test("Admin can open vendor payout request and settlement queue", async ({ page }) => {
+        await loginAs(page, "qa.admin@dreypella.test", "admin.html");
+        await page.goto("./admin-vendor-settlements.html", { waitUntil: "domcontentloaded" });
+        await expect(page.locator("#payoutRequestRows")).toBeAttached();
+        await expect(page.locator("#settlementRows")).toBeAttached();
+    });
+
 });
