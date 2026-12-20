@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const {
     distanceKm,
     nearestNeighbourOrder,
+    calculateDirectDeliveryPrice,
     getRoadRoute,
     calculateDeliverySettlement,
     buildDirectRoute
@@ -100,6 +101,52 @@ async function main() {
         }),
         /total exactly 100/
     );
+
+
+    const priceConfig = {
+        baseDeliveryFare: 100,
+        pricePerKm: 10,
+        walkerDifferencePercentage: 0,
+        riderDifferencePercentage: 0,
+        vehicleDifferencePercentage: 0,
+        minimumDeliveryFee: 100,
+        maximumDeliveryFee: 0,
+        extraWeightPerKg: 20,
+        partnerPercentage: 65,
+        platformPercentage: 35,
+        walkerMaxWeightKg: 5,
+        riderMaxWeightKg: 10,
+        driverMaxWeightKg: 100,
+        mediumPackageVolumeCm3: 1000,
+        largePackageVolumeCm3: 5000,
+        mediumPackageFee: 50,
+        largePackageFee: 100
+    };
+    const priced = calculateDirectDeliveryPrice({
+        distanceKm: 10,
+        role: "rider",
+        pricing: priceConfig,
+        items: [{
+            quantity: 1,
+            packageWeightKg: 2,
+            packageLengthCm: 10,
+            packageWidthCm: 10,
+            packageHeightCm: 10
+        }]
+    });
+    assert.equal(priced.fee, 300, "Admin-configured pricing should calculate and round consistently");
+    assert.throws(() => calculateDirectDeliveryPrice({
+        distanceKm: 10,
+        role: "rider",
+        pricing: priceConfig,
+        items: [{
+            quantity: 1,
+            packageWeightKg: 11,
+            packageLengthCm: 10,
+            packageWidthCm: 10,
+            packageHeightCm: 10
+        }]
+    }), /exceeds the configured carrying capacity/i, "Lowercase partner roles must still enforce the correct capacity");
 
     console.log("Marketplace routing core tests passed.");
 }
