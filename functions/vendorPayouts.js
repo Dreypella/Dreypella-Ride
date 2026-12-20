@@ -2,6 +2,8 @@
 
 const admin = require("./firebase-admin-compat");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { PAYSTACK_SECRET_KEY } = require("./paystack");
+const PAYSTACK_OPTIONS = { secrets: [PAYSTACK_SECRET_KEY] };
 const { recordVendorSettlement } = require("./marketplaceOrders");
 const { verifyBankAccount } = require("./bankFunctions");
 
@@ -22,7 +24,7 @@ async function requireAdmin(uid) {
     }
 }
 
-exports.requestVendorPayout = onCall(async request => {
+exports.requestVendorPayout = onCall(PAYSTACK_OPTIONS, async request => {
     const uid = requireUid(request);
     const data = request.data || {};
     const earningId = String(data.earningId || "").trim();
