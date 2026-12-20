@@ -35,6 +35,10 @@ jobs:
         run: npm ci
         working-directory: qa
 
+      - name: Install Functions dependencies
+        run: npm ci
+        working-directory: functions
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
         working-directory: qa
@@ -51,12 +55,51 @@ jobs:
           cat /tmp/dreypella-pages-preview.log
           exit 1
 
+      - name: Start Firebase emulators for authenticated browser tests
+        run: |
+          npx --yes firebase-tools emulators:start --only auth,firestore,functions --project dreypella-ride-4 > /tmp/dreypella-pages-emulators.log 2>&1 &
+          echo $! > /tmp/dreypella-pages-emulators.pid
+          for attempt in {1..60}; do
+            if curl -sS http://127.0.0.1:9099/ > /dev/null 2>&1 && curl -sS http://127.0.0.1:8080/ > /dev/null 2>&1 && curl -sS http://127.0.0.1:5001/ > /dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/dreypella-pages-emulators.log
+          exit 1
+
+      - name: Generate isolated QA account password
+        run: |
+          QA_TEST_PASSWORD="$(openssl rand -base64 32)"
+          echo "::add-mask::$QA_TEST_PASSWORD"
+          echo "QA_TEST_PASSWORD=$QA_TEST_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Seed authenticated role accounts
+        run: node qa/seed-authenticated-role-users.js
+        env:
+          GCLOUD_PROJECT: dreypella-ride-4
+          FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+          QA_TEST_PASSWORD: ${{ env.QA_TEST_PASSWORD }}
+
       - name: Run page, link, Ambassador and Vendor browser tests
         run: npm test
         working-directory: qa
         env:
           CI: "true"
           BASE_URL: http://127.0.0.1:4173/
+          QA_TEST_PASSWORD: ${{ env.QA_TEST_PASSWORD }}
+
+      - name: Print emulator diagnostics after browser test failure
+        if: failure()
+        run: cat /tmp/dreypella-pages-emulators.log || true
+
+      - name: Stop Firebase emulators
+        if: always()
+        run: |
+          if [ -f /tmp/dreypella-pages-emulators.pid ]; then
+            kill "$(cat /tmp/dreypella-pages-emulators.pid)" || true
+          fi
 
       - name: Prepare website files
         run: |
