@@ -90,8 +90,10 @@
     <header class="header">
         <a href="customer-dashboard.html" class="back">←</a>
         <h1>Notifications</h1>
+        <button id="enablePushNotifications" type="button" style="margin-left:auto;padding:10px 14px;border:0;border-radius:9px;background:#081B5A;color:#fff;font-weight:700;">Enable push</button>
     </header>
 
+    <p id="pushNotificationStatus" role="status" style="margin:0 0 14px;color:#526078;"></p>
     <div id="notificationsList">
         <div class="loading">
             Loading notifications...
@@ -104,8 +106,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="auth-guard.js"></script>
+<script src="push-notifications.js"></script>
 
 <script>
 const notificationsList =
