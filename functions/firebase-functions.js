@@ -10,6 +10,9 @@ const {
 } =
     require("firebase-functions/v2/https");
 
+const { PAYSTACK_SECRET_KEY } = require("./paystack");
+const PAYSTACK_OPTIONS = { secrets: [PAYSTACK_SECRET_KEY] };
+
 
 
 
@@ -117,7 +120,7 @@ exports.getCustomerTransactions = onCall(
 */
 
 exports.requestWalletWithdrawal =
-    onCall(
+    onCall(PAYSTACK_OPTIONS,
         async request => {
 
             try {
@@ -157,7 +160,7 @@ const {
 } = require("./bankFunctions");
 
 exports.verifyBankAccount =
-    onCall(
+    onCall(PAYSTACK_OPTIONS,
         async request => {
 
             if (!request.auth) {
@@ -263,7 +266,7 @@ const rideTracking = require("./rideTracking");
 const referralCodes = require("./referralCodes");
 
 exports.initializeRidePayment =
-    onCall(
+    onCall(PAYSTACK_OPTIONS,
         async request => {
 
             try {
@@ -289,7 +292,7 @@ exports.initializeRidePayment =
 
 
 exports.verifyRidePayment =
-    onCall(
+    onCall(PAYSTACK_OPTIONS,
         async request => {
 
             try {
@@ -377,7 +380,7 @@ exports.reserveRideForPayOnDeparture =
 
 
 exports.initializeWalletFunding =
-    onCall(
+    onCall(PAYSTACK_OPTIONS,
         async request => {
 
             try {
@@ -407,7 +410,7 @@ exports.initializeWalletFunding =
 
 
 exports.verifyWalletFunding =
-    onCall(
+    onCall(PAYSTACK_OPTIONS,
         async request => {
 
             try {
@@ -452,7 +455,7 @@ const {
 
 
 exports.initializeDeliveryPayment =
-    onCall(
+    onCall(PAYSTACK_OPTIONS,
         async request => {
 
             try {
@@ -482,7 +485,7 @@ exports.initializeDeliveryPayment =
 
 
 exports.verifyDeliveryPayment =
-    onCall(
+    onCall(PAYSTACK_OPTIONS,
         async request => {
 
             try {
@@ -596,7 +599,7 @@ exports.getReceiverPaymentRequest =
 
 
 exports.initializeReceiverPayment =
-    onCall(
+    onCall(PAYSTACK_OPTIONS,
         async request => {
 
             try {
@@ -622,7 +625,7 @@ exports.initializeReceiverPayment =
 
 
 exports.verifyReceiverPayment =
-    onCall(
+    onCall(PAYSTACK_OPTIONS,
         async request => {
 
             try {
