@@ -1090,19 +1090,26 @@ body {
 
 
     .sidebar {
+        transform: translateX(-100%);
+        transition: .25s;
+        top: 65px;
+        height: calc(100dvh - 65px);
+        max-height: calc(100dvh - 65px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-bottom: max(24px, env(safe-area-inset-bottom));
+    }
 
-        transform:
-            translateX(-100%);
+    .sidebar nav {
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-bottom: 18px;
+    }
 
-        transition:
-            .25s;
-
-        top:
-            65px;
-
-        height:
-            calc(100vh - 65px);
-
+    .sidebar .logout-button {
+        flex: 0 0 auto;
+        margin-top: 12px;
     }
 
 
