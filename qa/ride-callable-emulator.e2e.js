@@ -31,21 +31,25 @@ async function jsonRequest(url, options = {}) {
     return body;
 }
 
-async function authenticateCustomer() {
+async function authenticate(email, expectedUid) {
     const result = await jsonRequest(
         `http://${AUTH_EMULATOR}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`,
         {
             method: "POST",
             body: JSON.stringify({
-                email: CUSTOMER_EMAIL,
+                email,
                 password: CUSTOMER_PASSWORD,
                 returnSecureToken: true
             })
         }
     );
-    assert.ok(result.idToken, "Auth emulator must issue a customer ID token");
-    assert.equal(result.localId, "qa-customer");
+    assert.ok(result.idToken, "Auth emulator must issue an authenticated ID token");
+    assert.equal(result.localId, expectedUid);
     return result.idToken;
+}
+
+async function authenticateCustomer() {
+    return authenticate(CUSTOMER_EMAIL, "qa-customer");
 }
 
 async function callFunction(name, idToken, data) {
@@ -176,11 +180,98 @@ async function main() {
     assert.equal(paymentSnapshot.data().currency, "NGN");
     assert.equal(paymentSnapshot.data().status, "PENDING");
 
+    const vendorToken = await authenticate("qa.vendor@dreypella.test", "qa-vendor");
+    const adminToken = await authenticate("qa.admin@dreypella.test", "qa-admin");
+    const ambassadorToken = await authenticate("qa.ambassador@dreypella.test", "qa-ambassador");
+
+    const lifecycleOrderId = "qa-vendor-admin-lifecycle-order";
+    await db.collection("marketplaceOrders").doc(lifecycleOrderId).set({
+        orderReference: "QA-LIFECYCLE-001",
+        customerId: "qa-customer",
+        vendorId: "qa-vendor",
+        vendorGross: 1000,
+        subtotal: 1000,
+        platformFee: 50,
+        total: 1050,
+        paymentStatus: "PAID",
+        paymentMethod: "WALLET",
+        status: "PENDING",
+        orderStatus: "PENDING",
+        items: [{ productId: "qa-marketplace-product", quantity: 1 }],
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+
+    const customerAdvanceAttempt = await jsonRequest(
+        `${FUNCTIONS_ORIGIN}/${PROJECT_ID}/us-central1/updateMarketplaceOrderStatus`,
+        {
+            method: "POST",
+            headers: { Authorization: `Bearer ${idToken}` },
+            body: JSON.stringify({ data: { orderId: lifecycleOrderId, status: "ACCEPTED" } })
+        }
+    );
+    assert.equal(customerAdvanceAttempt.error?.status, "PERMISSION_DENIED",
+        "Customers must not advance vendor fulfilment.");
+
+    for (const status of ["ACCEPTED", "PROCESSING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY", "COMPLETED"]) {
+        const updated = await callFunction("updateMarketplaceOrderStatus", vendorToken, {
+            orderId: lifecycleOrderId,
+            status
+        });
+        assert.equal(updated.success, true);
+        assert.equal(updated.status, status);
+    }
+
+    const earningSnapshot = await db.collection("vendorEarnings").doc(lifecycleOrderId).get();
+    assert.equal(earningSnapshot.exists, true);
+    assert.equal(earningSnapshot.data().vendorId, "qa-vendor");
+    assert.equal(earningSnapshot.data().vendorGross, 1000);
+    assert.equal(earningSnapshot.data().status, "PENDING_SETTLEMENT");
+
+    const vendorSettlementAttempt = await jsonRequest(
+        `${FUNCTIONS_ORIGIN}/${PROJECT_ID}/us-central1/recordVendorSettlement`,
+        {
+            method: "POST",
+            headers: { Authorization: `Bearer ${vendorToken}` },
+            body: JSON.stringify({
+                data: {
+                    earningId: lifecycleOrderId,
+                    amount: 1000,
+                    bankTransferReference: "QA-UNAUTHORIZED-SETTLEMENT"
+                }
+            })
+        }
+    );
+    assert.equal(vendorSettlementAttempt.error?.status, "PERMISSION_DENIED",
+        "Vendors must not approve or record their own settlement.");
+
+    const settlement = await callFunction("recordVendorSettlement", adminToken, {
+        earningId: lifecycleOrderId,
+        amount: 1000,
+        bankTransferReference: "QA-ADMIN-SETTLEMENT-001"
+    });
+    assert.equal(settlement.success, true);
+    assert.equal(settlement.alreadyProcessed, false);
+    const settledEarning = await db.collection("vendorEarnings").doc(lifecycleOrderId).get();
+    assert.equal(settledEarning.data().status, "SETTLED");
+    assert.equal(settledEarning.data().settlementStatus, "PAID");
+    assert.equal((await db.collection("vendorSettlements").doc(lifecycleOrderId).get()).exists, true);
+
+    const ambassadorCode = await callFunction("ensureReferralCode", ambassadorToken, {});
+    assert.equal(ambassadorCode.success, true);
+    assert.equal(ambassadorCode.referralCode, "DRPQA-AMBASSADOR");
+    const ambassadorProfile = await db.collection("users").doc("qa-ambassador").get();
+    assert.equal(ambassadorProfile.data().referralCode, ambassadorCode.referralCode);
+    const referralCodeRecord = await db.collection("referralCodes").doc(ambassadorCode.referralCode).get();
+    assert.equal(referralCodeRecord.data().userId, "qa-ambassador");
+
     console.log("PASS: authenticated delivery quote uses the configured ₦150/km pricing.");
     console.log("PASS: authenticated Marketplace checkout creates a pending order with the 5% commission and delivery quote requirement.");
     console.log("PASS: authenticated customer custom journey request persisted through the Functions emulator.");
     console.log("PASS: authenticated scheduled ride booking created, fare calculated, and seats held.");
     console.log("PASS: Paystack test-mode checkout initialized and returned a real checkout authorization URL.");
+    console.log("PASS: Vendor fulfilled a paid order through completion and generated pending earnings.");
+    console.log("PASS: Admin recorded vendor settlement; vendor self-settlement and customer fulfilment escalation were denied.");
+    console.log("PASS: Ambassador referral code was created and persisted.");
     console.log("NOTE: this validates checkout initialization, not a completed card charge or successful Paystack verification.");
     console.log(`PAYMENT_REFERENCE=${payment.reference}`);
     console.log(`PAYMENT_CHECKOUT_HOST=${new URL(payment.authorizationUrl).host}`);
