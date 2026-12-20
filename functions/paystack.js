@@ -32,7 +32,14 @@ async function paystackRequest(
                 body:
                     options.body
                         ? JSON.stringify(
-                            options.body
+                            endpoint === "/transaction/initialize"
+                                ? {
+                                    ...options.body,
+                                    channels: Array.isArray(options.body.channels)
+                                        ? options.body.channels
+                                        : ["card", "bank_transfer", "bank", "ussd"]
+                                }
+                                : options.body
                         )
                         : undefined
             }
