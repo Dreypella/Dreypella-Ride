@@ -13,7 +13,7 @@ const firebaseConfig = {
 
     storageBucket: "dreypella-ride-4.firebasestorage.app",
 
-    messagingSenderId: "",
+    messagingSenderId: "995249347781",
 
     appId: "1:995249347781:web:7db42289920840c98424ac"
 
