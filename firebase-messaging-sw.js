@@ -17,8 +17,8 @@ messaging.onBackgroundMessage(payload => {
     const title = payload.notification?.title || payload.data?.title || "Dreypella Ride";
     const options = {
         body: payload.notification?.body || payload.data?.body || "You have a new update.",
-        icon: "./icon-192.png",
-        badge: "./favicon.png",
+        icon: new URL("./icon-192.png", self.registration.scope).href,
+        badge: new URL("./favicon.png", self.registration.scope).href,
         data: { url: payload.data?.url || "./notifications.html" },
         tag: payload.data?.notificationId || "dreypella-update",
         renotify: false
