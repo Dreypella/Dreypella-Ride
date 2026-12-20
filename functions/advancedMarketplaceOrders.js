@@ -1,4 +1,5 @@
 const admin = require("./firebase-admin-compat");
+const { FieldValue } = require("firebase-admin/firestore");
 const crypto = require("crypto");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { buildDirectRoute, calculateDirectDeliveryPrice, calculateDeliverySettlement, distanceKm } = require("./marketplaceRouting");
@@ -227,7 +228,7 @@ exports.createMarketplaceOrderRequest = onCall(async request => {
 
             const productTotalBeforeDelivery = money(subtotal + platformFee);
             const vendorNames = Array.from(fulfilments.values()).map(item => item.vendorName);
-            const now = admin.firestore.FieldValue.serverTimestamp();
+            const now = FieldValue.serverTimestamp();
 
             const order = {
                 orderReference,
@@ -410,7 +411,7 @@ exports.updateMarketplaceVendorReadiness = onCall(async request => {
                 })).filter(entry => entry.snapshot.exists && Number.isInteger(entry.quantity) && entry.quantity > 0);
             }
 
-            const now = admin.firestore.FieldValue.serverTimestamp();
+            const now = FieldValue.serverTimestamp();
             transaction.update(fulfilmentRef, {
                 status: readiness,
                 readiness,
@@ -718,7 +719,7 @@ exports.createMarketplaceDeliveryQuote = onCall(async request => {
             const total = money(Number(order.productTotalBeforeDelivery) + quoteData.fee);
             if (!Number.isFinite(total) || total <= quoteData.fee) throw new HttpsError("failed-precondition", "The order total could not be calculated safely.");
             const expiresAt = admin.firestore.Timestamp.fromMillis(Date.now() + 24 * 60 * 60 * 1000);
-            const now = admin.firestore.FieldValue.serverTimestamp();
+            const now = FieldValue.serverTimestamp();
             transaction.update(orderRef, {
                 deliveryFee: quoteData.fee,
                 total,
@@ -788,7 +789,7 @@ exports.acceptMarketplaceDeliveryQuote = onCall(async request => {
                 throw new HttpsError("failed-precondition", "The delivery quote total is invalid.");
             }
 
-            const now = admin.firestore.FieldValue.serverTimestamp();
+            const now = FieldValue.serverTimestamp();
             if (!jobSnapshot.exists) {
                 transaction.create(jobRef, {
                     orderId,
@@ -869,7 +870,7 @@ exports.cancelMarketplaceOrder = onCall(async request => {
                 ? await Promise.all(productRefs.map(ref => transaction.get(ref)))
                 : [];
 
-            const now = admin.firestore.FieldValue.serverTimestamp();
+            const now = FieldValue.serverTimestamp();
             if (shouldRestore) {
                 for (let index = 0; index < productSnapshots.length; index += 1) {
                     const snapshot = productSnapshots[index];
@@ -958,14 +959,14 @@ exports.saveVendorPickupLocation = onCall(async request => {
         contactName: cleanText(data.contactName || user.name || "", "Pickup contact name", 120),
         contactPhone: cleanText(data.contactPhone || user.phone || "", "Pickup contact phone", 30),
         instructions: cleanText(data.instructions || "", "Pickup instructions", 500, false),
-        submittedAt: admin.firestore.FieldValue.serverTimestamp()
+        submittedAt: FieldValue.serverTimestamp()
     };
 
     await vendorRef.update({
         pickupLocation,
         pickupLocationStatus: "VERIFIED",
         pickupLocationValidation: "FIELDS_VALIDATED_NOT_PHYSICALLY_VERIFIED",
-        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        updatedAt: FieldValue.serverTimestamp()
     });
 
     const walletRef = db.collection("wallets").doc(uid);
@@ -974,7 +975,7 @@ exports.saveVendorPickupLocation = onCall(async request => {
         await walletRef.update({
             walletType: "VENDOR",
             currency: "NGN",
-            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            updatedAt: FieldValue.serverTimestamp()
         });
     } else {
         await walletRef.set({
@@ -987,8 +988,8 @@ exports.saveVendorPickupLocation = onCall(async request => {
             totalEarnings: 0,
             withdrawableBalance: 0,
             status: "ACTIVE",
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            createdAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp()
         });
     }
 
@@ -1114,7 +1115,7 @@ exports.assignMarketplaceDeliveryPartner = onCall(async request => {
                 });
             }
 
-            const now = admin.firestore.FieldValue.serverTimestamp();
+            const now = FieldValue.serverTimestamp();
             if (secretSnapshot.exists) {
                 throw new HttpsError("already-exists", "A delivery verification code already exists for this job.");
             }
@@ -1185,7 +1186,7 @@ exports.markMarketplaceDeliveryInTransit = onCall(async request => {
             if (job.status !== "PARTNER_ASSIGNED") {
                 throw new HttpsError("failed-precondition", "This job is not awaiting pickup confirmation.");
             }
-            const now = admin.firestore.FieldValue.serverTimestamp();
+            const now = FieldValue.serverTimestamp();
             transaction.update(jobRef, { status: "IN_TRANSIT", pickupsCollectedAt: now, updatedAt: now });
             transaction.update(orderRef, { deliveryStatus: "IN_TRANSIT", updatedAt: now });
             return { success: true, jobId, status: "IN_TRANSIT" };
@@ -1277,7 +1278,7 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
             }
             const suppliedHash = crypto.createHash("sha256").update(otp).digest("hex");
             if (!secret.deliveryOtpHash || suppliedHash !== secret.deliveryOtpHash) {
-                transaction.update(secretRef, { attempts: Number(secret.attempts || 0) + 1, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+                transaction.update(secretRef, { attempts: Number(secret.attempts || 0) + 1, updatedAt: FieldValue.serverTimestamp() });
                 return { success: false, invalidCode: true };
             }
             if (order.paymentStatus !== "PAID") {
@@ -1353,7 +1354,7 @@ exports.completeMarketplaceDeliveryJob = onCall(async request => {
             if (walletTransactionSnapshots.some(snapshot => snapshot.exists) || platformSettlementSnapshot.exists) {
                 throw new HttpsError("failed-precondition", "Marketplace earnings for this delivery were already settled. Contact Dreypella support.");
             }
-            const now = admin.firestore.FieldValue.serverTimestamp();
+            const now = FieldValue.serverTimestamp();
 
             for (let index = 0; index < creditEntries.length; index += 1) {
                 const entry = creditEntries[index];
@@ -1568,7 +1569,7 @@ exports.saveMarketplaceProduct = onCall(async request => {
                     throw new HttpsError("permission-denied", "You can edit only products belonging to your store.");
                 }
             }
-            const now = admin.firestore.FieldValue.serverTimestamp();
+            const now = FieldValue.serverTimestamp();
             const productData = {
                 name,
                 category,
@@ -1635,7 +1636,7 @@ exports.deactivateMarketplaceProduct = onCall(async request => {
             }
             transaction.update(productRef, {
                 status: "INACTIVE",
-                updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                updatedAt: FieldValue.serverTimestamp()
             });
             return { success: true, productId, status: "INACTIVE" };
         });
@@ -1678,7 +1679,7 @@ exports.approveMarketplaceProduct = onCall(async request => {
             }
             const platformFee = money(vendorPrice * PLATFORM_FEE_RATE);
             const customerPrice = money(vendorPrice + platformFee);
-            const now = admin.firestore.FieldValue.serverTimestamp();
+            const now = FieldValue.serverTimestamp();
             transaction.update(productRef, {
                 status: "APPROVED",
                 platformFeeRate: 5,
@@ -1715,7 +1716,7 @@ exports.updateMarketplaceVendorStatus = onCall(async request => {
             const productsSnapshot = status === "APPROVED"
                 ? null
                 : await transaction.get(db.collection("products").where("vendorId", "==", vendorId).where("status", "==", "APPROVED"));
-            const now = admin.firestore.FieldValue.serverTimestamp();
+            const now = FieldValue.serverTimestamp();
             transaction.update(vendorRef, {
                 status,
                 applicationStatus: status,
@@ -1763,8 +1764,8 @@ exports.rejectMarketplaceProduct = onCall(async request => {
             status: "REJECTED",
             rejectionReason: reason,
             rejectedBy: request.auth.uid,
-            rejectedAt: admin.firestore.FieldValue.serverTimestamp(),
-            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            rejectedAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp()
         });
     });
     return { success: true, productId, status: "REJECTED" };
@@ -1784,8 +1785,8 @@ exports.deactivateMarketplaceProductAdmin = onCall(async request => {
             status: "INACTIVE",
             adminDeactivationReason: reason,
             deactivatedBy: request.auth.uid,
-            deactivatedAt: admin.firestore.FieldValue.serverTimestamp(),
-            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            deactivatedAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp()
         });
     });
     return { success: true, productId, status: "INACTIVE" };
@@ -1818,7 +1819,7 @@ exports.submitMarketplaceVendorApplication = onCall(async request => {
     const state = cleanText(data.state, "State", 100);
     if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new HttpsError("invalid-argument", "Enter a valid business email address.");
 
-    const now = admin.firestore.FieldValue.serverTimestamp();
+    const now = FieldValue.serverTimestamp();
     const application = {
         userId: uid,
         businessName,
@@ -1906,7 +1907,7 @@ exports.refundMarketplaceOrderToWallet = onCall(async request => {
                     transaction.get(db.collection("marketplaceDeliveryJobs").where("assignedPartnerId", "==", String(job.assignedPartnerId)))
                 ]);
             }
-            const now = admin.firestore.FieldValue.serverTimestamp();
+            const now = FieldValue.serverTimestamp();
 
             if (shouldRestore) {
                 for (let index = 0; index < productSnapshots.length; index += 1) {
@@ -2026,7 +2027,7 @@ exports.saveMarketplaceHub = onCall(async request => {
         throw new HttpsError("invalid-argument", "Hub weight and volume capacity must be greater than zero.");
     }
     const hubRef = db.collection("marketplaceHubs").doc(hubId);
-    const now = admin.firestore.FieldValue.serverTimestamp();
+    const now = FieldValue.serverTimestamp();
     await hubRef.set({
         hubId,
         name,
@@ -2080,7 +2081,7 @@ exports.confirmMarketplaceHubIntake = onCall(async request => {
             if (!Number.isFinite(totalWeightKg) || totalWeightKg <= 0 || !Number.isFinite(totalVolumeCm3) || totalVolumeCm3 <= 0 || totalWeightKg > Number(hub.maxWeightKg) || totalVolumeCm3 > Number(hub.maxVolumeCm3)) {
                 throw new HttpsError("failed-precondition", "The order no longer fits the approved hub's current capacity.");
             }
-            const now = admin.firestore.FieldValue.serverTimestamp();
+            const now = FieldValue.serverTimestamp();
             transaction.update(jobRef, {
                 status: "AWAITING_PARTNER_ASSIGNMENT",
                 hubIntakeStatus: "CONFIRMED",
