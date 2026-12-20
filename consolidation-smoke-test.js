@@ -21,6 +21,7 @@ try {
         marketplaceOrderCleanup: require("./functions/marketplaceOrderCleanup"),
         whatsappWebhook: require("./functions/whatsappWebhook"),
         receiverPayments: require("./functions/receiverPayments"),
+        bankFunctions: require("./functions/bankFunctions"),
         vendorPayouts: require("./functions/vendorPayouts"),
         pushNotifications: require("./functions/pushNotifications")
     };
@@ -82,6 +83,7 @@ try {
         ],
         marketplaceOrderCleanup: ["expireStaleMarketplaceOrders"],
         whatsappWebhook: ["whatsappWebhook"],
+        bankFunctions: ["getBanks", "verifyBankAccount"],
         receiverPayments: [
             "createReceiverPaymentRequest",
             "getReceiverPaymentRequest",
