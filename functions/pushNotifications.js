@@ -122,6 +122,10 @@ async function notifyMany(event, userIds, type, title, message) {
     await Promise.all(ids.map(uid => createEventNotification(event, uid, type, title, message)));
 }
 
+function isSuccessfulPaymentStatus(value) {
+    return ["PAID", "SUCCESS", "SUCCEEDED", "COMPLETED"].includes(String(value || "").toUpperCase());
+}
+
 function marketplaceVendorIds(order) {
     const ids = Array.isArray(order.vendorIds) ? order.vendorIds : [];
     if (order.vendorId) ids.push(order.vendorId);
@@ -148,7 +152,7 @@ exports.notifyMarketplaceOrderUpdated = onDocumentUpdated("marketplaceOrders/{or
     const reference = String(after.orderReference || event.params.orderId);
     const vendors = marketplaceVendorIds(after);
 
-    if (before.paymentStatus !== after.paymentStatus && String(after.paymentStatus || "").toUpperCase() === "PAID") {
+    if (before.paymentStatus !== after.paymentStatus && isSuccessfulPaymentStatus(after.paymentStatus)) {
         await Promise.all([
             createEventNotification(event, after.customerId, "MARKETPLACE_PAYMENT_CONFIRMED", "Marketplace payment confirmed",
                 "Payment for order " + reference + " has been verified."),
