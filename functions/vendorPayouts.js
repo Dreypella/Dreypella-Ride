@@ -3,6 +3,7 @@
 const admin = require("./firebase-admin-compat");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { recordVendorSettlement } = require("./marketplaceOrders");
+const { verifyBankAccount } = require("./bankFunctions");
 
 const db = admin.firestore();
 
@@ -35,6 +36,17 @@ exports.requestVendorPayout = onCall(async request => {
         throw new HttpsError("invalid-argument", "Select a bank and provide a verified 10-digit account before requesting payout.");
     }
 
+    let verifiedAccount;
+    try {
+        verifiedAccount = await verifyBankAccount(bankCode, accountNumber);
+    } catch (error) {
+        throw new HttpsError("failed-precondition", error.message || "The payout bank account could not be verified.");
+    }
+    const verifiedName = String(verifiedAccount.accountName || "").trim();
+    if (!verifiedName || verifiedName.toLowerCase() !== accountName.toLowerCase()) {
+        throw new HttpsError("failed-precondition", "The payout account name does not match the bank verification result.");
+    }
+
     const userRef = db.collection("users").doc(uid);
     const vendorRef = db.collection("vendors").doc(uid);
     const earningRef = db.collection("vendorEarnings").doc(earningId);
@@ -62,15 +74,8 @@ exports.requestVendorPayout = onCall(async request => {
             String(earning.status || "").toUpperCase() !== "PENDING_SETTLEMENT") {
             throw new HttpsError("failed-precondition", "This earning is not currently eligible for payout.");
         }
-        if (payoutSnapshot.exists) {
-            const prior = payoutSnapshot.data();
-            if (prior.vendorId === uid && prior.status === "PENDING") {
-                return { success: true, alreadyRequested: true, requestId: requestRef.id, amount };
-            }
-            throw new HttpsError("failed-precondition", "A payout request already exists for this earning. Contact Admin if it was declined.");
-        }
         const now = admin.firestore.FieldValue.serverTimestamp();
-        transaction.create(requestRef, {
+        const requestData = {
             requestId: requestRef.id,
             earningId,
             vendorId: uid,
@@ -80,11 +85,28 @@ exports.requestVendorPayout = onCall(async request => {
             bankCode,
             bankName,
             accountNumber,
-            accountName,
+            accountName: verifiedName,
             status: "PENDING",
-            createdAt: now,
             updatedAt: now
-        });
+        };
+        if (payoutSnapshot.exists) {
+            const prior = payoutSnapshot.data();
+            if (prior.vendorId !== uid) {
+                throw new HttpsError("permission-denied", "This payout request belongs to another vendor.");
+            }
+            if (prior.status === "PENDING") {
+                return { success: true, alreadyRequested: true, requestId: requestRef.id, amount };
+            }
+            if (prior.status !== "DECLINED") {
+                throw new HttpsError("failed-precondition", "This earning already has a completed payout request.");
+            }
+            requestData.createdAt = prior.createdAt || now;
+            requestData.resubmittedAt = now;
+            transaction.update(requestRef, requestData);
+        } else {
+            requestData.createdAt = now;
+            transaction.create(requestRef, requestData);
+        }
         return { success: true, alreadyRequested: false, requestId: requestRef.id, amount };
     });
 });
