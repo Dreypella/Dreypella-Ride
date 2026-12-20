@@ -60,5 +60,9 @@ test("push notification opt-in, token registration and background delivery are c
     expect(serviceWorker).toContain("onBackgroundMessage");
     expect(backend).toContain('onDocumentCreated("notifications/{notificationId}"');
     expect(backend).toContain("sendEachForMulticast");
+    expect(backend).toContain('onDocumentCreated("marketplaceOrders/{orderId}"');
+    expect(backend).toContain('onDocumentUpdated("marketplaceOrders/{orderId}"');
+    expect(backend).toContain('onDocumentUpdated("marketplaceDeliveryJobs/{jobId}"');
+    expect(backend).toContain('onDocumentUpdated("walletFundings/{fundingId}"');
     expect(rules).toContain("match /pushTokens/{tokenId}");
 });
