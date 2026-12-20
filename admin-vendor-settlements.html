@@ -20,6 +20,10 @@
       <article><span>Settled vendor amount</span><strong id="settledAmount">₦0.00</strong></article>
     </section>
     <section class="table-card">
+      <div class="table-heading"><h2>Vendor payout requests</h2><button id="refreshPayoutRequests" type="button">Refresh requests</button></div>
+      <div class="table-wrap"><table><thead><tr><th>Vendor</th><th>Earning</th><th>Amount</th><th>Bank account</th><th>Requested</th><th>Action</th></tr></thead><tbody id="payoutRequestRows"><tr><td colspan="6" class="empty">Loading payout requests...</td></tr></tbody></table></div>
+    </section>
+    <section class="table-card">
       <div class="table-heading"><h2>Vendor earnings ledger</h2><button id="refreshButton" type="button">Refresh</button></div>
       <div class="table-wrap"><table><thead><tr><th>Order</th><th>Vendor</th><th>Vendor amount</th><th>Dreypella fee</th><th>Settlement</th><th>Action</th></tr></thead><tbody id="settlementRows"><tr><td colspan="6" class="empty">Loading records...</td></tr></tbody></table></div>
     </section>
