@@ -29,11 +29,10 @@ exports.requestVendorPayout = onCall(PAYSTACK_OPTIONS, async request => {
     const data = request.data || {};
     const earningId = String(data.earningId || "").trim();
     const bankCode = String(data.bankCode || "").trim();
-    const bankName = String(data.bankName || "").trim();
     const accountNumber = String(data.accountNumber || "").trim();
     const accountName = String(data.accountName || "").trim();
 
-    if (!earningId || earningId.includes("/") || !bankCode || !bankName ||
+    if (!earningId || earningId.includes("/") || !bankCode ||
         !/^\\d{10}$/.test(accountNumber) || !accountName) {
         throw new HttpsError("invalid-argument", "Select a bank and provide a verified 10-digit account before requesting payout.");
     }
