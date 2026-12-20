@@ -81,7 +81,7 @@ auth.onAuthStateChanged(async user => {
                 const settledStatus = status === "PAID" || status === "SETTLED";
                 const payout = payoutByEarning.get(record.id);
                 const payoutStatus = String(payout?.status || "").toUpperCase();
-                const canRequest = !settledStatus && !payoutStatus;
+                const canRequest = !settledStatus && (!payoutStatus || payoutStatus === "DECLINED");
                 return '<tr>' +
                     '<td>' + escapeText(record.orderReference || record.orderId || record.id) + '</td>' +
                     '<td>' + date + '</td>' +
