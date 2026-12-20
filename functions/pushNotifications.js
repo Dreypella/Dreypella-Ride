@@ -293,7 +293,7 @@ exports.notifyRideBookingUpdated = onDocumentUpdated("rideBookings/{rideId}", as
     const userId = after.userId || after.customerId;
     const driverId = after.driverId;
 
-    if (before.paymentStatus !== after.paymentStatus && String(after.paymentStatus || "").toUpperCase() === "PAID") {
+    if (before.paymentStatus !== after.paymentStatus && isSuccessfulPaymentStatus(after.paymentStatus)) {
         await Promise.all([
             createEventNotification(event, userId, "RIDE_PAYMENT_CONFIRMED", "Ride payment confirmed",
                 "Payment for ride booking " + reference + " has been verified."),
