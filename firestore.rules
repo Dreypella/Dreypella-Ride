@@ -287,6 +287,12 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    match /pushTokens/{tokenId} {
+      // Device tokens are registered, rotated and removed only by trusted
+      // callable functions. Clients never read token values directly.
+      allow read, create, update, delete: if false;
+    }
+
     match /notifications/{notificationId} {
 
       allow read: if isSignedIn()
