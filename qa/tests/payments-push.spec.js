@@ -34,10 +34,12 @@ test("vendor payout requests require a verified bank account and Admin settlemen
     const admin = read("admin-vendor-settlements.js");
     const html = read("admin-vendor-settlements.html");
 
+    expect(client).toContain('httpsCallable("getBanks")');
     expect(client).toContain('httpsCallable("verifyBankAccount")');
     expect(client).toContain('httpsCallable("requestVendorPayout")');
     expect(backend).toContain('role !== "VENDOR"');
     expect(backend).toContain("verifyBankAccount(bankCode, accountNumber)");
+    expect(read("functions/firebase-functions.js")).toContain("exports.getBanks = onCall(PAYSTACK_OPTIONS");
     expect(backend).toContain("recordVendorSettlement");
     expect(admin).toContain('httpsCallable("approveVendorPayoutRequest")');
     expect(admin).toContain('httpsCallable("declineVendorPayoutRequest")');
