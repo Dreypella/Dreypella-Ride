@@ -1817,7 +1817,7 @@ async function submitBooking(event) {
     catch(error) {
 
         const callableCode = String(error && error.code || "")
-            .replace(/^functions\\//, "")
+            .replace(/^functions\//, "")
             .toLowerCase();
 
         console.error("Ride booking submission failed", {
