@@ -15,7 +15,7 @@ const {
 const db = admin.firestore();
 const whatsappAppSecret = defineSecret("WHATSAPP_APP_SECRET");
 const whatsappAccessToken = defineSecret("WHATSAPP_ACCESS_TOKEN");
-const whatsappVerifyToken = defineString("WHATSAPP_VERIFY_TOKEN");
+const whatsappVerifyToken = defineSecret("WHATSAPP_VERIFY_TOKEN");
 const graphApiVersion = defineString("WHATSAPP_GRAPH_API_VERSION", { default: "v23.0" });
 
 function safeEqual(left, right) {
@@ -364,7 +364,7 @@ async function processInbound(inbound, conversationRef, conversationId, appSecre
 exports.whatsappWebhook = onRequest(
     {
         region: "europe-west1",
-        secrets: [whatsappAppSecret, whatsappAccessToken],
+        secrets: [whatsappAppSecret, whatsappAccessToken, whatsappVerifyToken],
         cors: false,
         maxInstances: 10
     },
