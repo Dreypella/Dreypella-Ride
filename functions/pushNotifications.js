@@ -246,3 +246,69 @@ exports.notifyWalletFundingCompleted = onDocumentUpdated("walletFundings/{fundin
     );
     return null;
 });
+
+exports.notifyDeliveryUpdated = onDocumentUpdated("deliveries/{deliveryId}", async event => {
+    const before = event.data?.before.data() || {};
+    const after = event.data?.after.data() || {};
+    const reference = String(after.bookingReference || event.params.deliveryId);
+    const customerId = after.customerId || after.userId;
+    const partnerId = after.partnerId;
+
+    if (before.partnerId !== partnerId && partnerId) {
+        await Promise.all([
+            createEventNotification(event, partnerId, "DELIVERY_ASSIGNED", "New delivery assigned",
+                "Delivery " + reference + " has been assigned to you."),
+            createEventNotification(event, customerId, "DELIVERY_PARTNER_ASSIGNED", "Delivery partner assigned",
+                "A delivery partner has accepted delivery " + reference + ".")
+        ]);
+    }
+
+    const status = String(after.status || "").toUpperCase();
+    const previousStatus = String(before.status || "").toUpperCase();
+    if (status !== previousStatus) {
+        const messages = {
+            "PICKED_UP": ["Package picked up", "Your package for delivery " + reference + " has been picked up."],
+            "IN_TRANSIT": ["Package in transit", "Your package for delivery " + reference + " is on its way."],
+            "DELIVERED": ["Delivery completed", "Delivery " + reference + " has been completed."]
+        };
+        const notice = messages[status];
+        if (notice) {
+            await Promise.all([
+                createEventNotification(event, customerId, "DELIVERY_" + status, notice[0], notice[1]),
+                status === "DELIVERED" ? createEventNotification(event, partnerId, "DELIVERY_COMPLETED", notice[0], notice[1]) : Promise.resolve()
+            ]);
+        }
+    }
+    return null;
+});
+
+exports.notifyRideBookingUpdated = onDocumentUpdated("rideBookings/{rideId}", async event => {
+    const before = event.data?.before.data() || {};
+    const after = event.data?.after.data() || {};
+    const reference = String(after.bookingReference || event.params.rideId);
+    const userId = after.userId || after.customerId;
+    const driverId = after.driverId;
+
+    if (before.paymentStatus !== after.paymentStatus && String(after.paymentStatus || "").toUpperCase() === "PAID") {
+        await Promise.all([
+            createEventNotification(event, userId, "RIDE_PAYMENT_CONFIRMED", "Ride payment confirmed",
+                "Payment for ride booking " + reference + " has been verified."),
+            createEventNotification(event, driverId, "RIDE_PAYMENT_CONFIRMED", "Ride payment confirmed",
+                "Payment for ride booking " + reference + " has been verified.")
+        ]);
+        return null;
+    }
+
+    const status = String(after.status || "").toUpperCase();
+    const previousStatus = String(before.status || "").toUpperCase();
+    if (status !== previousStatus && ["CONFIRMED", "COMPLETED", "CANCELLED"].includes(status)) {
+        const messages = {
+            "CONFIRMED": ["Ride confirmed", "Your ride booking " + reference + " has been confirmed."],
+            "COMPLETED": ["Ride completed", "Ride booking " + reference + " has been completed."],
+            "CANCELLED": ["Ride cancelled", "Ride booking " + reference + " has been cancelled."]
+        };
+        const notice = messages[status];
+        await createEventNotification(event, userId, "RIDE_" + status, notice[0], notice[1]);
+    }
+    return null;
+});
