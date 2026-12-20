@@ -1668,10 +1668,17 @@ async function submitBooking(event) {
                     "createRideBooking"
                 );
 
-            let checkoutRequestId = sessionStorage.getItem("dreypellaRideBookingRequestId");
+            const selectedGroupId = tripGroup ? tripGroup.value : "";
+            const requestStorageKey =
+                "dreypellaRideBookingRequestId:" +
+                selectedTripData.id +
+                ":" +
+                (selectedGroupId || "DEFAULT");
+
+            let checkoutRequestId = sessionStorage.getItem(requestStorageKey);
             if (!checkoutRequestId) {
                 checkoutRequestId = "ride-" + Date.now() + "-" + Math.random().toString(36).slice(2, 14);
-                sessionStorage.setItem("dreypellaRideBookingRequestId", checkoutRequestId);
+                sessionStorage.setItem(requestStorageKey, checkoutRequestId);
             }
 
             const result =
@@ -1683,9 +1690,7 @@ async function submitBooking(event) {
                         selectedTripData.id,
 
                     groupId:
-                        tripGroup
-                            ? tripGroup.value
-                            : "",
+                        selectedGroupId,
 
                     passengerName:
                         name,
