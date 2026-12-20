@@ -312,3 +312,16 @@ exports.notifyRideBookingUpdated = onDocumentUpdated("rideBookings/{rideId}", as
     }
     return null;
 });
+
+exports.notifyReferralCreated = onDocumentCreated("referrals/{referralId}", async event => {
+    const referral = event.data?.data();
+    if (!referral || !referral.referrerUserId) return null;
+    await createEventNotification(
+        event,
+        referral.referrerUserId,
+        "AMBASSADOR_REFERRAL_JOINED",
+        "New referral joined",
+        "Someone joined Dreypella using your referral link."
+    );
+    return null;
+});
