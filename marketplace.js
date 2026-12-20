@@ -208,7 +208,7 @@ function initializeMarketplaceShowcase() {
         });
         if (!product) return;
 
-        activeCategory = String(product.category || "OTHER").trim().toUpperCase().replace(/[\s-]+/g, "_");
+        activeCategory = String(product.category || product.categoryName || product.categoryId || "OTHER").trim().toUpperCase().replace(/[\s-]+/g, "_");
         const aliases = { CLOTHING: "FASHION", APPAREL: "FASHION", GROCERY: "GROCERIES" };
         activeCategory = aliases[activeCategory] || activeCategory;
         categoryList.querySelectorAll("button[data-category]").forEach(function(button) {
@@ -506,13 +506,21 @@ function applyFilters() {
                     APPAREL: "FASHION",
                     GROCERY: "GROCERIES",
                     GENERAL: "OTHER",
-                    MISCELLANEOUS: "OTHER"
+                    MISCELLANEOUS: "OTHER",
+                    CLOTHES: "FASHION",
+                    FOOD_AND_DRINKS: "FOOD",
+                    FOOD_SNACKS: "FOOD",
+                    MOBILE_PHONES: "ELECTRONICS",
+                    PHONES: "ELECTRONICS"
                 };
                 const normalizedCategory =
                     categoryAliases[productCategory] || productCategory;
                 const matchesCategory =
                     activeCategory === "ALL" ||
-                    normalizedCategory === activeCategory;
+                    normalizedCategory === activeCategory ||
+                    (activeCategory === "FOOD" && normalizedCategory.startsWith("FOOD_")) ||
+                    (activeCategory === "FASHION" && normalizedCategory.startsWith("FASHION_")) ||
+                    (activeCategory === "GROCERIES" && normalizedCategory.startsWith("GROCERY_"));
 
 
                 const searchableText = (
