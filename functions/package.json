@@ -3,7 +3,7 @@
   "description": "Dreypella Ride Firebase Cloud Functions",
   "main": "index.js",
   "engines": {
-    "node": "20"
+    "node": "20.x"
   },
   "scripts": {
     "lint": "for f in *.js; do node --check \"$f\" || exit 1; done",
