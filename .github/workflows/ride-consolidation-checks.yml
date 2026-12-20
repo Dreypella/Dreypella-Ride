@@ -6,6 +6,7 @@ on:
       - fix/customer-consolidation-offers
       - fix/permissions-and-callable-errors-2026-12-17
       - main
+      - integration/payments-wallet-payout-push
     paths:
       - "functions/**"
       - "firestore.rules"
