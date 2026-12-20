@@ -123,26 +123,54 @@ exports.approveVendorPayoutRequest = onCall(async request => {
         throw new HttpsError("invalid-argument", "A payout request ID and completed bank transfer reference are required.");
     }
     const payoutRef = db.collection("vendorPayoutRequests").doc(requestId);
-    const payoutSnapshot = await payoutRef.get();
-    if (!payoutSnapshot.exists) throw new HttpsError("not-found", "Vendor payout request was not found.");
-    const payout = payoutSnapshot.data();
-    if (payout.status === "COMPLETED") {
-        if (payout.bankTransferReference === bankTransferReference) {
-            return { success: true, alreadyProcessed: true, requestId };
+    const payout = await db.runTransaction(async transaction => {
+        const snapshot = await transaction.get(payoutRef);
+        if (!snapshot.exists) throw new HttpsError("not-found", "Vendor payout request was not found.");
+        const current = snapshot.data();
+        if (current.status === "COMPLETED") {
+            if (current.bankTransferReference === bankTransferReference) return { ...current, alreadyProcessed: true };
+            throw new HttpsError("already-exists", "This payout request has already been paid with a different transfer reference.");
         }
-        throw new HttpsError("already-exists", "This payout request has already been paid with a different transfer reference.");
+        if (current.status !== "PENDING") throw new HttpsError("failed-precondition", "This payout request is not available for approval.");
+        transaction.update(payoutRef, {
+            status: "PROCESSING",
+            processingBy: uid,
+            processingAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        return { ...current, alreadyProcessed: false };
+    });
+    if (payout.alreadyProcessed) return { success: true, alreadyProcessed: true, requestId };
+
+    let settlement;
+    try {
+        settlement = await recordVendorSettlement({
+            earningId: payout.earningId,
+            amount: payout.amount,
+            bankTransferReference
+        }, { auth: request.auth });
+    } catch (error) {
+        await db.runTransaction(async transaction => {
+            const latest = await transaction.get(payoutRef);
+            if (latest.exists && latest.data().status === "PROCESSING" && latest.data().processingBy === uid) {
+                transaction.update(payoutRef, {
+                    status: "PENDING",
+                    processingBy: admin.firestore.FieldValue.delete(),
+                    processingAt: admin.firestore.FieldValue.delete(),
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                });
+            }
+        });
+        throw error;
     }
-    if (payout.status !== "PENDING") throw new HttpsError("failed-precondition", "This payout request is no longer pending.");
-    const settlement = await recordVendorSettlement({
-        earningId: payout.earningId,
-        amount: payout.amount,
-        bankTransferReference
-    }, { auth: request.auth });
+
     await payoutRef.update({
         status: "COMPLETED",
         bankTransferReference,
         settledBy: uid,
         settledAt: admin.firestore.FieldValue.serverTimestamp(),
+        processingBy: admin.firestore.FieldValue.delete(),
+        processingAt: admin.firestore.FieldValue.delete(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
     });
     return { success: true, alreadyProcessed: Boolean(settlement.alreadyProcessed), requestId };
