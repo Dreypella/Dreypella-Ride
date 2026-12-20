@@ -21,6 +21,8 @@ test("customer wallet initializes a missing wallet and exposes secure funding", 
     expect(walletCreation).toContain('profileSnapshot.data().role');
     expect(walletCreation).toContain('Wallet type must match the authenticated account role.');
     expect(paystack).toContain('"bank_transfer"');
+    expect(paystack).toContain("defineSecret(\"PAYSTACK_SECRET_KEY\")");
+    expect(read("functions/firebase-functions.js")).toContain("onCall(PAYSTACK_OPTIONS");
     expect(funding).toContain('payment.status !==');
     expect(funding).toContain('walletTransactionRef');
     expect(funding).toContain('transaction.create(');
