@@ -105,7 +105,8 @@ try {
             "notifyMarketplaceDeliveryJobUpdated",
             "notifyWalletFundingCompleted",
             "notifyDeliveryUpdated",
-            "notifyRideBookingUpdated"
+            "notifyRideBookingUpdated",
+            "notifyReferralCreated"
         ]
     };
 
