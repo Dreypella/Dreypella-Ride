@@ -7,10 +7,10 @@ admin.initializeApp({ projectId });
 
 const auth = admin.auth();
 const db = admin.firestore();
-const password = "DreypellaE2E!2026";
+const password = process.env.QA_TEST_PASSWORD;
 
 const accounts = [
-    { uid: "qa-customer", email: "qa.customer@dreypella.test", role: "CUSTOMER", name: "QA Customer" },
+    { uid: "qa-customer", email: "qa.customer@example.com", role: "CUSTOMER", name: "QA Customer" },
     { uid: "qa-vendor", email: "qa.vendor@dreypella.test", role: "VENDOR", name: "QA Vendor" },
     { uid: "qa-ambassador", email: "qa.ambassador@dreypella.test", role: "AMBASSADOR", name: "QA Ambassador" },
     { uid: "qa-admin", email: "qa.admin@dreypella.test", role: "ADMIN", name: "QA Admin" },
