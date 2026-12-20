@@ -364,6 +364,15 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    match /vendorPayoutRequests/{requestId} {
+      // Payout bank details are visible only to the vendor who submitted the
+      // request and administrators. All creation and status changes are
+      // performed by authenticated server callables.
+      allow read: if isSignedIn()
+        && (resource.data.vendorId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
     match /vendorSettlementReferences/{referenceId} {
       allow read, create, update, delete: if false;
     }
