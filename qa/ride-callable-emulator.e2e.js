@@ -7,8 +7,8 @@ const PROJECT_ID = process.env.GCLOUD_PROJECT || "dreypella-ride-4";
 const AUTH_EMULATOR = process.env.FIREBASE_AUTH_EMULATOR_HOST || "127.0.0.1:9099";
 const FIRESTORE_EMULATOR = process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080";
 const FUNCTIONS_ORIGIN = process.env.FUNCTIONS_EMULATOR_ORIGIN || "http://127.0.0.1:5001";
-const CUSTOMER_EMAIL = "qa.customer@dreypella.test";
-const CUSTOMER_PASSWORD = "DreypellaE2E!2026";
+const CUSTOMER_EMAIL = "qa.customer@example.com";
+const CUSTOMER_PASSWORD = process.env.QA_TEST_PASSWORD;
 const API_KEY = process.env.FIREBASE_WEB_API_KEY || "emulator-test-api-key";
 
 admin.initializeApp({ projectId: PROJECT_ID });
@@ -96,7 +96,7 @@ async function main() {
     const marketplaceOrder = await callFunction("createMarketplaceOrder", idToken, {
         customerName: "QA Customer",
         customerPhone: "08000000000",
-        customerEmail: "qa.customer@dreypella.test",
+        customerEmail: "qa.customer@example.com",
         deliveryAddress: {
             address: "1 Test Road",
             city: "Ogbomoso",
