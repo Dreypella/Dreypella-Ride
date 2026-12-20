@@ -103,7 +103,9 @@ try {
             "notifyMarketplaceOrderUpdated",
             "notifyMarketplaceVendorFulfilmentUpdated",
             "notifyMarketplaceDeliveryJobUpdated",
-            "notifyWalletFundingCompleted"
+            "notifyWalletFundingCompleted",
+            "notifyDeliveryUpdated",
+            "notifyRideBookingUpdated"
         ]
     };
 
