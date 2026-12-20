@@ -1817,7 +1817,7 @@ exports.submitMarketplaceVendorApplication = onCall(async request => {
     const addressLine = cleanText(data.addressLine, "Business address", 250);
     const city = cleanText(data.city, "City", 100);
     const state = cleanText(data.state, "State", 100);
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new HttpsError("invalid-argument", "Enter a valid business email address.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpsError("invalid-argument", "Enter a valid business email address.");
 
     const now = FieldValue.serverTimestamp();
     const application = {
