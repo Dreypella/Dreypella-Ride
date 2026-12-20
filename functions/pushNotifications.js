@@ -2,6 +2,7 @@
 
 const crypto = require("crypto");
 const admin = require("./firebase-admin-compat");
+const { FieldValue } = require("firebase-admin/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 
@@ -29,8 +30,8 @@ exports.registerPushToken = onCall(async request => {
         userId: uid,
         token,
         platform: String(request.data?.platform || "web").slice(0, 20),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-        createdAt: admin.firestore.FieldValue.serverTimestamp()
+        updatedAt: FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp()
     }, { merge: true });
     return { success: true };
 });
@@ -109,7 +110,7 @@ async function createEventNotification(event, userId, type, title, message) {
             message: String(message).slice(0, 500),
             url: "./notifications.html",
             read: false,
-            createdAt: admin.firestore.FieldValue.serverTimestamp()
+            createdAt: FieldValue.serverTimestamp()
         });
     } catch (error) {
         if (error.code === 6 || error.code === "already-exists") return;
