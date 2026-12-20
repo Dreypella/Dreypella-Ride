@@ -1,4 +1,5 @@
 const admin = require("./firebase-admin-compat");
+const { FieldValue, Timestamp } = require("firebase-admin/firestore");
 const crypto = require("crypto");
 const { HttpsError } = require("firebase-functions/v2/https");
 
@@ -192,8 +193,8 @@ async function createMarketplaceOrder(data, context) {
             paymentStatus: "UNPAID",
             status: "PENDING_PAYMENT",
             orderStatus: "PENDING_PAYMENT",
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            createdAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp()
         };
 
         transaction.create(orderRef, orderData);
@@ -201,7 +202,7 @@ async function createMarketplaceOrder(data, context) {
             customerId: uid,
             orderId: orderRef.id,
             checkoutRequestId,
-            createdAt: admin.firestore.FieldValue.serverTimestamp()
+            createdAt: FieldValue.serverTimestamp()
         });
 
         return {
@@ -352,12 +353,12 @@ async function updateMarketplaceOrderStatus(data, context) {
             }
         }
 
-        const now = admin.firestore.Timestamp.now();
+        const now = Timestamp.now();
         const update = {
             status: requestedStatus,
             orderStatus: requestedStatus,
-            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-            statusHistory: admin.firestore.FieldValue.arrayUnion({
+            updatedAt: FieldValue.serverTimestamp(),
+            statusHistory: FieldValue.arrayUnion({
                 status: requestedStatus,
                 changedBy: uid,
                 changedAt: now,
@@ -370,7 +371,7 @@ async function updateMarketplaceOrderStatus(data, context) {
             if (order.paymentStatus === "PAID") {
                 update.paymentStatus = "REFUNDED";
                 update.refundedAmount = refundAmount;
-                update.refundedAt = admin.firestore.FieldValue.serverTimestamp();
+                update.refundedAt = FieldValue.serverTimestamp();
             }
         }
 
@@ -378,7 +379,7 @@ async function updateMarketplaceOrderStatus(data, context) {
             const balanceAfter = Math.round((balanceBefore + refundAmount) * 100) / 100;
             transaction.update(walletRef, {
                 availableBalance: balanceAfter,
-                updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                updatedAt: FieldValue.serverTimestamp()
             });
             transaction.create(refundRef, {
                 transactionId: `DR-MKT-REFUND-${orderId}`,
@@ -403,7 +404,7 @@ async function updateMarketplaceOrderStatus(data, context) {
                 transaction.update(entry.productRef, {
                     stockQuantity: restoredStock,
                     ...(entry.hasLegacyStock ? { stock: restoredStock } : {}),
-                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                    updatedAt: FieldValue.serverTimestamp()
                 });
             }
             transaction.create(restorationRef, {
@@ -514,7 +515,7 @@ async function recordVendorSettlement(data, context) {
             throw new HttpsError("failed-precondition", "This vendor earning is not awaiting settlement.");
         }
 
-        const now = admin.firestore.FieldValue.serverTimestamp();
+        const now = FieldValue.serverTimestamp();
         if (referenceSnapshot.exists && referenceSnapshot.data().earningId !== earningId) {
             throw new HttpsError("already-exists", "This bank transfer reference has already been used for another vendor settlement.");
         }

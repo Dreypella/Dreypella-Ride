@@ -1,6 +1,8 @@
 const admin =
     require("./firebase-admin-compat");
 
+const { Timestamp, FieldValue } = require("firebase-admin/firestore");
+
 const {
     db,
     generateTransactionReference
@@ -684,7 +686,7 @@ async function createRideBooking(
                         assignedSeats,
 
                   seatHoldExpiresAt:
-                      admin.firestore.Timestamp.fromDate(
+                      Timestamp.fromDate(
                           seatHoldExpiresAt
                       ),
 
@@ -706,14 +708,10 @@ async function createRideBooking(
                         "SCHEDULED_TRIP",
 
                     createdAt:
-                        admin.firestore
-                            .FieldValue
-                            .serverTimestamp(),
+                        FieldValue.serverTimestamp(),
 
                     updatedAt:
-                        admin.firestore
-                            .FieldValue
-                            .serverTimestamp()
+                        FieldValue.serverTimestamp()
 
                 };
 
@@ -749,13 +747,13 @@ async function createRideBooking(
                               userId: uid,
                               status: "HELD",
                               expiresAt:
-                                  admin.firestore.Timestamp.fromDate(
+                                  Timestamp.fromDate(
                                       seatHoldExpiresAt
                                   ),
                               createdAt:
-                                  admin.firestore.FieldValue.serverTimestamp(),
+                                  FieldValue.serverTimestamp(),
                               updatedAt:
-                                  admin.firestore.FieldValue.serverTimestamp()
+                                  FieldValue.serverTimestamp()
                           }
                       );
                   }
@@ -769,8 +767,8 @@ async function createRideBooking(
                     userId: uid,
                     checkoutRequestId,
                     bookingId: bookingRef.id,
-                    seatHoldExpiresAt: admin.firestore.Timestamp.fromDate(seatHoldExpiresAt),
-                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                    seatHoldExpiresAt: Timestamp.fromDate(seatHoldExpiresAt),
+                    updatedAt: FieldValue.serverTimestamp()
                 });
 
                 return {

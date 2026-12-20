@@ -1,4 +1,5 @@
 const admin = require("./firebase-admin-compat");
+const { FieldValue } = require("firebase-admin/firestore");
 
 const db = admin.firestore();
 
@@ -158,9 +159,7 @@ async function createCustomRideRequest(data, context) {
             "CUSTOM_REQUEST",
 
         createdAt:
-            admin.firestore
-                .FieldValue
-                .serverTimestamp()
+            FieldValue.serverTimestamp()
 
     });
 

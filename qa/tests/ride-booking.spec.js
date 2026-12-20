@@ -35,6 +35,21 @@ test.describe('Dreypella Ride — Ride Booking', () => {
     await expect(page.locator('.intro')).toContainText('available only to the customer who owns this paid booking');
   });
 
+  test('customer dashboard uses one shared mobile navigation system', async ({ page }) => {
+    await page.route('**/customer-dashboard.js', route => route.abort());
+    await page.route('**/auth-guard.js', route => route.abort());
+    const response = await page.goto('./customer-dashboard.html', { waitUntil: 'domcontentloaded' });
+    expect(response).not.toBeNull();
+    expect(response.status()).toBeLessThan(400);
+    await expect(page.locator('#appBottomNav')).toHaveCount(1);
+    await expect(page.locator('nav.bottom-nav')).toHaveCount(0);
+    for (const href of ['customer-dashboard.html', 'ride.html', 'delivery.html', 'customer-orders.html', 'customer-wallet.html']) {
+      await expect(page.locator('#appBottomNav a[href="' + href + '"]')).toHaveCount(1);
+    }
+    await expect(page.locator('.side-nav a[href="marketplace.html"]')).toHaveCount(1);
+    await expect(page.locator('.side-nav a[href="profile.html"]')).toHaveCount(1);
+  });
+
   test('customer dashboard exposes a shareable referral code control', async ({ page }) => {
     await page.route('**/customer-dashboard.js', route => route.abort());
     await page.route('**/auth-guard.js', route => route.abort());

@@ -1661,17 +1661,24 @@ async function submitBooking(event) {
         ) {
 
             const functions =
-                firebase.functions();
+                firebase.app().functions("us-central1");
 
             const createRideBooking =
                 functions.httpsCallable(
                     "createRideBooking"
                 );
 
-            let checkoutRequestId = sessionStorage.getItem("dreypellaRideBookingRequestId");
+            const selectedGroupId = tripGroup ? tripGroup.value : "";
+            const requestStorageKey =
+                "dreypellaRideBookingRequestId:" +
+                selectedTripData.id +
+                ":" +
+                (selectedGroupId || "DEFAULT");
+
+            let checkoutRequestId = sessionStorage.getItem(requestStorageKey);
             if (!checkoutRequestId) {
                 checkoutRequestId = "ride-" + Date.now() + "-" + Math.random().toString(36).slice(2, 14);
-                sessionStorage.setItem("dreypellaRideBookingRequestId", checkoutRequestId);
+                sessionStorage.setItem(requestStorageKey, checkoutRequestId);
             }
 
             const result =
@@ -1683,9 +1690,7 @@ async function submitBooking(event) {
                         selectedTripData.id,
 
                     groupId:
-                        tripGroup
-                            ? tripGroup.value
-                            : "",
+                        selectedGroupId,
 
                     passengerName:
                         name,
@@ -1746,7 +1751,7 @@ async function submitBooking(event) {
          */
 
         const functions =
-            firebase.functions();
+            firebase.app().functions("us-central1");
 
         const createCustomRideRequest =
             functions.httpsCallable(
@@ -1811,15 +1816,37 @@ async function submitBooking(event) {
     }
     catch(error) {
 
-        console.error(
-            "Booking error:",
-            error
-        );
+        const callableCode = String(error && error.code || "")
+            .replace(/^functions\//, "")
+            .toLowerCase();
+
+        console.error("Ride booking submission failed", {
+            code: callableCode || "unknown",
+            message: error && error.message || "No error message returned",
+            details: error && error.details || null,
+            selectedTripId: selectedTripData && selectedTripData.id || null,
+            hasAuthenticatedUser: Boolean(auth.currentUser)
+        }, error);
+
+        const bookingErrorMessages = {
+            unauthenticated: "Your session has expired. Please sign in again before booking.",
+            "permission-denied": "Your account is not permitted to complete this booking. Please contact support.",
+            "not-found": "This trip could not be found. Refresh the trip list and try again.",
+            "failed-precondition": "This trip or seat selection is no longer available. Please check availability again.",
+            "resource-exhausted": "This trip is receiving too many requests. Please wait a moment and try again.",
+            unavailable: "The booking service is temporarily unavailable. Please try again shortly.",
+            "deadline-exceeded": "The booking request took too long. Please try again.",
+            internal: "The booking service encountered an error. Your request was not confirmed. Please try again or contact support."
+        };
+
+        const userMessage = bookingErrorMessages[callableCode] ||
+            (error && error.message && !/^internal$/i.test(error.message)
+                ? error.message
+                : "We could not complete your ride booking. Please try again.");
 
         showMessage(
             bookingMessage,
-            error.message ||
-            "Unable to submit your request. Please try again.",
+            userMessage,
             "error"
         );
 

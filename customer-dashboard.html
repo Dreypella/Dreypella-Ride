@@ -192,9 +192,19 @@
                 </div>
                 <div class="referral-code-row">
                     <strong id="myReferralCode">Loading...</strong>
-                    <button type="button" id="copyReferralCode">Copy code</button>
+                    <button type="button" id="copyReferralCode" disabled>Copy code</button>
+                </div>
+                <div class="referral-code-row">
+                    <input id="myReferralLink" type="url" readonly aria-label="Your referral link" placeholder="Preparing your referral link">
+                    <button type="button" id="copyReferralLink" disabled>Copy referral link</button>
+                    <a id="shareReferralWhatsApp" href="#" target="_blank" rel="noopener" aria-disabled="true">Share on WhatsApp</a>
                 </div>
                 <p id="referralMessage" class="referral-message" aria-live="polite"></p>
+                <div class="customer-referral-history">
+                    <h3>Your referred sign-ups</h3>
+                    <p id="customerReferralCount">Loading referral activity...</p>
+                    <div id="customerReferralRows" aria-live="polite"></div>
+                </div>
             </section>
 
             <!-- QUICK ACTIONS -->
@@ -465,52 +475,7 @@
 </div>
 
 
-<!-- MOBILE BOTTOM NAV -->
-
-<nav class="bottom-nav">
-
-    <a
-        href="customer-dashboard.html"
-        class="bottom-link active"
-    >
-        <span>⌂</span>
-        <small>Home</small>
-    </a>
-
-    <a
-        href="ride.html"
-        class="bottom-link"
-    >
-        <span>🚐</span>
-        <small>Ride</small>
-    </a>
-
-    <a
-        href="delivery.html"
-        class="bottom-link"
-    >
-        <span>📦</span>
-        <small>Delivery</small>
-    </a>
-
-    <a
-        href="customer-wallet.html"
-        class="bottom-link"
-    >
-        <span>₦</span>
-        <small>Wallet</small>
-    </a>
-
-    <a
-        href="profile.html"
-        class="bottom-link"
-    >
-        <span>👤</span>
-        <small>Account</small>
-    </a>
-
-</nav>
-
+<!-- Shared responsive navigation is injected by app-shell.js. -->
 
 <!-- FIREBASE -->
 

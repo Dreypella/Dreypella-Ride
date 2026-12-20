@@ -2857,17 +2857,12 @@ function showFormMessage(
    LOGOUT
    ===================================================== */
 
-logoutButton.addEventListener(
-    "click",
-    async function() {
-
+if (logoutButton) {
+    logoutButton.addEventListener("click", async function() {
         await auth.signOut();
-
-        window.location.href =
-            "login.html";
-
-    }
-);
+        window.location.href = "login.html";
+    });
+}
 
 
 

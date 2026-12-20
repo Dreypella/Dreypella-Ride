@@ -1,6 +1,7 @@
 "use strict";
 
 const admin = require("./firebase-admin-compat");
+const { FieldValue } = require("firebase-admin/firestore");
 const db = admin.firestore();
 
 function createReferralCode(uid) {
@@ -68,7 +69,7 @@ async function ensureReferralCode(data, context) {
             throw new Error("A referral code conflict was detected.");
         }
 
-        const now = admin.firestore.FieldValue.serverTimestamp();
+        const now = FieldValue.serverTimestamp();
         const userUpdates = { updatedAt: now };
 
         if (existingCode !== code) userUpdates.referralCode = code;

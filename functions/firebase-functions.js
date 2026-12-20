@@ -715,10 +715,15 @@ exports.createRideBooking =
                 );
             }
             catch(error) {
-                console.error(
-                    "Ride booking error:",
-                    error
-                );
+                console.error("Ride booking callable failed", {
+                    uid: request.auth && request.auth.uid || null,
+                    tripId: request.data && request.data.tripId || null,
+                    groupId: request.data && request.data.groupId || null,
+                    checkoutRequestId: request.data && request.data.checkoutRequestId || null,
+                    errorCode: error && error.code || null,
+                    errorName: error && error.name || null,
+                    errorMessage: error && error.message || "Unknown ride booking error"
+                }, error);
 
                 throw toCallableError(error, "Unable to create ride booking.");
             }
@@ -742,10 +747,15 @@ exports.createCustomRideRequest =
             }
             catch(error) {
 
-                console.error(
-                    "Custom ride request error:",
-                    error
-                );
+                console.error("Custom ride request callable failed", {
+                    uid: request.auth && request.auth.uid || null,
+                    fromCity: request.data && request.data.fromCity || null,
+                    toCity: request.data && request.data.toCity || null,
+                    seats: request.data && request.data.seats || null,
+                    errorCode: error && error.code || null,
+                    errorName: error && error.name || null,
+                    errorMessage: error && error.message || "Unknown custom ride request error"
+                }, error);
 
                 throw toCallableError(error, "Unable to submit ride request.");
 

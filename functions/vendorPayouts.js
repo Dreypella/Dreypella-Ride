@@ -1,6 +1,7 @@
 "use strict";
 
 const admin = require("./firebase-admin-compat");
+const { FieldValue } = require("firebase-admin/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { PAYSTACK_SECRET_KEY } = require("./paystack");
 const PAYSTACK_OPTIONS = { secrets: [PAYSTACK_SECRET_KEY] };
@@ -33,7 +34,7 @@ exports.requestVendorPayout = onCall(PAYSTACK_OPTIONS, async request => {
     const accountName = String(data.accountName || "").trim();
 
     if (!earningId || earningId.includes("/") || !bankCode ||
-        !/^\\d{10}$/.test(accountNumber) || !accountName) {
+        !/^\d{10}$/.test(accountNumber) || !accountName) {
         throw new HttpsError("invalid-argument", "Select a bank and provide a verified 10-digit account before requesting payout.");
     }
 
@@ -81,7 +82,7 @@ exports.requestVendorPayout = onCall(PAYSTACK_OPTIONS, async request => {
             String(earning.status || "").toUpperCase() !== "PENDING_SETTLEMENT") {
             throw new HttpsError("failed-precondition", "This earning is not currently eligible for payout.");
         }
-        const now = admin.firestore.FieldValue.serverTimestamp();
+        const now = FieldValue.serverTimestamp();
         const requestData = {
             requestId: requestRef.id,
             earningId,
@@ -140,8 +141,8 @@ exports.approveVendorPayoutRequest = onCall(async request => {
         transaction.update(payoutRef, {
             status: "PROCESSING",
             processingBy: uid,
-            processingAt: admin.firestore.FieldValue.serverTimestamp(),
-            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            processingAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp()
         });
         return { ...current, alreadyProcessed: false };
     });
@@ -160,9 +161,9 @@ exports.approveVendorPayoutRequest = onCall(async request => {
             if (latest.exists && latest.data().status === "PROCESSING" && latest.data().processingBy === uid) {
                 transaction.update(payoutRef, {
                     status: "PENDING",
-                    processingBy: admin.firestore.FieldValue.delete(),
-                    processingAt: admin.firestore.FieldValue.delete(),
-                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                    processingBy: FieldValue.delete(),
+                    processingAt: FieldValue.delete(),
+                    updatedAt: FieldValue.serverTimestamp()
                 });
             }
         });
@@ -173,10 +174,10 @@ exports.approveVendorPayoutRequest = onCall(async request => {
         status: "COMPLETED",
         bankTransferReference,
         settledBy: uid,
-        settledAt: admin.firestore.FieldValue.serverTimestamp(),
-        processingBy: admin.firestore.FieldValue.delete(),
-        processingAt: admin.firestore.FieldValue.delete(),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        settledAt: FieldValue.serverTimestamp(),
+        processingBy: FieldValue.delete(),
+        processingAt: FieldValue.delete(),
+        updatedAt: FieldValue.serverTimestamp()
     });
     const auditRef = db.collection("adminAuditLogs").doc();
     const notificationRef = db.collection("notifications").doc();
@@ -189,7 +190,7 @@ exports.approveVendorPayoutRequest = onCall(async request => {
         earningId: payout.earningId,
         amount: payout.amount,
         bankTransferReference,
-        createdAt: admin.firestore.FieldValue.serverTimestamp()
+        createdAt: FieldValue.serverTimestamp()
     });
     auditAndNotice.create(notificationRef, {
         userId: payout.vendorId,
@@ -197,7 +198,7 @@ exports.approveVendorPayoutRequest = onCall(async request => {
         title: "Vendor payout completed",
         message: "Your vendor payout of NGN " + Number(payout.amount).toFixed(2) + " has been recorded as paid.",
         read: false,
-        createdAt: admin.firestore.FieldValue.serverTimestamp()
+        createdAt: FieldValue.serverTimestamp()
     });
     try {
         await auditAndNotice.commit();
@@ -223,8 +224,8 @@ exports.declineVendorPayoutRequest = onCall(async request => {
             status: "DECLINED",
             adminNote: note,
             declinedBy: uid,
-            declinedAt: admin.firestore.FieldValue.serverTimestamp(),
-            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            declinedAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp()
         });
         const auditRef = db.collection("adminAuditLogs").doc();
         const notificationRef = db.collection("notifications").doc();
@@ -236,7 +237,7 @@ exports.declineVendorPayoutRequest = onCall(async request => {
             earningId: snapshot.data().earningId,
             amount: snapshot.data().amount,
             note,
-            createdAt: admin.firestore.FieldValue.serverTimestamp()
+            createdAt: FieldValue.serverTimestamp()
         });
         transaction.create(notificationRef, {
             userId: snapshot.data().vendorId,
@@ -244,7 +245,7 @@ exports.declineVendorPayoutRequest = onCall(async request => {
             title: "Vendor payout request declined",
             message: note || "Your vendor payout request was declined. Please contact Dreypella support if you need clarification.",
             read: false,
-            createdAt: admin.firestore.FieldValue.serverTimestamp()
+            createdAt: FieldValue.serverTimestamp()
         });
         return { success: true };
     });

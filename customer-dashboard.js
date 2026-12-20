@@ -487,6 +487,32 @@ document.addEventListener("DOMContentLoaded", function () {
             }
             codeElement.textContent = code || "Code not available";
             copyButton.disabled = !code;
+            const linkInput = document.getElementById("myReferralLink");
+            const copyLinkButton = document.getElementById("copyReferralLink");
+            const whatsappButton = document.getElementById("shareReferralWhatsApp");
+            const referralRows = document.getElementById("customerReferralRows");
+            const referralCount = document.getElementById("customerReferralCount");
+            if (code && linkInput && copyLinkButton) {
+                const referralUrl = new URL("register.html", window.location.href);
+                referralUrl.searchParams.set("role", "CUSTOMER");
+                referralUrl.searchParams.set("ref", code);
+                linkInput.value = referralUrl.href;
+                copyLinkButton.disabled = false;
+                copyLinkButton.onclick = async function () {
+                    try {
+                        await navigator.clipboard.writeText(referralUrl.href);
+                        message.textContent = "Referral link copied. Share it with friends.";
+                    } catch (error) {
+                        linkInput.focus();
+                        linkInput.select();
+                        message.textContent = "Select and copy your referral link.";
+                    }
+                };
+                if (whatsappButton) {
+                    whatsappButton.href = "https://wa.me/?text=" + encodeURIComponent("Join Dreypella Ride using my referral link: " + referralUrl.href);
+                    whatsappButton.setAttribute("aria-disabled", "false");
+                }
+            }
             copyButton.onclick = async function () {
                 try {
                     await navigator.clipboard.writeText(code);
@@ -495,6 +521,27 @@ document.addEventListener("DOMContentLoaded", function () {
                     message.textContent = "Copy is unavailable on this browser. Select the code to copy it.";
                 }
             };
+            if (referralRows && referralCount) {
+                try {
+                    const referralSnapshot = await db.collection("referrals").where("referrerUserId", "==", user.uid).get();
+                    const referrals = referralSnapshot.docs.map(function(doc) { return doc.data(); });
+                    referrals.sort(function(a, b) {
+                        const at = a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0;
+                        const bt = b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0;
+                        return bt - at;
+                    });
+                    referralCount.textContent = referrals.length + " referred sign-up" + (referrals.length === 1 ? "" : "s");
+                    referralRows.innerHTML = referrals.length ? referrals.map(function(item) {
+                        const date = item.createdAt && item.createdAt.toDate ? item.createdAt.toDate().toLocaleDateString("en-NG") : "Recently";
+                        const role = String(item.referredRole || "CUSTOMER").replace(/_/g, " ");
+                        const status = String(item.status || "PENDING").replace(/_/g, " ");
+                        return "<div class='customer-referral-row'><span>" + escapeHTML(date) + "</span><span>" + escapeHTML(role) + "</span><strong>" + escapeHTML(status) + "</strong></div>";
+                    }).join("") : "<p>No sign-ups yet. Share your referral link to invite friends.</p>";
+                } catch (referralError) {
+                    console.error("Customer referral history error:", referralError);
+                    referralCount.textContent = "Referral history is temporarily unavailable.";
+                }
+            }
         } catch (error) {
             console.error("Referral code load error:", error);
             codeElement.textContent = "Unable to load code";

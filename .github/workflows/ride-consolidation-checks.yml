@@ -54,12 +54,12 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: functions/package-lock.json
 
       - name: Refresh compatible production dependency lock entries
-        run: npm audit fix --package-lock-only || npm audit --omit=dev --audit-level=high
+        run: npm install --package-lock-only --ignore-scripts
         working-directory: functions
 
       - name: Install Functions dependencies
@@ -114,18 +114,28 @@ jobs:
           cat /tmp/dreypella-preview.log
           exit 1
 
-      - name: Start Firebase Auth and Firestore emulators for authenticated browser tests
+      - name: Start Firebase Auth, Firestore and Functions emulators for authenticated tests
         run: |
-          npx --yes firebase-tools emulators:start --only auth,firestore --project dreypella-ride-4 > /tmp/dreypella-auth-e2e-emulators.log 2>&1 &
+          umask 077
+          printf 'PAYSTACK_SECRET_KEY=%s\n' "$PAYSTACK_TEST_SECRET_KEY" > functions/.secret.local
+          npx --yes firebase-tools emulators:start --only auth,firestore,functions --project dreypella-ride-4 > /tmp/dreypella-auth-e2e-emulators.log 2>&1 &
           echo $! > /tmp/dreypella-auth-e2e-emulators.pid
-          for attempt in {1..40}; do
-            if curl -fsS http://127.0.0.1:9099/emulator/v1/projects/dreypella-ride-4/config > /dev/null && curl -fsS http://127.0.0.1:8080/ > /dev/null; then
+          for attempt in {1..60}; do
+            if curl -fsS http://127.0.0.1:9099/emulator/v1/projects/dreypella-ride-4/config > /dev/null && curl -fsS http://127.0.0.1:8080/ > /dev/null && timeout 1 bash -c '</dev/tcp/127.0.0.1/5001' 2>/dev/null; then
               exit 0
             fi
             sleep 2
           done
           cat /tmp/dreypella-auth-e2e-emulators.log
           exit 1
+        env:
+          PAYSTACK_TEST_SECRET_KEY: ${{ secrets.PAYSTACK_TEST_SECRET_KEY }}
+
+      - name: Generate isolated QA account password
+        run: |
+          QA_TEST_PASSWORD="$(openssl rand -base64 32)"
+          echo "::add-mask::$QA_TEST_PASSWORD"
+          echo "QA_TEST_PASSWORD=$QA_TEST_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Seed verified role accounts in Auth and Firestore emulators
         run: node qa/seed-authenticated-role-users.js
@@ -133,6 +143,23 @@ jobs:
           GCLOUD_PROJECT: dreypella-ride-4
           FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+          QA_TEST_PASSWORD: ${{ env.QA_TEST_PASSWORD }}
+
+      - name: Exercise authenticated ride callables and Paystack test checkout
+        run: node qa/ride-callable-emulator.e2e.js
+        env:
+          GCLOUD_PROJECT: dreypella-ride-4
+          FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+          PAYSTACK_TEST_SECRET_KEY: ${{ secrets.PAYSTACK_TEST_SECRET_KEY }}
+          QA_TEST_PASSWORD: ${{ env.QA_TEST_PASSWORD }}
+
+      - name: Print Functions emulator diagnostics after a failed authenticated test
+        if: failure()
+        run: |
+          if [ -f /tmp/dreypella-auth-e2e-emulators.log ]; then
+            tail -n 300 /tmp/dreypella-auth-e2e-emulators.log
+          fi
 
       - name: Run Playwright browser tests
         run: npm test
@@ -140,6 +167,7 @@ jobs:
         env:
           CI: "true"
           BASE_URL: http://127.0.0.1:4173/
+          QA_TEST_PASSWORD: ${{ env.QA_TEST_PASSWORD }}
 
       - name: Stop Firebase Auth and Firestore emulators
         if: always()
@@ -150,7 +178,7 @@ jobs:
 
       - name: Audit production Functions dependencies
         working-directory: functions
-        run: npm audit --omit=dev --audit-level=high
+        run: npm audit --omit=dev --audit-level=moderate
 
       - name: Commit validated Functions lockfile updates
         if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -159,6 +187,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           cp functions/package-lock.json "$RUNNER_TEMP/functions-package-lock.json"
+          git restore -- functions/package-lock.json
           git fetch origin "$HEAD_REF"
           git checkout -B lockfile-refresh "origin/$HEAD_REF"
           cp "$RUNNER_TEMP/functions-package-lock.json" functions/package-lock.json

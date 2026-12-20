@@ -7,10 +7,10 @@ admin.initializeApp({ projectId });
 
 const auth = admin.auth();
 const db = admin.firestore();
-const password = "DreypellaE2E!2026";
+const password = process.env.QA_TEST_PASSWORD;
 
 const accounts = [
-    { uid: "qa-customer", email: "qa.customer@dreypella.test", role: "CUSTOMER", name: "QA Customer" },
+    { uid: "qa-customer", email: "qa.customer@example.com", role: "CUSTOMER", name: "QA Customer" },
     { uid: "qa-vendor", email: "qa.vendor@dreypella.test", role: "VENDOR", name: "QA Vendor" },
     { uid: "qa-ambassador", email: "qa.ambassador@dreypella.test", role: "AMBASSADOR", name: "QA Ambassador" },
     { uid: "qa-admin", email: "qa.admin@dreypella.test", role: "ADMIN", name: "QA Admin" },
@@ -82,6 +82,31 @@ async function main() {
         latitude: 6.5,
         longitude: 3.3,
         lastUpdated: admin.firestore.Timestamp.now()
+    }, { merge: true });
+
+    await db.collection("settings").doc("pricing").set({
+        baseDeliveryFare: 100,
+        pricePerKm: 150,
+        minimumDeliveryFee: 150,
+        maximumDeliveryFee: 50000,
+        extraWeightPerKg: 0,
+        mediumPackageFee: 0,
+        largePackageFee: 0,
+        walkerDifferencePercentage: 0,
+        bicyclistDifferencePercentage: 0,
+        riderDifferencePercentage: 0,
+        vehicleDifferencePercentage: 0,
+        partnerPercentage: 65,
+        platformPercentage: 35
+    }, { merge: true });
+
+    await db.collection("products").doc("qa-marketplace-product").set({
+        vendorId: "qa-vendor",
+        status: "APPROVED",
+        name: "QA Marketplace Product",
+        category: "General",
+        vendorPrice: 1000,
+        stockQuantity: 5
     }, { merge: true });
 
     await db.collection("wallets").doc("qa-customer").set({

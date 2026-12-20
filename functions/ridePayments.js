@@ -1,6 +1,8 @@
 const admin =
     require("./firebase-admin-compat");
 
+const { FieldValue, Timestamp } = require("firebase-admin/firestore");
+
 const {
     db,
     money,
@@ -191,14 +193,10 @@ async function initializeRidePayment(
             null,
 
         createdAt:
-            admin.firestore
-                .FieldValue
-                .serverTimestamp(),
+            FieldValue.serverTimestamp(),
 
         updatedAt:
-            admin.firestore
-                .FieldValue
-                .serverTimestamp()
+            FieldValue.serverTimestamp()
 
     });
 
@@ -269,9 +267,7 @@ async function initializeRidePayment(
                 null,
 
             updatedAt:
-                admin.firestore
-                    .FieldValue
-                    .serverTimestamp()
+                FieldValue.serverTimestamp()
 
         });
 
@@ -307,9 +303,7 @@ async function initializeRidePayment(
                 "Payment initialization failed.",
 
             updatedAt:
-                admin.firestore
-                    .FieldValue
-                    .serverTimestamp()
+                FieldValue.serverTimestamp()
 
         });
 
@@ -615,14 +609,10 @@ async function verifyRidePayment(
                                 null,
 
                             paidAt:
-                                admin.firestore
-                                    .FieldValue
-                                    .serverTimestamp(),
+                                FieldValue.serverTimestamp(),
 
                             updatedAt:
-                                admin.firestore
-                                    .FieldValue
-                                    .serverTimestamp()
+                                FieldValue.serverTimestamp()
 
                         }
                     );
@@ -906,9 +896,7 @@ async function verifyRidePayment(
                 }
 
                 const now =
-                    admin.firestore
-                        .Timestamp
-                        .now();
+                    Timestamp.now();
 
                 for (
                     const item
@@ -1081,9 +1069,7 @@ async function verifyRidePayment(
                             tripAvailableSeats,
 
                         updatedAt:
-                            admin.firestore
-                                .FieldValue
-                                .serverTimestamp()
+                            FieldValue.serverTimestamp()
                     }
                 );
 
@@ -1117,17 +1103,13 @@ async function verifyRidePayment(
                             null,
 
                         paidAt:
-                            admin.firestore
-                                .FieldValue
-                                .serverTimestamp(),
+                            FieldValue.serverTimestamp(),
 
                         status:
                             "CONFIRMED",
 
                         updatedAt:
-                            admin.firestore
-                                .FieldValue
-                                .serverTimestamp()
+                            FieldValue.serverTimestamp()
 
                     }
                 );
@@ -1151,14 +1133,10 @@ async function verifyRidePayment(
                             null,
 
                         paidAt:
-                            admin.firestore
-                                .FieldValue
-                                .serverTimestamp(),
+                            FieldValue.serverTimestamp(),
 
                         updatedAt:
-                            admin.firestore
-                                .FieldValue
-                                .serverTimestamp()
+                            FieldValue.serverTimestamp()
 
                     }
                 );
