@@ -43,9 +43,11 @@ test.describe('Dreypella Ride — Ride Booking', () => {
     expect(response.status()).toBeLessThan(400);
     await expect(page.locator('#appBottomNav')).toHaveCount(1);
     await expect(page.locator('nav.bottom-nav')).toHaveCount(0);
-    for (const href of ['ride.html', 'delivery.html', 'marketplace.html', 'customer-wallet.html', 'profile.html']) {
+    for (const href of ['customer-dashboard.html', 'ride.html', 'delivery.html', 'customer-orders.html', 'customer-wallet.html']) {
       await expect(page.locator('#appBottomNav a[href="' + href + '"]')).toHaveCount(1);
     }
+    await expect(page.locator('.side-nav a[href="marketplace.html"]')).toHaveCount(1);
+    await expect(page.locator('.side-nav a[href="profile.html"]')).toHaveCount(1);
   });
 
   test('customer dashboard exposes a shareable referral code control', async ({ page }) => {
