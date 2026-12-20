@@ -75,9 +75,6 @@ exports.sendPushForNotification = onDocumentCreated("notifications/{notification
             tokens,
             notification: { title, body },
             data,
-            webpush: {
-                fcmOptions: { link: data.url }
-            }
         });
         const deletions = [];
         response.responses.forEach((result, index) => {
