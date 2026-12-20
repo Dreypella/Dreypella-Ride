@@ -3,7 +3,7 @@
 const crypto = require("crypto");
 const admin = require("./firebase-admin-compat");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
-const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 
 const db = admin.firestore();
 
@@ -88,5 +88,156 @@ exports.sendPushForNotification = onDocumentCreated("notifications/{notification
         });
         await Promise.all(deletions);
     }
+    return null;
+});
+
+
+function notificationId(eventId, userId, type) {
+    return crypto.createHash("sha256")
+        .update(String(eventId) + "|" + String(userId) + "|" + String(type))
+        .digest("hex");
+}
+
+async function createEventNotification(event, userId, type, title, message) {
+    if (!userId) return;
+    const ref = db.collection("notifications").doc(notificationId(event.id, userId, type));
+    await ref.set({
+        userId: String(userId),
+        type: String(type).slice(0, 80),
+        title: String(title).slice(0, 120),
+        message: String(message).slice(0, 500),
+        url: "./notifications.html",
+        read: false,
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+    }, { merge: false });
+}
+
+async function notifyMany(event, userIds, type, title, message) {
+    const ids = [...new Set((userIds || []).filter(Boolean).map(String))];
+    await Promise.all(ids.map(uid => createEventNotification(event, uid, type, title, message)));
+}
+
+function marketplaceVendorIds(order) {
+    const ids = Array.isArray(order.vendorIds) ? order.vendorIds : [];
+    if (order.vendorId) ids.push(order.vendorId);
+    return [...new Set(ids.filter(Boolean).map(String))];
+}
+
+exports.notifyMarketplaceOrderCreated = onDocumentCreated("marketplaceOrders/{orderId}", async event => {
+    const order = event.data?.data();
+    if (!order) return null;
+    const reference = String(order.orderReference || event.params.orderId);
+    const vendors = marketplaceVendorIds(order);
+    await Promise.all([
+        notifyMany(event, vendors, "MARKETPLACE_ORDER_RECEIVED", "New Marketplace order",
+            "Order " + reference + " is waiting for your fulfilment confirmation."),
+        createEventNotification(event, order.customerId, "MARKETPLACE_ORDER_RECEIVED", "Order received",
+            "Your Marketplace order " + reference + " has been received.")
+    ]);
+    return null;
+});
+
+exports.notifyMarketplaceOrderUpdated = onDocumentUpdated("marketplaceOrders/{orderId}", async event => {
+    const before = event.data?.before.data() || {};
+    const after = event.data?.after.data() || {};
+    const reference = String(after.orderReference || event.params.orderId);
+    const vendors = marketplaceVendorIds(after);
+
+    if (before.paymentStatus !== after.paymentStatus && String(after.paymentStatus || "").toUpperCase() === "PAID") {
+        await Promise.all([
+            createEventNotification(event, after.customerId, "MARKETPLACE_PAYMENT_CONFIRMED", "Marketplace payment confirmed",
+                "Payment for order " + reference + " has been verified."),
+            notifyMany(event, vendors, "MARKETPLACE_PAYMENT_CONFIRMED", "Order payment confirmed",
+                "Payment for order " + reference + " has been verified. Continue fulfilment.")
+        ]);
+        return null;
+    }
+
+    const status = String(after.orderStatus || after.status || "").toUpperCase();
+    const previousStatus = String(before.orderStatus || before.status || "").toUpperCase();
+    if (status === previousStatus) return null;
+
+    const messages = {
+        "CONFIRMED": ["Order confirmed", "The vendor has confirmed order " + reference + "."],
+        "VENDOR_UNAVAILABLE": ["Order update", "A vendor cannot fulfil part of order " + reference + ". Please check the order status."],
+        "PENDING_PAYMENT": ["Delivery quote ready", "The delivery quote for order " + reference + " has been accepted. Complete payment to continue."],
+        "CANCELLED": ["Order cancelled", "Order " + reference + " has been cancelled."],
+        "REFUNDED": ["Order refunded", "A refund has been recorded for order " + reference + "."]
+    };
+    const notice = messages[status];
+    if (notice) {
+        await createEventNotification(event, after.customerId, "MARKETPLACE_ORDER_" + status, notice[0], notice[1]);
+    }
+    return null;
+});
+
+exports.notifyMarketplaceVendorFulfilmentUpdated = onDocumentUpdated(
+    "marketplaceOrders/{orderId}/vendorFulfilments/{vendorId}",
+    async event => {
+        const before = event.data?.before.data() || {};
+        const after = event.data?.after.data() || {};
+        const status = String(after.status || "").toUpperCase();
+        if (status === String(before.status || "").toUpperCase()) return null;
+        if (!["READY", "UNAVAILABLE"].includes(status)) return null;
+
+        const orderSnapshot = await db.collection("marketplaceOrders").doc(event.params.orderId).get();
+        if (!orderSnapshot.exists) return null;
+        const order = orderSnapshot.data() || {};
+        const reference = String(order.orderReference || event.params.orderId);
+        const ready = status === "READY";
+        await createEventNotification(
+            event,
+            order.customerId,
+            "VENDOR_FULFILMENT_" + status,
+            ready ? "Vendor confirmed your items" : "Vendor item unavailable",
+            ready
+                ? "A vendor has confirmed fulfilment for order " + reference + "."
+                : "A vendor marked an item unavailable for order " + reference + ". Check your order for updates."
+        );
+        return null;
+    }
+);
+
+exports.notifyMarketplaceDeliveryJobUpdated = onDocumentUpdated("marketplaceDeliveryJobs/{jobId}", async event => {
+    const before = event.data?.before.data() || {};
+    const after = event.data?.after.data() || {};
+    const reference = String(after.orderReference || after.orderId || event.params.jobId);
+    const recipients = [after.customerId, after.assignedPartnerId, ...(Array.isArray(after.vendorIds) ? after.vendorIds : [])];
+
+    if (before.assignedPartnerId !== after.assignedPartnerId && after.assignedPartnerId) {
+        await Promise.all([
+            createEventNotification(event, after.assignedPartnerId, "MARKETPLACE_DELIVERY_ASSIGNED", "New delivery assigned",
+                "You have been assigned Marketplace delivery " + reference + "."),
+            createEventNotification(event, after.customerId, "MARKETPLACE_PARTNER_ASSIGNED", "Delivery partner assigned",
+                "A delivery partner has been assigned to order " + reference + ".")
+        ]);
+    }
+
+    const status = String(after.status || "").toUpperCase();
+    const previousStatus = String(before.status || "").toUpperCase();
+    if (status !== previousStatus && status === "IN_TRANSIT") {
+        await createEventNotification(event, after.customerId, "MARKETPLACE_DELIVERY_IN_TRANSIT", "Your order is on the way",
+            "Marketplace order " + reference + " is now in transit.");
+    }
+    if (status !== previousStatus && status === "COMPLETED") {
+        await notifyMany(event, recipients, "MARKETPLACE_DELIVERY_COMPLETED", "Marketplace delivery completed",
+            "Marketplace delivery " + reference + " has been completed.");
+    }
+    return null;
+});
+
+exports.notifyWalletFundingCompleted = onDocumentUpdated("walletFundings/{fundingId}", async event => {
+    const before = event.data?.before.data() || {};
+    const after = event.data?.after.data() || {};
+    if (String(before.status || "").toUpperCase() === "COMPLETED" ||
+        String(after.status || "").toUpperCase() !== "COMPLETED") return null;
+    const amount = Number(after.amount || 0);
+    await createEventNotification(
+        event,
+        after.userId,
+        "WALLET_FUNDING_COMPLETED",
+        "Wallet funding successful",
+        "Your wallet has been credited with NGN " + amount.toFixed(2) + "."
+    );
     return null;
 });
