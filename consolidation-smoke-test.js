@@ -106,7 +106,8 @@ try {
             "notifyWalletFundingCompleted",
             "notifyDeliveryUpdated",
             "notifyRideBookingUpdated",
-            "notifyReferralCreated"
+            "notifyReferralCreated",
+            "notifyAdminOfVendorPayoutRequest"
         ]
     };
 
