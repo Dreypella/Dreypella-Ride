@@ -98,7 +98,12 @@ try {
         pushNotifications: [
             "registerPushToken",
             "removePushToken",
-            "sendPushForNotification"
+            "sendPushForNotification",
+            "notifyMarketplaceOrderCreated",
+            "notifyMarketplaceOrderUpdated",
+            "notifyMarketplaceVendorFulfilmentUpdated",
+            "notifyMarketplaceDeliveryJobUpdated",
+            "notifyWalletFundingCompleted"
         ]
     };
 
