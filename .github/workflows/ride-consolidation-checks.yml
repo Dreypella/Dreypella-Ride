@@ -59,7 +59,7 @@ jobs:
           cache-dependency-path: functions/package-lock.json
 
       - name: Refresh compatible production dependency lock entries
-        run: npm audit fix --package-lock-only || npm audit --omit=dev --audit-level=high
+        run: npm install --package-lock-only --ignore-scripts
         working-directory: functions
 
       - name: Install Functions dependencies
@@ -175,7 +175,7 @@ jobs:
 
       - name: Audit production Functions dependencies
         working-directory: functions
-        run: npm audit --omit=dev --audit-level=high
+        run: npm audit --omit=dev --audit-level=moderate
 
       - name: Commit validated Functions lockfile updates
         if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
