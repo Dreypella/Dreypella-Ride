@@ -116,6 +116,8 @@ jobs:
 
       - name: Start Firebase Auth, Firestore and Functions emulators for authenticated tests
         run: |
+          umask 077
+          printf 'PAYSTACK_SECRET_KEY=%s\n' "$PAYSTACK_TEST_SECRET_KEY" > functions/.secret.local
           npx --yes firebase-tools emulators:start --only auth,firestore,functions --project dreypella-ride-4 > /tmp/dreypella-auth-e2e-emulators.log 2>&1 &
           echo $! > /tmp/dreypella-auth-e2e-emulators.pid
           for attempt in {1..60}; do
@@ -127,7 +129,7 @@ jobs:
           cat /tmp/dreypella-auth-e2e-emulators.log
           exit 1
         env:
-          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_TEST_SECRET_KEY }}
+          PAYSTACK_TEST_SECRET_KEY: ${{ secrets.PAYSTACK_TEST_SECRET_KEY }}
 
       - name: Seed verified role accounts in Auth and Firestore emulators
         run: node qa/seed-authenticated-role-users.js
