@@ -69,7 +69,8 @@ exports.sendPushForNotification = onDocumentCreated("notifications/{notification
     const docs = snapshot.docs;
     for (let start = 0; start < docs.length; start += 500) {
         const batch = docs.slice(start, start + 500);
-        const tokens = batch.map(doc => String(doc.data().token || "")).filter(Boolean);
+        const tokenDocs = batch.filter(doc => String(doc.data().token || "").length > 0);
+        const tokens = tokenDocs.map(doc => String(doc.data().token));
         if (!tokens.length) continue;
         const response = await admin.messaging().sendEachForMulticast({
             tokens,
@@ -82,7 +83,7 @@ exports.sendPushForNotification = onDocumentCreated("notifications/{notification
                 "messaging/invalid-registration-token",
                 "messaging/registration-token-not-registered"
             ].includes(result.error?.code)) {
-                deletions.push(batch[index].ref.delete());
+                deletions.push(tokenDocs[index].ref.delete());
             }
         });
         await Promise.all(deletions);
