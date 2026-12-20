@@ -1,0 +1,148 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const admin = require("../functions/firebase-admin-compat");
+
+const PROJECT_ID = process.env.GCLOUD_PROJECT || "dreypella-ride-4";
+const AUTH_EMULATOR = process.env.FIREBASE_AUTH_EMULATOR_HOST || "127.0.0.1:9099";
+const FIRESTORE_EMULATOR = process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080";
+const FUNCTIONS_ORIGIN = process.env.FUNCTIONS_EMULATOR_ORIGIN || "http://127.0.0.1:5001";
+const CUSTOMER_EMAIL = "qa.customer@dreypella.test";
+const CUSTOMER_PASSWORD = "DreypellaE2E!2026";
+const API_KEY = process.env.FIREBASE_WEB_API_KEY || "emulator-test-api-key";
+
+admin.initializeApp({ projectId: PROJECT_ID });
+const db = admin.firestore();
+
+async function jsonRequest(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            ...(options.headers || {})
+        }
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status} from ${url}: ${JSON.stringify(body)}`);
+    }
+    return body;
+}
+
+async function authenticateCustomer() {
+    const result = await jsonRequest(
+        `http://${AUTH_EMULATOR}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`,
+        {
+            method: "POST",
+            body: JSON.stringify({
+                email: CUSTOMER_EMAIL,
+                password: CUSTOMER_PASSWORD,
+                returnSecureToken: true
+            })
+        }
+    );
+    assert.ok(result.idToken, "Auth emulator must issue a customer ID token");
+    assert.equal(result.localId, "qa-customer");
+    return result.idToken;
+}
+
+async function callFunction(name, idToken, data) {
+    const result = await jsonRequest(
+        `${FUNCTIONS_ORIGIN}/${PROJECT_ID}/us-central1/${name}`,
+        {
+            method: "POST",
+            headers: { Authorization: `Bearer ${idToken}` },
+            body: JSON.stringify({ data })
+        }
+    );
+    if (result.error) {
+        throw new Error(`${name} callable failed: ${result.error.message || JSON.stringify(result.error)}`);
+    }
+    assert.ok(Object.prototype.hasOwnProperty.call(result, "result"), `${name} must return callable result envelope`);
+    return result.result;
+}
+
+async function main() {
+    if (!process.env.PAYSTACK_TEST_SECRET_KEY || !process.env.PAYSTACK_TEST_SECRET_KEY.startsWith("sk_test_")) {
+        throw new Error("PAYSTACK_TEST_SECRET_KEY is missing or is not a Paystack test secret. Add the GitHub Actions secret PAYSTACK_TEST_SECRET_KEY; never use a live secret in this test.");
+    }
+
+    assert.ok(process.env.FIRESTORE_EMULATOR_HOST, "Firestore emulator must be configured");
+    assert.ok(process.env.FIREBASE_AUTH_EMULATOR_HOST, "Auth emulator must be configured");
+
+    const idToken = await authenticateCustomer();
+    const tripId = "qa-authenticated-ride-trip";
+    await db.collection("trips").doc(tripId).set({
+        status: "AVAILABLE",
+        fare: 1250,
+        departureTime: "2027-01-15T09:00:00.000Z",
+        gatheringPoint: "QA Test Pickup",
+        groups: [{
+            groupId: "QA-TEST-GROUP",
+            gatheringPoint: "QA Test Pickup",
+            vehicle: "QA Test Vehicle",
+            driverName: "QA Test Driver",
+            capacity: 8,
+            availableSeats: 8,
+            bookedSeatNumbers: []
+        }]
+    });
+
+    const custom = await callFunction("createCustomRideRequest", idToken, {
+        passengerName: "QA Customer",
+        passengerPhone: "08000000000",
+        fromCity: "Ogbomoso",
+        toCity: "Ibadan",
+        travelDate: "2027-01-15",
+        preferredTime: "09:00",
+        seats: 2
+    });
+    assert.equal(custom.success, true);
+    assert.equal(custom.status, "REQUESTED");
+    const customRecord = await db.collection("rideBookings").doc(custom.bookingId).get();
+    assert.equal(customRecord.data().userId, "qa-customer");
+    assert.equal(customRecord.data().requestType, "CUSTOM_REQUEST");
+
+    const scheduled = await callFunction("createRideBooking", idToken, {
+        tripId,
+        groupId: "QA-TEST-GROUP",
+        checkoutRequestId: "qa-scheduled-checkout-001",
+        passengerName: "QA Customer",
+        passengerPhone: "08000000000",
+        seats: 2
+    });
+    assert.equal(scheduled.success, true);
+    assert.ok(scheduled.bookingId);
+    assert.equal(scheduled.status, "PENDING_PAYMENT");
+    assert.equal(scheduled.totalFare, 2500);
+
+    const bookingSnapshot = await db.collection("rideBookings").doc(scheduled.bookingId).get();
+    assert.equal(bookingSnapshot.data().userId, "qa-customer");
+    assert.equal(bookingSnapshot.data().paymentStatus, "UNPAID");
+    assert.deepEqual(bookingSnapshot.data().assignedSeatNumbers.length, 2);
+
+    const payment = await callFunction("initializeRidePayment", idToken, {
+        bookingId: scheduled.bookingId
+    });
+    assert.equal(payment.success, true);
+    assert.equal(payment.bookingId, scheduled.bookingId);
+    assert.equal(payment.amount, 2500);
+    assert.match(payment.authorizationUrl, /^https:\/\/checkout\.paystack\.com\//);
+    const paymentSnapshot = await db.collection("ridePayments").doc(payment.reference).get();
+    assert.equal(paymentSnapshot.data().userId, "qa-customer");
+    assert.equal(paymentSnapshot.data().amountKobo, 250000);
+    assert.equal(paymentSnapshot.data().currency, "NGN");
+    assert.equal(paymentSnapshot.data().status, "PENDING");
+
+    console.log("PASS: authenticated customer custom journey request persisted through the Functions emulator.");
+    console.log("PASS: authenticated scheduled ride booking created, fare calculated, and seats held.");
+    console.log("PASS: Paystack test-mode checkout initialized and returned a real checkout authorization URL.");
+    console.log("NOTE: this validates checkout initialization, not a completed card charge or successful Paystack verification.");
+    console.log(`PAYMENT_REFERENCE=${payment.reference}`);
+    console.log(`PAYMENT_CHECKOUT_HOST=${new URL(payment.authorizationUrl).host}`);
+}
+
+main().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});
