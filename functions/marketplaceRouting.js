@@ -99,11 +99,12 @@ async function getRoadRoute(points, fetchImpl = globalThis.fetch) {
 }
 
 function calculateDirectDeliveryPrice({ distanceKm: km, items, role, pricing }) {
+    const normalizedRole = String(role || "").toUpperCase();
     const methodKey = ({
         WALKER: "walkerDifferencePercentage",
         RIDER: "riderDifferencePercentage",
         DRIVER: "vehicleDifferencePercentage"
-    })[String(role || "").toUpperCase()];
+    })[normalizedRole];
     if (!methodKey) throw new Error("The assigned partner role is not supported for direct Marketplace fulfilment.");
     const base = number(pricing.baseDeliveryFare, "Base delivery fare");
     const perKm = number(pricing.pricePerKm, "Price per kilometre");
@@ -131,9 +132,9 @@ function calculateDirectDeliveryPrice({ distanceKm: km, items, role, pricing }) 
         totalVolumeCm3 += length * width * height * quantity;
     }
 
-    const walkerCapacity = role === "WALKER" ? number(pricing.walkerMaxWeightKg, "Walker package capacity", 0.000001) : Infinity;
-    const riderCapacity = role === "RIDER" ? number(pricing.riderMaxWeightKg, "Rider package capacity", 0.000001) : Infinity;
-    const driverCapacity = role === "DRIVER" ? number(pricing.driverMaxWeightKg, "Driver package capacity", 0.000001) : Infinity;
+    const walkerCapacity = normalizedRole === "WALKER" ? number(pricing.walkerMaxWeightKg, "Walker package capacity", 0.000001) : Infinity;
+    const riderCapacity = normalizedRole === "RIDER" ? number(pricing.riderMaxWeightKg, "Rider package capacity", 0.000001) : Infinity;
+    const driverCapacity = normalizedRole === "DRIVER" ? number(pricing.driverMaxWeightKg, "Driver package capacity", 0.000001) : Infinity;
     const maxWeightKg = Math.min(walkerCapacity, riderCapacity, driverCapacity);
     if (totalWeightKg > maxWeightKg) throw new Error("This order exceeds the configured carrying capacity of the selected partner. Use a suitable partner or manual quote.");
 
