@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 
-const PASSWORD = "DreypellaE2E!2026";
+const PASSWORD = process.env.QA_TEST_PASSWORD;
 
 async function loginAs(page, email, expectedPage) {
     await page.addInitScript(() => {
@@ -26,7 +26,7 @@ async function loginAs(page, email, expectedPage) {
 
 test.describe("Authenticated role workspaces and access boundaries", () => {
     test("Customer authenticates into the customer workspace and is denied Admin access", async ({ page }) => {
-        await loginAs(page, "qa.customer@dreypella.test", "customer-dashboard.html");
+        await loginAs(page, "qa.customer@example.com", "customer-dashboard.html");
         await page.goto("./admin.html", { waitUntil: "domcontentloaded" });
         await expect(page).toHaveURL(/login\.html/, { timeout: 15000 });
     });
@@ -59,7 +59,7 @@ test.describe("Authenticated role workspaces and access boundaries", () => {
     });
 
     test("Customer cannot enter Vendor workspace", async ({ page }) => {
-        await loginAs(page, "qa.customer@dreypella.test", "customer-dashboard.html");
+        await loginAs(page, "qa.customer@example.com", "customer-dashboard.html");
         await page.goto("./vendor-dashboard.html", { waitUntil: "domcontentloaded" });
         await expect(page).toHaveURL(/customer-dashboard\.html/, { timeout: 15000 });
     });
@@ -76,7 +76,7 @@ test.describe("Authenticated role workspaces and access boundaries", () => {
         await expect(page).toHaveURL(/customer-dashboard\.html/, { timeout: 15000 });
     });
     test("Customer can open wallet funding workspace", async ({ page }) => {
-        await loginAs(page, "qa.customer@dreypella.test", "customer-dashboard.html");
+        await loginAs(page, "qa.customer@example.com", "customer-dashboard.html");
         await page.goto("./customer-wallet.html", { waitUntil: "domcontentloaded" });
         await expect(page.locator("#fundWalletButton")).toBeVisible();
         await expect(page.locator("#fundWalletForm")).toBeAttached();
