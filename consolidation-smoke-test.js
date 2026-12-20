@@ -20,7 +20,9 @@ try {
         advancedMarketplaceOrders: require("./functions/advancedMarketplaceOrders"),
         marketplaceOrderCleanup: require("./functions/marketplaceOrderCleanup"),
         whatsappWebhook: require("./functions/whatsappWebhook"),
-        receiverPayments: require("./functions/receiverPayments")
+        receiverPayments: require("./functions/receiverPayments"),
+        vendorPayouts: require("./functions/vendorPayouts"),
+        pushNotifications: require("./functions/pushNotifications")
     };
 
     const expected = {
@@ -85,6 +87,16 @@ try {
             "getReceiverPaymentRequest",
             "initializeReceiverPayment",
             "verifyReceiverPayment"
+        ],
+        vendorPayouts: [
+            "requestVendorPayout",
+            "approveVendorPayoutRequest",
+            "declineVendorPayoutRequest"
+        ],
+        pushNotifications: [
+            "registerPushToken",
+            "removePushToken",
+            "sendPushForNotification"
         ]
     };
 
