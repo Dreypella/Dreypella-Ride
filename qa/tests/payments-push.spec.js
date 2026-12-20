@@ -67,5 +67,6 @@ test("push notification opt-in, token registration and background delivery are c
     expect(backend).toContain('onDocumentUpdated("deliveries/{deliveryId}"');
     expect(backend).toContain('onDocumentUpdated("rideBookings/{rideId}"');
     expect(backend).toContain('onDocumentCreated("referrals/{referralId}"');
+    expect(backend).toContain('onDocumentCreated("vendorPayoutRequests/{requestId}"');
     expect(rules).toContain("match /pushTokens/{tokenId}");
 });
