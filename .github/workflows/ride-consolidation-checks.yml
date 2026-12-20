@@ -131,12 +131,16 @@ jobs:
         env:
           PAYSTACK_TEST_SECRET_KEY: ${{ secrets.PAYSTACK_TEST_SECRET_KEY }}
 
+      - name: Generate isolated QA account password
+        run: echo "QA_TEST_PASSWORD=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
       - name: Seed verified role accounts in Auth and Firestore emulators
         run: node qa/seed-authenticated-role-users.js
         env:
           GCLOUD_PROJECT: dreypella-ride-4
           FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+          QA_TEST_PASSWORD: ${{ env.QA_TEST_PASSWORD }}
 
       - name: Exercise authenticated ride callables and Paystack test checkout
         run: node qa/ride-callable-emulator.e2e.js
@@ -145,6 +149,7 @@ jobs:
           FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
           PAYSTACK_TEST_SECRET_KEY: ${{ secrets.PAYSTACK_TEST_SECRET_KEY }}
+          QA_TEST_PASSWORD: ${{ env.QA_TEST_PASSWORD }}
 
       - name: Print Functions emulator diagnostics after a failed authenticated test
         if: failure()
@@ -159,6 +164,7 @@ jobs:
         env:
           CI: "true"
           BASE_URL: http://127.0.0.1:4173/
+          QA_TEST_PASSWORD: ${{ env.QA_TEST_PASSWORD }}
 
       - name: Stop Firebase Auth and Firestore emulators
         if: always()
