@@ -173,6 +173,32 @@ exports.approveVendorPayoutRequest = onCall(async request => {
         processingAt: admin.firestore.FieldValue.delete(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
     });
+    const auditRef = db.collection("adminAuditLogs").doc();
+    const notificationRef = db.collection("notifications").doc();
+    const auditAndNotice = db.batch();
+    auditAndNotice.create(auditRef, {
+        action: "VENDOR_PAYOUT_APPROVED",
+        adminId: uid,
+        payoutRequestId: requestId,
+        vendorId: payout.vendorId,
+        earningId: payout.earningId,
+        amount: payout.amount,
+        bankTransferReference,
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    auditAndNotice.create(notificationRef, {
+        userId: payout.vendorId,
+        type: "VENDOR_PAYOUT_COMPLETED",
+        title: "Vendor payout completed",
+        message: "Your vendor payout of NGN " + Number(payout.amount).toFixed(2) + " has been recorded as paid.",
+        read: false,
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    try {
+        await auditAndNotice.commit();
+    } catch (error) {
+        console.error("Vendor payout audit/notification write failed:", error);
+    }
     return { success: true, alreadyProcessed: Boolean(settlement.alreadyProcessed), requestId };
 });
 
@@ -194,6 +220,26 @@ exports.declineVendorPayoutRequest = onCall(async request => {
             declinedBy: uid,
             declinedAt: admin.firestore.FieldValue.serverTimestamp(),
             updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        const auditRef = db.collection("adminAuditLogs").doc();
+        const notificationRef = db.collection("notifications").doc();
+        transaction.create(auditRef, {
+            action: "VENDOR_PAYOUT_DECLINED",
+            adminId: uid,
+            payoutRequestId: requestId,
+            vendorId: snapshot.data().vendorId,
+            earningId: snapshot.data().earningId,
+            amount: snapshot.data().amount,
+            note,
+            createdAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        transaction.create(notificationRef, {
+            userId: snapshot.data().vendorId,
+            type: "VENDOR_PAYOUT_DECLINED",
+            title: "Vendor payout request declined",
+            message: note || "Your vendor payout request was declined. Please contact Dreypella support if you need clarification.",
+            read: false,
+            createdAt: admin.firestore.FieldValue.serverTimestamp()
         });
         return { success: true };
     });
