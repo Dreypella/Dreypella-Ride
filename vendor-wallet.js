@@ -70,7 +70,7 @@ auth.onAuthStateChanged(async user => {
         document.getElementById("completedRecordCount").textContent = records.length.toLocaleString("en-NG");
 
         if (!records.length) {
-            rows.innerHTML = '<tr><td colspan="5" class="empty">No completed marketplace earnings have been recorded yet.</td></tr>';
+            rows.innerHTML = '<tr><td colspan="6" class="empty">No completed marketplace earnings have been recorded yet.</td></tr>';
         } else {
             rows.innerHTML = records.map(record => {
                 const date = record.createdAt && record.createdAt.toDate
@@ -98,7 +98,7 @@ auth.onAuthStateChanged(async user => {
         console.error("Vendor wallet loading error:", error);
         message.textContent = error.message || "Unable to load vendor earnings.";
         message.style.display = "block";
-        rows.innerHTML = '<tr><td colspan="5" class="empty">Earnings could not be loaded.</td></tr>';
+        rows.innerHTML = '<tr><td colspan="6" class="empty">Earnings could not be loaded.</td></tr>';
     }
 });
 
