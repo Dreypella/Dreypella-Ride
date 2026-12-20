@@ -121,7 +121,7 @@ test.describe('Dreypella Ride — Marketplace', () => {
     await expect(page.getByRole('heading', { name: 'Wallet & Earnings' })).toBeVisible();
     await expect(page.locator('#pendingAmount')).toBeAttached();
     await expect(page.locator('#earningsRows')).toBeAttached();
-    await expect(page.locator('.settlement-note')).toContainText('Each payout request is reviewed by Dreypella');
+    await expect(page.locator('.settlement-note').first()).toContainText('Each payout request is reviewed by Dreypella');
     await expect(page.locator('#vendorBankCode')).toBeAttached();
     await expect(page.locator('#verifyVendorBankButton')).toBeAttached();
   });
