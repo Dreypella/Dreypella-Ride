@@ -34,6 +34,7 @@ auth.onAuthStateChanged(async user => {
         const name = vendor.storeName || vendor.businessName || user.displayName || "Vendor";
         document.getElementById("sidebarVendorName").textContent = name;
         document.getElementById("vendorAvatar").textContent = name.charAt(0).toUpperCase();
+        await loadVendorBanks();
 
         const snapshot = await db.collection("vendorEarnings")
             .where("vendorId", "==", user.uid)
@@ -114,6 +115,23 @@ const accountNumberInput = document.getElementById("vendorAccountNumber");
 const accountNameInput = document.getElementById("vendorAccountName");
 const bankMessage = document.getElementById("vendorBankMessage");
 
+async function loadVendorBanks() {
+    try {
+        const result = await functions.httpsCallable("getBanks")({});
+        const banks = Array.isArray(result.data?.banks) ? result.data.banks : [];
+        if (!banks.length) throw new Error("No supported banks were returned.");
+        bankSelect.innerHTML = '<option value="">Select bank</option>';
+        banks.forEach(bank => {
+            const option = document.createElement("option");
+            option.value = String(bank.code);
+            option.textContent = String(bank.name);
+            bankSelect.appendChild(option);
+        });
+    } catch (error) {
+        console.error("Vendor bank list error:", error);
+        showBankMessage(error.message || "Unable to load supported banks. Refresh and try again.", true);
+    }
+}
 function showBankMessage(text, isError = false) {
     bankMessage.textContent = text;
     bankMessage.style.color = isError ? "#b42318" : "#087443";
