@@ -114,18 +114,20 @@ jobs:
           cat /tmp/dreypella-preview.log
           exit 1
 
-      - name: Start Firebase Auth and Firestore emulators for authenticated browser tests
+      - name: Start Firebase Auth, Firestore and Functions emulators for authenticated tests
         run: |
           npx --yes firebase-tools emulators:start --only auth,firestore,functions --project dreypella-ride-4 > /tmp/dreypella-auth-e2e-emulators.log 2>&1 &
           echo $! > /tmp/dreypella-auth-e2e-emulators.pid
-          for attempt in {1..40}; do
-            if curl -fsS http://127.0.0.1:9099/emulator/v1/projects/dreypella-ride-4/config > /dev/null && curl -fsS http://127.0.0.1:8080/ > /dev/null; then
+          for attempt in {1..60}; do
+            if curl -fsS http://127.0.0.1:9099/emulator/v1/projects/dreypella-ride-4/config > /dev/null && curl -fsS http://127.0.0.1:8080/ > /dev/null && timeout 1 bash -c '</dev/tcp/127.0.0.1/5001' 2>/dev/null; then
               exit 0
             fi
             sleep 2
           done
           cat /tmp/dreypella-auth-e2e-emulators.log
           exit 1
+        env:
+          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_TEST_SECRET_KEY }}
 
       - name: Seed verified role accounts in Auth and Firestore emulators
         run: node qa/seed-authenticated-role-users.js
