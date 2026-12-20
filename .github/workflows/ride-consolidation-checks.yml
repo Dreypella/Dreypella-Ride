@@ -144,6 +144,13 @@ jobs:
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
           PAYSTACK_TEST_SECRET_KEY: ${{ secrets.PAYSTACK_TEST_SECRET_KEY }}
 
+      - name: Print Functions emulator diagnostics after a failed authenticated test
+        if: failure()
+        run: |
+          if [ -f /tmp/dreypella-auth-e2e-emulators.log ]; then
+            tail -n 300 /tmp/dreypella-auth-e2e-emulators.log
+          fi
+
       - name: Run Playwright browser tests
         run: npm test
         working-directory: qa
