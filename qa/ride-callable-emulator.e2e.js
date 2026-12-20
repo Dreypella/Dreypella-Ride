@@ -52,6 +52,23 @@ async function authenticateCustomer() {
     return authenticate(CUSTOMER_EMAIL, "qa-customer");
 }
 
+async function expectPermissionDenied(name, idToken, data) {
+    const response = await fetch(`${FUNCTIONS_ORIGIN}/${PROJECT_ID}/us-central1/${name}`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`
+        },
+        body: JSON.stringify({ data })
+    });
+    const body = await response.json().catch(() => ({}));
+    const errorCode = String(body.error?.status || body.error?.code || "");
+    assert.ok(
+        (!response.ok || body.error) && /PERMISSION_DENIED|permission-denied/i.test(errorCode),
+        `${name} must reject the unauthorized role with permission-denied; received HTTP ${response.status} and ${errorCode || "no callable error"}`
+    );
+}
+
 async function callFunction(name, idToken, data) {
     let result;
     for (let attempt = 0; attempt < 60; attempt += 1) {
@@ -201,16 +218,10 @@ async function main() {
         createdAt: admin.firestore.FieldValue.serverTimestamp()
     });
 
-    const customerAdvanceAttempt = await jsonRequest(
-        `${FUNCTIONS_ORIGIN}/${PROJECT_ID}/us-central1/updateMarketplaceOrderStatus`,
-        {
-            method: "POST",
-            headers: { Authorization: `Bearer ${idToken}` },
-            body: JSON.stringify({ data: { orderId: lifecycleOrderId, status: "ACCEPTED" } })
-        }
-    );
-    assert.equal(customerAdvanceAttempt.error?.status, "PERMISSION_DENIED",
-        "Customers must not advance vendor fulfilment.");
+    await expectPermissionDenied("updateMarketplaceOrderStatus", idToken, {
+        orderId: lifecycleOrderId,
+        status: "ACCEPTED"
+    });
 
     for (const status of ["ACCEPTED", "PROCESSING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY", "COMPLETED"]) {
         const updated = await callFunction("updateMarketplaceOrderStatus", vendorToken, {
@@ -227,22 +238,11 @@ async function main() {
     assert.equal(earningSnapshot.data().vendorGross, 1000);
     assert.equal(earningSnapshot.data().status, "PENDING_SETTLEMENT");
 
-    const vendorSettlementAttempt = await jsonRequest(
-        `${FUNCTIONS_ORIGIN}/${PROJECT_ID}/us-central1/recordVendorSettlement`,
-        {
-            method: "POST",
-            headers: { Authorization: `Bearer ${vendorToken}` },
-            body: JSON.stringify({
-                data: {
-                    earningId: lifecycleOrderId,
-                    amount: 1000,
-                    bankTransferReference: "QA-UNAUTHORIZED-SETTLEMENT"
-                }
-            })
-        }
-    );
-    assert.equal(vendorSettlementAttempt.error?.status, "PERMISSION_DENIED",
-        "Vendors must not approve or record their own settlement.");
+    await expectPermissionDenied("recordVendorSettlement", vendorToken, {
+        earningId: lifecycleOrderId,
+        amount: 1000,
+        bankTransferReference: "QA-UNAUTHORIZED-SETTLEMENT"
+    });
 
     const settlement = await callFunction("recordVendorSettlement", adminToken, {
         earningId: lifecycleOrderId,
