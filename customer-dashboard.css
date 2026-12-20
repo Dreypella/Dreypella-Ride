@@ -1018,3 +1018,33 @@ button {
         flex-wrap: wrap;
     }
 }
+
+
+/* Customer referral sharing and history */
+.referral-code-row input {
+    min-width: 0;
+    flex: 1 1 220px;
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+}
+.referral-code-row button:disabled { opacity: .55; cursor: not-allowed; }
+.customer-referral-history { margin-top: 18px; }
+.customer-referral-history h3 { margin-bottom: 8px; }
+.customer-referral-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+}
+@media (max-width: 520px) {
+    .referral-code-row { flex-wrap: wrap; }
+    .referral-code-row input { flex-basis: 100%; }
+    .customer-referral-row { grid-template-columns: 1fr; gap: 4px; }
+}
