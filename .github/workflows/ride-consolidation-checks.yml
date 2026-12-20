@@ -81,7 +81,7 @@ jobs:
         run: node consolidation-smoke-test.js
 
       - name: Run Firestore Emulator integration tests
-        run: npx --yes firebase-tools emulators:exec --only firestore --project demo-dreypella-test "node functions/consolidation-integration-test.js"
+        run: npx --yes firebase-tools emulators:exec --only firestore --project demo-dreypella-test "node functions/consolidation-integration-test.js && node functions/advancedMarketplaceOrders.integration.test.js && node functions/whatsappDeliveryAdapter.integration.test.js && node functions/whatsappWebhook.integration.test.js"
 
       - name: Install QA dependencies
         run: npm ci
@@ -113,12 +113,39 @@ jobs:
           cat /tmp/dreypella-preview.log
           exit 1
 
+      - name: Start Firebase Auth and Firestore emulators for authenticated browser tests
+        run: |
+          npx --yes firebase-tools emulators:start --only auth,firestore --project dreypella-ride-4 > /tmp/dreypella-auth-e2e-emulators.log 2>&1 &
+          echo $! > /tmp/dreypella-auth-e2e-emulators.pid
+          for attempt in {1..40}; do
+            if curl -fsS http://127.0.0.1:9099/emulator/v1/projects/dreypella-ride-4/config > /dev/null && curl -fsS http://127.0.0.1:8080/ > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/dreypella-auth-e2e-emulators.log
+          exit 1
+
+      - name: Seed verified role accounts in Auth and Firestore emulators
+        run: node qa/seed-authenticated-role-users.js
+        env:
+          GCLOUD_PROJECT: dreypella-ride-4
+          FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+
       - name: Run Playwright browser tests
         run: npm test
         working-directory: qa
         env:
           CI: "true"
           BASE_URL: http://127.0.0.1:4173/
+
+      - name: Stop Firebase Auth and Firestore emulators
+        if: always()
+        run: |
+          if [ -f /tmp/dreypella-auth-e2e-emulators.pid ]; then
+            kill "$(cat /tmp/dreypella-auth-e2e-emulators.pid)" || true
+          fi
 
       - name: Audit production Functions dependencies
         working-directory: functions

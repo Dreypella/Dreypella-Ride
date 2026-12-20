@@ -48,8 +48,10 @@ test.describe('Dreypella Ride — Ambassador and vendor journeys', () => {
     const source = await response.text();
     expect(source).toContain('data-vendor-action="approve"');
     expect(source).toContain('data-vendor-action="reject"');
-    expect(source).toContain('applicationStatus: nextStatus');
-    expect(source).toContain('reviewedBy: currentAdmin.uid');
+    expect(source).toContain('httpsCallable("updateMarketplaceVendorStatus")');
+    expect(source).toContain('await updateVendorStatus({');
+    expect(source).not.toContain('applicationStatus: nextStatus');
+    expect(source).not.toContain('reviewedBy: currentAdmin.uid');
   });
 
   test('vendor workspace enforces role and approval before operational access', async ({ request }) => {

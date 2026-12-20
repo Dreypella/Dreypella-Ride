@@ -1309,7 +1309,7 @@ async function loadPartners() {
 
 
 // =====================================================
-// CAMPUS AMBASSADORS
+// COMMUNITY AMBASSADORS
 // =====================================================
 
 async function loadAmbassadors() {
@@ -1323,7 +1323,7 @@ async function loadAmbassadors() {
         ]);
 
         if (usersSnapshot.empty) {
-            container.innerHTML = "<p>No campus ambassadors have registered yet.</p>";
+            container.innerHTML = "<p>No community ambassadors have registered yet.</p>";
             return;
         }
 
@@ -1430,13 +1430,10 @@ async function loadVendors() {
                 const message = document.getElementById("vendorReviewMessage");
 
                 try {
-                    await dreypellaDB.collection("vendors").doc(vendorId).update({
-                        status: nextStatus,
-                        applicationStatus: nextStatus,
-                        reviewedAt: firebase.firestore.FieldValue.serverTimestamp(),
-                        reviewedBy: currentAdmin.uid,
-                        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-                        ...(nextStatus === "APPROVED" ? { approvedAt: firebase.firestore.FieldValue.serverTimestamp() } : { rejectedAt: firebase.firestore.FieldValue.serverTimestamp() })
+                    const updateVendorStatus = firebase.functions().httpsCallable("updateMarketplaceVendorStatus");
+                    await updateVendorStatus({
+                        vendorId,
+                        status: nextStatus
                     });
                     if (typeof createAuditLog === "function") {
                         await createAuditLog("VENDOR_" + nextStatus, "Vendor " + vendorId + " application " + nextStatus.toLowerCase() + ".");

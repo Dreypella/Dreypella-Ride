@@ -1013,3 +1013,38 @@ body {
     }
 
 }
+
+.accept-delivery-quote {
+    border: 0;
+    border-radius: 9px;
+    padding: 11px 14px;
+    background: var(--red);
+    color: #fff;
+    font-weight: 800;
+    cursor: pointer;
+}
+.accept-delivery-quote:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
+.show-delivery-otp {
+    border: 1px solid var(--border, #d5dbe5);
+    border-radius: 9px;
+    padding: 10px 12px;
+    background: #081B5A;
+    color: #fff;
+    font-weight: 800;
+    cursor: pointer;
+}
+.delivery-otp-display {
+    display: block;
+    font-weight: 800;
+    color: #081B5A;
+    overflow-wrap: anywhere;
+}
+.delivery-otp-display.otp-visible {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #eef2ff;
+}

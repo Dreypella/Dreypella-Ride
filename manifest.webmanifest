@@ -1,7 +1,7 @@
 {
     "name": "Dreypella Ride",
     "short_name": "Dreypella",
-    "description": "Rides, delivery, marketplace and earning for LAUTECH students.",
+    "description": "Mobility, delivery, Marketplace and earning opportunities for people and businesses.",
     "start_url": "./index.html",
     "scope": "./",
     "display": "standalone",

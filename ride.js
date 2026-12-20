@@ -90,12 +90,7 @@ function normalizeRideLocation(value) {
             .toLowerCase()
             .replace(/\s+/g, " ");
 
-    const aliases = {
-        "ogbomosho": "ogbomoso",
-        "ogbomoso": "ogbomoso"
-    };
-
-    return aliases[normalized] || normalized;
+    return normalized;
 
 }
 

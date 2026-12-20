@@ -846,18 +846,6 @@ async function submitOrder(event) {
 
     }
 
-    const cartVendorIds = new Set(
-        cartItems.map(item => String(item.vendorId || "").trim())
-    );
-
-    if (cartVendorIds.size !== 1 || cartVendorIds.has("")) {
-        showMessage(
-            "Your cart contains products from more than one store. Please place a separate order for each store.",
-            "error"
-        );
-        return;
-    }
-
 
     const name =
         document
@@ -912,6 +900,21 @@ async function submitOrder(event) {
             .value
             .trim();
 
+    const country =
+        document.getElementById("deliveryCountry").value.trim();
+
+    const latitudeInput = document.getElementById("deliveryLatitude").value.trim();
+    const longitudeInput = document.getElementById("deliveryLongitude").value.trim();
+    const latitude = latitudeInput === "" ? null : Number(latitudeInput);
+    const longitude = longitudeInput === "" ? null : Number(longitudeInput);
+
+    if ((latitude === null) !== (longitude === null) ||
+        (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+        !Number.isFinite(longitude) || longitude < -180 || longitude > 180))) {
+        showMessage("Enter both valid destination coordinates, or leave both blank for a manual delivery quote.", "error");
+        return;
+    }
+
 
     const note =
         document
@@ -922,12 +925,6 @@ async function submitOrder(event) {
             .trim();
 
 
-    const paymentMethod =
-        document.querySelector(
-            "input[name='paymentMethod']:checked"
-        )?.value ||
-        "WALLET";
-
 
 
     if (
@@ -936,7 +933,8 @@ async function submitOrder(event) {
         !email ||
         !address ||
         !city ||
-        !state
+        !state ||
+        !country
     ) {
 
         showMessage(
@@ -965,19 +963,21 @@ async function submitOrder(event) {
             localStorage.setItem("dreypellaCheckoutRequestId", checkoutRequestId);
         }
 
-        const createOrder = firebase.functions().httpsCallable("createMarketplaceOrder");
+        const createOrder = firebase.functions().httpsCallable("createMarketplaceOrderRequest");
         const result = await createOrder({
-            checkoutRequestId,
+            requestId: checkoutRequestId,
             customerName: name,
             customerPhone: phone,
             customerEmail: email,
             deliveryAddress: {
                 address,
                 city,
-                state
+                state,
+                country,
+                latitude,
+                longitude
             },
             customerNote: note,
-            paymentMethod,
             items: cartItems.map(item => ({
                 productId: item.productId,
                 quantity: Number(item.quantity)
@@ -985,24 +985,22 @@ async function submitOrder(event) {
         });
 
         const orderId = result.data && result.data.orderId;
-        const orderTotal = Number(result.data && result.data.total);
-
-        if (!orderId || !Number.isFinite(orderTotal) || orderTotal <= 0) {
-            throw new Error("The server did not return a valid order. Please try again.");
+        if (!orderId || result.data.success !== true) {
+            throw new Error("The server did not confirm your order request. Please try again.");
         }
 
-        // Keep the cart and idempotency key until payment succeeds. This lets
-        // the customer safely retry without creating duplicate orders.
-        const paymentSucceeded = await processWalletPayment(orderId, {
-            orderReference: result.data.orderReference,
-            total: orderTotal
-        });
+        localStorage.removeItem("dreypellaCart");
+        localStorage.removeItem("cart");
+        localStorage.removeItem("dreypellaCheckoutRequestId");
 
-        if (paymentSucceeded) {
-            localStorage.removeItem("dreypellaCart");
-            localStorage.removeItem("cart");
-            localStorage.removeItem("dreypellaCheckoutRequestId");
-        }
+        showMessage(
+            "Order request submitted. Vendors will confirm availability, then you can review and accept the delivery quote before paying.",
+            "success"
+        );
+
+        setTimeout(function() {
+            window.location.href = "customer-orders.html";
+        }, 1500);
 
     }
     catch(error) {
@@ -1362,4 +1360,34 @@ function escapeHTML(
             "&#039;"
         );
 
+}
+
+/* =====================================================
+   DELIVERY DESTINATION LOCATION HELPER
+===================================================== */
+const useDeliveryLocationButton = document.getElementById("useDeliveryLocation");
+if (useDeliveryLocationButton) {
+    useDeliveryLocationButton.addEventListener("click", function() {
+        if (!navigator.geolocation) {
+            showMessage("Location access is not supported on this device. You can enter coordinates manually or request a manual quote.", "error");
+            return;
+        }
+        useDeliveryLocationButton.disabled = true;
+        useDeliveryLocationButton.textContent = "GETTING LOCATION...";
+        navigator.geolocation.getCurrentPosition(
+            function(position) {
+                document.getElementById("deliveryLatitude").value = position.coords.latitude.toFixed(6);
+                document.getElementById("deliveryLongitude").value = position.coords.longitude.toFixed(6);
+                useDeliveryLocationButton.disabled = false;
+                useDeliveryLocationButton.textContent = "LOCATION ADDED";
+            },
+            function(error) {
+                console.warn("Delivery destination location unavailable:", error);
+                showMessage("Unable to get your current location. Enter the coordinates manually or request a manual quote.", "error");
+                useDeliveryLocationButton.disabled = false;
+                useDeliveryLocationButton.textContent = "USE MY CURRENT LOCATION";
+            },
+            { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+        );
+    });
 }

@@ -422,10 +422,12 @@ function createOrderCard(
         "Dreypella Marketplace Vendor";
 
 
-    const total =
-        getOrderTotal(
-            order
-        );
+    const total = getOrderTotal(order);
+    const displayTotal = order.total == null
+        ? Number(order.productTotalBeforeDelivery ?? order.subtotal ?? 0)
+        : total;
+    const quotePending = order.deliveryQuoteStatus === "PENDING_CUSTOMER_ACCEPTANCE";
+    const quoteAcceptedUnpaid = order.deliveryQuoteStatus === "ACCEPTED" && order.paymentStatus !== "PAID";
 
 
     const itemsHTML =
@@ -567,11 +569,11 @@ function createOrderCard(
             <div class="order-total">
 
                 <span>
-                    CUSTOMER TOTAL
+                    ${order.total == null ? "PRODUCTS TOTAL · DELIVERY QUOTE PENDING" : "CUSTOMER TOTAL"}
                 </span>
 
                 <strong>
-                    ₦${formatMoney(total)}
+                    ₦${formatMoney(displayTotal)}
                 </strong>
 
             </div>
@@ -581,6 +583,15 @@ function createOrderCard(
                 <button class="view-order" type="button">
                     VIEW ORDER
                 </button>
+                ${String(order.deliveryStatus || "").toUpperCase() === "IN_TRANSIT" ? `
+                    <button class="show-delivery-otp" type="button">VIEW DELIVERY OTP</button>
+                    <span class="delivery-otp-display" aria-live="polite"></span>
+                ` : ""}
+                ${quotePending || quoteAcceptedUnpaid ? `
+                    <button class="accept-delivery-quote" type="button">
+                        ${quotePending ? "ACCEPT DELIVERY QUOTE & PAY" : "PAY NOW"}
+                    </button>
+                ` : ""}
                 ${["PENDING", "PENDING_PAYMENT"].includes(status) ? `
                     <button class="cancel-order" type="button">
                         CANCEL ORDER
@@ -599,6 +610,30 @@ function createOrderCard(
             openOrderDetails(order);
         });
 
+    const otpButton = card.querySelector(".show-delivery-otp");
+    if (otpButton) {
+        otpButton.addEventListener("click", async function() {
+            otpButton.disabled = true;
+            try {
+                const getOtp = firebase.functions().httpsCallable("getMarketplaceDeliveryOtp");
+                const result = await getOtp({ orderId: order.id });
+                const display = card.querySelector(".delivery-otp-display");
+                display.textContent = "Share this six-digit code with your delivery partner: " + result.data.deliveryOtp;
+                display.classList.add("otp-visible");
+            } catch (error) {
+                showError(error.message || "Unable to retrieve the delivery OTP.");
+                otpButton.disabled = false;
+            }
+        });
+    }
+
+    const quoteButton = card.querySelector(".accept-delivery-quote");
+    if (quoteButton) {
+        quoteButton.addEventListener("click", function() {
+            acceptQuoteAndPay(order.id, quoteButton);
+        });
+    }
+
     const cancelButton = card.querySelector(".cancel-order");
     if (cancelButton) {
         cancelButton.addEventListener("click", function() {
@@ -608,6 +643,55 @@ function createOrderCard(
 
     return card;
 
+}
+
+
+/*
+==================================================
+DELIVERY QUOTE ACCEPTANCE AND PAYMENT
+==================================================
+*/
+
+async function acceptQuoteAndPay(orderId, button) {
+    const order = allOrders.find(item => item.id === orderId);
+    if (!order) return;
+
+    button.disabled = true;
+    const originalText = button.textContent;
+    button.textContent = "PROCESSING...";
+
+    try {
+        let total = Number(order.total || 0);
+        if (order.deliveryQuoteStatus === "PENDING_CUSTOMER_ACCEPTANCE") {
+            const acceptQuote = firebase.functions().httpsCallable("acceptMarketplaceDeliveryQuote");
+            const accepted = await acceptQuote({ orderId });
+            total = Number(accepted.data && accepted.data.total);
+        }
+
+        if (!Number.isFinite(total) || total <= 0) {
+            throw new Error("The accepted delivery quote does not contain a valid payment total.");
+        }
+
+        const payWithWallet = firebase.functions().httpsCallable("payWithWallet");
+        const payment = await payWithWallet({
+            paymentType: "MARKETPLACE",
+            amount: total,
+            reference: String(order.orderReference || orderId) + "-WALLET",
+            orderId,
+            item: "Marketplace order"
+        });
+
+        if (!payment.data || payment.data.success !== true) {
+            throw new Error("Wallet payment could not be verified. Please check your wallet and try again.");
+        }
+
+        showSuccess("Delivery quote accepted and payment verified. Your order is ready for dispatch.");
+    } catch (error) {
+        console.error("Marketplace quote acceptance/payment failed:", error);
+        showError(error && error.message ? error.message : "Unable to accept the quote or verify payment.");
+        button.disabled = false;
+        button.textContent = originalText;
+    }
 }
 
 
@@ -1298,6 +1382,11 @@ function getOrderTotal(
     }
 
 
+    if (order.productTotalBeforeDelivery !== undefined && order.productTotalBeforeDelivery !== null) {
+        return Number(order.productTotalBeforeDelivery);
+    }
+
+
     if (
         order.customerTotal !== undefined &&
         order.customerTotal !== null
@@ -1505,6 +1594,11 @@ function showError(
     orderMessage.className =
         "message error";
 
+}
+
+function showSuccess(message) {
+    orderMessage.textContent = message;
+    orderMessage.className = "message success";
 }
 
 

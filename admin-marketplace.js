@@ -111,6 +111,10 @@ const categoryList =
 const marketplaceSlideshowList =
     document.getElementById("marketplaceSlideshowList");
 
+const deliveryQuoteList = document.getElementById("deliveryQuoteList");
+const dispatchJobList = document.getElementById("dispatchJobList");
+const deliverySettlementList = document.getElementById("deliverySettlementList");
+
 
 const vendorFilter =
     document.getElementById(
@@ -151,6 +155,8 @@ let productsCache = [];
 let ordersCache = [];
 
 let categoriesCache = [];
+let deliveryJobsCache = [];
+let deliverySettlementsCache = [];
 
 
 /*
@@ -197,6 +203,8 @@ function initializeAdminMarketplace() {
     loadProducts();
 
     loadOrders();
+
+    loadDeliveryOperations();
 
     loadCategories();
 
@@ -470,44 +478,14 @@ function renderVendors() {
 */
 
 
-async function updateVendorStatus(
-    vendorId,
-    status
-) {
-
+async function updateVendorStatus(vendorId, status) {
     try {
-
-        await db
-            .collection("vendors")
-            .doc(vendorId)
-            .update({
-
-                status:
-                    status,
-
-                updatedAt:
-                    firebase.firestore
-                        .FieldValue
-                        .serverTimestamp()
-
-            });
-
-
+        const updateVendor = firebase.functions().httpsCallable("updateMarketplaceVendorStatus");
+        await updateVendor({ vendorId, status });
+    } catch (error) {
+        console.error("Vendor status error:", error);
+        alert(error.message || "Unable to update vendor.");
     }
-    catch(error) {
-
-        console.error(
-            "Vendor status error:",
-            error
-        );
-
-
-        alert(
-            "Unable to update vendor."
-        );
-
-    }
-
 }
 
 
@@ -947,104 +925,29 @@ async function moveMarketplaceSlide(productId, direction) {
 */
 
 
-async function updateProductStatus(
-    productId,
-    status
-) {
-
+async function updateProductStatus(productId, status) {
     try {
+        let action;
+        let payload = { productId };
 
-        const product =
-            productsCache.find(
-                function(item) {
-
-                    return (
-                        item.id ===
-                        productId
-                    );
-
-                }
-            );
-
-
-        const updates = {
-
-            status:
-                status,
-
-            ...(status === "APPROVED" ? { marketplaceSlideEnabled: firebase.firestore.FieldValue.delete() } : {}),
-            ...(status === "REJECTED" ? { marketplaceSlideEnabled: false } : {}),
-
-
-            updatedAt:
-                firebase.firestore
-                    .FieldValue
-                    .serverTimestamp()
-
-        };
-
-
-        /*
-            When product is approved,
-            automatically preserve the
-            5% pricing structure.
-        */
-
-
-        if (
-            product
-        ) {
-
-            const vendorPrice =
-                Number(
-                    product.vendorPrice ??
-                    product.price ??
-                    0
-                );
-
-
-            const fee =
-                calculatePlatformFee(
-                    vendorPrice
-                );
-
-
-            updates.platformFeePercent =
-                PLATFORM_FEE_PERCENT;
-
-
-            updates.platformFee =
-                fee;
-
-
-            updates.customerPrice =
-                vendorPrice + fee;
-
+        if (status === "APPROVED") {
+            action = "approveMarketplaceProduct";
+        } else if (status === "REJECTED") {
+            action = "rejectMarketplaceProduct";
+            payload.reason = "This listing did not meet Dreypella Marketplace approval requirements.";
+        } else if (status === "INACTIVE") {
+            action = "deactivateMarketplaceProductAdmin";
+            payload.reason = "Listing deactivated by an administrator.";
+        } else {
+            throw new Error("Unsupported product moderation action.");
         }
 
-
-        await db
-            .collection("products")
-            .doc(productId)
-            .update(
-                updates
-            );
-
+        const moderateProduct = firebase.functions().httpsCallable(action);
+        await moderateProduct(payload);
+    } catch (error) {
+        console.error("Product moderation error:", error);
+        alert(error.message || "Unable to update product status.");
     }
-    catch(error) {
-
-        console.error(
-            "Product status error:",
-            error
-        );
-
-
-        alert(
-            "Unable to update product."
-        );
-
-    }
-
 }
 
 
@@ -1117,6 +1020,8 @@ function loadOrders() {
 
 
                 renderOrders();
+
+                renderDeliveryOperations();
 
                 updateOrderStats();
 
@@ -1196,9 +1101,12 @@ function renderOrders() {
 
             const customerTotal =
                 Number(
+                    order.total ??
                     order.totalAmount ??
                     order.customerTotal ??
                     order.amount ??
+                    order.productTotalBeforeDelivery ??
+                    order.subtotal ??
                     0
                 );
 
@@ -1690,6 +1598,145 @@ function updateOrderStats() {
 
 /*
     =========================================
+    DELIVERY, DISPATCH & SETTLEMENT MONITORING
+    =========================================
+*/
+
+function loadDeliveryOperations() {
+    db.collection("marketplaceDeliveryJobs").onSnapshot(snapshot => {
+        deliveryJobsCache = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        renderDeliveryOperations();
+    }, error => {
+        console.error("Marketplace delivery jobs loading failed:", error);
+        if (dispatchJobList) dispatchJobList.innerHTML = errorMessage("Unable to load dispatch jobs.");
+    });
+
+    db.collection("marketplaceDeliverySettlements").onSnapshot(snapshot => {
+        deliverySettlementsCache = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        renderDeliveryOperations();
+    }, error => {
+        console.error("Marketplace delivery settlements loading failed:", error);
+        if (deliverySettlementList) deliverySettlementList.innerHTML = errorMessage("Unable to load delivery settlements.");
+    });
+}
+
+function renderDeliveryOperations() {
+    if (!deliveryQuoteList || !dispatchJobList || !deliverySettlementList) return;
+
+    const quoteOrders = ordersCache.filter(order => {
+        const quoteStatus = String(order.deliveryQuoteStatus || "").toUpperCase();
+        return [
+            "READY_FOR_QUOTE",
+            "PENDING_CUSTOMER_ACCEPTANCE",
+            "ACCEPTED",
+            "EXPIRED",
+            "BLOCKED_VENDOR_UNAVAILABLE"
+        ].includes(quoteStatus) || order.orderStatus === "AWAITING_DELIVERY_QUOTE";
+    });
+
+    deliveryQuoteList.innerHTML = quoteOrders.length ? quoteOrders.map(order => {
+        const quoteStatus = String(order.deliveryQuoteStatus || "").toUpperCase();
+        const canIssueQuote = quoteStatus === "READY_FOR_QUOTE" || order.orderStatus === "AWAITING_DELIVERY_QUOTE";
+        if (!canIssueQuote) {
+            return `
+                <article class="delivery-quote-card">
+                    <h4>${escapeHTML(order.orderReference || order.id)}</h4>
+                    <p>Customer: ${escapeHTML(order.customerName || "Customer")} · Vendors: ${escapeHTML((order.vendorNames || []).join(", ") || order.vendorName || "—")}</p>
+                    <p>Quote status: <strong>${escapeHTML(quoteStatus || "—")}</strong></p>
+                    <p>Delivery fee: ₦${formatMoney(order.deliveryFee || 0)} · Customer total: ₦${formatMoney(order.total || order.productTotalBeforeDelivery || 0)}</p>
+                    <p>Payment status: ${escapeHTML(order.paymentStatus || "—")}</p>
+                </article>
+            `;
+        }
+
+        return `
+            <article class="delivery-quote-card" data-order-id="${escapeHTML(order.id)}">
+                <h4>${escapeHTML(order.orderReference || order.id)}</h4>
+                <p>Customer: ${escapeHTML(order.customerName || "Customer")} · Vendors: ${escapeHTML((order.vendorNames || []).join(", ") || order.vendorName || "—")}</p>
+                <p>Products subtotal: ₦${formatMoney(order.productTotalBeforeDelivery || order.subtotal || 0)}</p>
+                <label>Fulfilment method
+                    <select data-quote-method>
+                        <option value="MANUAL">Manual confirmed quote</option>
+                        <option value="DIRECT">Route-based direct delivery</option>
+                    </select>
+                </label>
+                <label>Delivery fee (required for manual quotes)
+                    <input type="number" min="1" step="1" data-quote-fee placeholder="Enter confirmed fee">
+                </label>
+                <label>Delivery partner ID (required for direct route quotes)
+                    <input type="text" data-quote-partner placeholder="Partner account ID">
+                </label>
+                <label>Quote notes and fulfilment arrangement
+                    <textarea data-quote-notes rows="2" placeholder="Record the delivery arrangement and fee basis"></textarea>
+                </label>
+                <button type="button" data-action="issue-delivery-quote" data-id="${escapeHTML(order.id)}">ISSUE CUSTOMER QUOTE</button>
+            </article>
+        `;
+    }).join("") : emptyMessage("No orders are currently in the delivery quote pipeline.");
+
+    const dispatchJobs = deliveryJobsCache.filter(job =>
+        ["AWAITING_PARTNER_ASSIGNMENT", "PARTNER_ASSIGNED", "IN_TRANSIT", "AWAITING_HUB_INTAKE"].includes(String(job.status || "").toUpperCase())
+    );
+    dispatchJobList.innerHTML = dispatchJobs.length ? dispatchJobs.map(job => `
+        <article class="dispatch-job-card" data-job-id="${escapeHTML(job.id)}">
+            <h4>${escapeHTML(job.orderReference || job.id)}</h4>
+            <p>Status: <strong>${escapeHTML(job.status || "—")}</strong></p>
+            <p>Customer: ${escapeHTML(job.customerId || "—")} · Vendors: ${escapeHTML((job.vendorNames || []).join(", ") || "—")}</p>
+            ${String(job.status).toUpperCase() === "AWAITING_PARTNER_ASSIGNMENT" ? `
+                <label>Delivery partner account ID
+                    <input type="text" data-dispatch-partner value="${escapeHTML(job.partnerId || "")}" placeholder="Partner account ID">
+                </label>
+                <button type="button" data-action="assign-marketplace-partner" data-id="${escapeHTML(job.id)}">ASSIGN DELIVERY PARTNER</button>
+            ` : `<p>Assigned partner: ${escapeHTML(job.assignedPartnerName || job.assignedPartnerId || "Not assigned")}</p>`}
+        </article>
+    `).join("") : emptyMessage("No active Marketplace delivery jobs.");
+
+    deliverySettlementList.innerHTML = deliverySettlementsCache.length ? deliverySettlementsCache
+        .slice()
+        .sort((a, b) => getDeliveryTimestampValue(b.createdAt) - getDeliveryTimestampValue(a.createdAt))
+        .map(settlement => `
+            <article class="delivery-settlement-card">
+                <h4>${escapeHTML(settlement.orderReference || settlement.orderId || settlement.id)}</h4>
+                <p>Status: <strong>${escapeHTML(settlement.status || "RECORDED")}</strong></p>
+                <p>Partner earnings: ₦${formatMoney(settlement.partnerEarnings || 0)}</p>
+                <p>Marketplace commission: ₦${formatMoney(settlement.marketplaceCommission || 0)}</p>
+                <p>Delivery platform share: ₦${formatMoney(settlement.deliveryPlatformEarnings || 0)}</p>
+                <p>Total platform earnings: ₦${formatMoney(settlement.platformEarnings || 0)}</p>
+                <p>First-mile cost: ₦${formatMoney(settlement.firstMileCost || 0)}</p>
+            </article>
+        `).join("") : emptyMessage("No completed delivery settlements have been recorded yet.");
+}
+
+
+async function issueMarketplaceDeliveryQuote(orderId, card) {
+    const method = card.querySelector("[data-quote-method]").value;
+    const notes = card.querySelector("[data-quote-notes]").value.trim();
+    const feeValue = card.querySelector("[data-quote-fee]").value.trim();
+    const partnerId = card.querySelector("[data-quote-partner]").value.trim();
+    if (!notes) throw new Error("Add the confirmed delivery arrangement and quote notes.");
+    const payload = { orderId, fulfilmentMethod: method, notes };
+    if (method === "MANUAL") {
+        const fee = Number(feeValue);
+        if (!Number.isFinite(fee) || fee <= 0) throw new Error("Enter a valid confirmed delivery fee.");
+        payload.deliveryFee = fee;
+    } else {
+        if (!partnerId) throw new Error("Enter the available delivery partner account ID for a direct route quote.");
+        payload.partnerId = partnerId;
+    }
+    const issueQuote = firebase.functions().httpsCallable("createMarketplaceDeliveryQuote");
+    return issueQuote(payload);
+}
+
+async function assignMarketplaceDeliveryJob(jobId, card) {
+    const partnerId = card.querySelector("[data-dispatch-partner]").value.trim();
+    if (!partnerId) throw new Error("Enter the delivery partner account ID.");
+    const assign = firebase.functions().httpsCallable("assignMarketplaceDeliveryPartner");
+    return assign({ jobId, partnerId });
+}
+
+
+/*
+    =========================================
     FILTER EVENTS
     =========================================
 */
@@ -1979,6 +2026,38 @@ document.addEventListener(
 
     }
 );
+
+
+document.addEventListener("click", async function(event) {
+    const quoteButton = event.target.closest('[data-action="issue-delivery-quote"]');
+    if (quoteButton) {
+        const card = quoteButton.closest(".delivery-quote-card");
+        quoteButton.disabled = true;
+        try {
+            const result = await issueMarketplaceDeliveryQuote(quoteButton.dataset.id, card);
+            alert("Delivery quote issued. Customer total: ₦" + formatMoney(result.data?.total || 0));
+        } catch (error) {
+            console.error("Marketplace delivery quote failed:", error);
+            alert(error.message || "Unable to issue the delivery quote.");
+            quoteButton.disabled = false;
+        }
+        return;
+    }
+
+    const assignButton = event.target.closest('[data-action="assign-marketplace-partner"]');
+    if (assignButton) {
+        const card = assignButton.closest(".dispatch-job-card");
+        assignButton.disabled = true;
+        try {
+            await assignMarketplaceDeliveryJob(assignButton.dataset.id, card);
+            alert("Delivery partner assigned successfully.");
+        } catch (error) {
+            console.error("Marketplace dispatch assignment failed:", error);
+            alert(error.message || "Unable to assign the delivery partner.");
+            assignButton.disabled = false;
+        }
+    }
+});
 
 
 /*
@@ -2364,6 +2443,13 @@ function calculatePlatformFee(
     HELPERS
     =========================================
 */
+
+
+function getDeliveryTimestampValue(value) {
+    if (value && typeof value.toMillis === "function") return value.toMillis();
+    const parsed = Date.parse(value || "");
+    return Number.isFinite(parsed) ? parsed : 0;
+}
 
 
 function normalizeStatus(

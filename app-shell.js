@@ -238,7 +238,7 @@
     var ONBOARDING_STEPS = [
         {
             icon: "🚐",
-            title: "Book campus rides",
+            title: "Book available rides",
             text: "Find a trip, pick your seats and submit a request. Your fare shows before you confirm."
         },
         {

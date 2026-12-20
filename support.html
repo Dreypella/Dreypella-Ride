@@ -781,18 +781,18 @@
     }
 
 
-    // CAMPUS AMBASSADOR
+    // COMMUNITY AMBASSADOR
 
     if (
         value.includes("ambassador") ||
         (
-            value.includes("campus") &&
+            value.includes("community") &&
             value.includes("earn")
         )
     ) {
         return {
             answer:
-                "Dreypella Campus Ambassador opportunities are available through the Earn section. Open that section to learn about the role and available application options.",
+                "Dreypella Community Ambassador opportunities are available through the Earn section. Open that section to learn about the role and available application options.",
             handled: true
         };
     }

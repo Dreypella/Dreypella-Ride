@@ -264,7 +264,22 @@
 
                     </div>
 
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="deliveryCountry">Country</label>
+                            <input type="text" id="deliveryCountry" value="Nigeria" autocomplete="country-name" required>
+                        </div>
+                    </div>
 
+                    <div class="form-group">
+                        <label>Delivery destination pin <span>Optional — helps calculate a road-route quote</span></label>
+                        <div class="form-row">
+                            <input type="number" id="deliveryLatitude" step="any" min="-90" max="90" placeholder="Latitude" aria-label="Delivery latitude">
+                            <input type="number" id="deliveryLongitude" step="any" min="-180" max="180" placeholder="Longitude" aria-label="Delivery longitude">
+                        </div>
+                        <button type="button" id="useDeliveryLocation" class="secondary-button">USE MY CURRENT LOCATION</button>
+                        <small>If you are at the delivery destination, you can use your current location. Otherwise leave this blank and an administrator can arrange a manual quote.</small>
+                    </div>
 
                     <div class="form-group">
 
@@ -385,7 +400,7 @@
                     </span>
 
                     <strong id="deliveryFee">
-                        Not included
+                        Quoted after vendor confirmation
                     </strong>
 
                 </div>

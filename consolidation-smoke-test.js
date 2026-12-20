@@ -17,6 +17,9 @@ try {
         deliveryPayments: require("./functions/deliveryPayments"),
         partnerLocation: require("./functions/partnerLocation"),
         marketplaceOrders: require("./functions/marketplaceOrders"),
+        advancedMarketplaceOrders: require("./functions/advancedMarketplaceOrders"),
+        marketplaceOrderCleanup: require("./functions/marketplaceOrderCleanup"),
+        whatsappWebhook: require("./functions/whatsappWebhook"),
         receiverPayments: require("./functions/receiverPayments")
     };
 
@@ -53,6 +56,30 @@ try {
             "updateMarketplaceOrderStatus",
             "recordVendorSettlement"
         ],
+        advancedMarketplaceOrders: [
+            "createMarketplaceOrderRequest",
+            "updateMarketplaceVendorReadiness",
+            "createMarketplaceDeliveryQuote",
+            "acceptMarketplaceDeliveryQuote",
+            "cancelMarketplaceOrder",
+            "saveVendorPickupLocation",
+            "assignMarketplaceDeliveryPartner",
+            "markMarketplaceDeliveryInTransit",
+            "getMarketplaceDeliveryOtp",
+            "completeMarketplaceDeliveryJob",
+            "saveMarketplaceProduct",
+            "deactivateMarketplaceProduct",
+            "approveMarketplaceProduct",
+            "updateMarketplaceVendorStatus",
+            "rejectMarketplaceProduct",
+            "deactivateMarketplaceProductAdmin",
+            "submitMarketplaceVendorApplication",
+            "refundMarketplaceOrderToWallet",
+            "saveMarketplaceHub",
+            "confirmMarketplaceHubIntake"
+        ],
+        marketplaceOrderCleanup: ["expireStaleMarketplaceOrders"],
+        whatsappWebhook: ["whatsappWebhook"],
         receiverPayments: [
             "createReceiverPaymentRequest",
             "getReceiverPaymentRequest",

@@ -1238,3 +1238,69 @@ button {
     overscroll-behavior-x: contain;
   }
 }
+
+
+/* Delivery operations workspace */
+.delivery-quote-card,
+.dispatch-job-card,
+.delivery-settlement-card {
+    display: grid;
+    gap: 10px;
+    padding: 16px;
+    margin: 0 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--white);
+}
+.delivery-quote-card h4,
+.dispatch-job-card h4,
+.delivery-settlement-card h4 {
+    margin: 0;
+    color: var(--heading);
+}
+.delivery-quote-card p,
+.dispatch-job-card p,
+.delivery-settlement-card p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+.delivery-quote-card label,
+.dispatch-job-card label {
+    display: grid;
+    gap: 6px;
+    color: var(--heading);
+    font-size: 12px;
+    font-weight: 700;
+}
+.delivery-quote-card input,
+.delivery-quote-card select,
+.delivery-quote-card textarea,
+.dispatch-job-card input {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--white);
+    color: var(--heading);
+    font: inherit;
+}
+.delivery-quote-card button,
+.dispatch-job-card button {
+    justify-self: start;
+    min-height: 40px;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--red);
+    color: #fff;
+    font-weight: 800;
+    cursor: pointer;
+}
+.delivery-quote-card button:disabled,
+.dispatch-job-card button:disabled {
+    opacity: .55;
+    cursor: wait;
+}

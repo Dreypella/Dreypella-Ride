@@ -103,180 +103,69 @@ auth.onAuthStateChanged(
 ===================================================== */
 
 function startVendorOrders() {
-
-    if (!currentVendor) {
-
-        return;
-
-    }
-
-
-    if (unsubscribeOrders) {
-
-        unsubscribeOrders();
-
-    }
-
-
-    unsubscribeOrders =
-        db
-            .collection("marketplaceOrders")
-
-            .where(
-                "vendorId",
-                "==",
-                currentVendor.uid
-            )
-
-            .orderBy(
-                "createdAt",
-                "desc"
-            )
-
-            .onSnapshot(
-
-                function(snapshot) {
-
-                    const orders = [];
-
-
-                    snapshot.forEach(
-                        function(doc) {
-
-                            orders.push({
-
-                                id:
-                                    doc.id,
-
-                                ...doc.data()
-
-                            });
-
-                        }
-                    );
-
-
-                    renderOrders(
-                        orders
-                    );
-
-                },
-
-                function(error) {
-
-                    console.error(
-                        "Vendor order listener error:",
-                        error
-                    );
-
-
-                    /*
-                     * Some Firestore projects may
-                     * require a composite index for
-                     * vendorId + createdAt.
-                     *
-                     * Retry without orderBy.
-                     */
-
-                    startSimpleOrderListener();
-
-                }
-
-            );
-
-}
-
-
-/* =====================================================
-   FALLBACK ORDER LISTENER
-===================================================== */
-
-function startSimpleOrderListener() {
-
-    if (!currentVendor) {
-
-        return;
-
-    }
-
-
-    if (unsubscribeOrders) {
-
-        unsubscribeOrders();
-
-    }
-
-
-    unsubscribeOrders =
-        db
-            .collection("marketplaceOrders")
-
-            .where(
-                "vendorId",
-                "==",
-                currentVendor.uid
-            )
-
-            .onSnapshot(
-
-                function(snapshot) {
-
-                    const orders = [];
-
-
-                    snapshot.forEach(
-                        function(doc) {
-
-                            orders.push({
-
-                                id:
-                                    doc.id,
-
-                                ...doc.data()
-
-                            });
-
-                        }
-                    );
-
-
-                    orders.sort(
-                        function(a, b) {
-
-                            return getMillis(
-                                b.createdAt
-                            )
-                            -
-                            getMillis(
-                                a.createdAt
-                            );
-
-                        }
-                    );
-
-
-                    renderOrders(
-                        orders
-                    );
-
-                },
-
-                function(error) {
-
-                    console.error(
-                        "Unable to load vendor orders:",
-                        error
-                    );
-
-
-                    showMessage(
-                        "Unable to load your orders."
-                    );
-
-                }
-
-            );
-
+    if (!currentVendor) return;
+    if (unsubscribeOrders) unsubscribeOrders();
+
+    const snapshots = { legacy: [], multi: [] };
+    let active = true;
+    const renderCombined = async () => {
+        if (!active) return;
+        const byId = new Map();
+        [...snapshots.legacy, ...snapshots.multi].forEach(order => byId.set(order.id, order));
+        const orders = await Promise.all(Array.from(byId.values()).map(async order => {
+            try {
+                const fulfilment = await db.collection("marketplaceOrders")
+                    .doc(order.id)
+                    .collection("vendorFulfilments")
+                    .doc(currentVendor.uid)
+                    .get();
+                const vendorFulfilment = fulfilment.exists ? fulfilment.data() : null;
+                return {
+                    ...order,
+                    vendorFulfilment,
+                    ...(vendorFulfilment ? {
+                        items: Array.isArray(vendorFulfilment.items) ? vendorFulfilment.items : [],
+                        subtotal: Number(vendorFulfilment.subtotal || 0),
+                        platformFee: Number(vendorFulfilment.platformFee || 0)
+                    } : {
+                        items: (order.items || []).filter(item => String(item.vendorId || "") === currentVendor.uid)
+                    })
+                };
+            } catch (error) {
+                console.warn("Unable to load vendor fulfilment details:", error);
+                return order;
+            }
+        }));
+        if (!active) return;
+        orders.sort((a, b) => getMillis(b.createdAt) - getMillis(a.createdAt));
+        renderOrders(orders);
+    };
+
+    const legacyUnsubscribe = db.collection("marketplaceOrders")
+        .where("vendorId", "==", currentVendor.uid)
+        .onSnapshot(snapshot => {
+            snapshots.legacy = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            renderCombined();
+        }, error => {
+            console.error("Legacy vendor order listener error:", error);
+            showMessage("Unable to load existing vendor orders.");
+        });
+
+    const multiUnsubscribe = db.collection("marketplaceOrders")
+        .where("vendorIds", "array-contains", currentVendor.uid)
+        .onSnapshot(snapshot => {
+            snapshots.multi = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            renderCombined();
+        }, error => {
+            console.error("Multi-vendor order listener error:", error);
+            showMessage("Unable to load multi-vendor orders.");
+        });
+
+    unsubscribeOrders = () => {
+        active = false;
+        legacyUnsubscribe();
+        multiUnsubscribe();
+    };
 }
 
 
@@ -367,28 +256,27 @@ function createOrderCard(
 
 
     const status =
-        order.status ||
-        "PENDING";
+        order.vendorFulfilment?.status === "READY" || order.vendorFulfilment?.status === "UNAVAILABLE"
+            ? order.vendorFulfilment.status
+            : (order.status || "PENDING");
 
 
-    const total =
-        Number(
-            order.customerTotal ||
-            order.totalAmount ||
-            0
-        );
+    const total = Number(
+        order.vendorFulfilment?.subtotal ??
+        order.customerTotal ??
+        order.totalAmount ??
+        order.subtotal ??
+        0
+    );
 
 
-    const platformFee =
-        calculatePlatformFee(
-            total
-        );
+    const platformFee = order.vendorFulfilment
+        ? Number(order.vendorFulfilment.platformFee || 0)
+        : calculatePlatformFee(total);
 
-
-    const vendorNet =
-        calculateVendorNet(
-            total
-        );
+    const vendorNet = order.vendorFulfilment
+        ? Number(order.vendorFulfilment.subtotal || 0)
+        : calculateVendorNet(total);
 
 
     card.innerHTML = `
@@ -457,7 +345,7 @@ function createOrderCard(
             <div>
 
                 <span>
-                    Customer Total
+                    ${order.vendorFulfilment ? "Your Sales Subtotal" : "Customer Total"}
                 </span>
 
                 <strong>
@@ -521,6 +409,12 @@ function createOrderCard(
     );
 
 
+    const readyButton = card.querySelector(".vendor-ready-action");
+    if (readyButton) readyButton.addEventListener("click", () => updateVendorReadiness(order.id, "READY", readyButton));
+
+    const unavailableButton = card.querySelector(".vendor-unavailable-action");
+    if (unavailableButton) unavailableButton.addEventListener("click", () => updateVendorReadiness(order.id, "UNAVAILABLE", unavailableButton));
+
     const actionButton =
         card.querySelector(
             ".order-primary-action"
@@ -581,10 +475,16 @@ function getPrimaryAction(
     order
 ) {
 
-    const status =
-        order.status ||
-        "PENDING";
+    const fulfilmentStatus = String(order.vendorFulfilment?.status || "").toUpperCase();
+    if (["READY", "UNAVAILABLE", "CANCELLED"].includes(fulfilmentStatus)) return "";
 
+    const status = order.status || "PENDING";
+    if (status === "AWAITING_VENDOR_CONFIRMATION") {
+        return `
+            <button type="button" class="vendor-ready-action">CONFIRM READY</button>
+            <button type="button" class="vendor-unavailable-action">UNAVAILABLE</button>
+        `;
+    }
 
     switch (status) {
 
@@ -716,6 +616,28 @@ function getNextStatus(
 
     }
 
+}
+
+
+/* =====================================================
+   MULTI-VENDOR FULFILMENT READINESS
+===================================================== */
+
+async function updateVendorReadiness(orderId, readiness, button) {
+    if (!orderId || !["READY", "UNAVAILABLE"].includes(readiness)) return;
+    if (readiness === "UNAVAILABLE" && !window.confirm("Confirm that your store cannot fulfil this order?")) return;
+    button.disabled = true;
+    try {
+        const updateReadiness = firebase.functions().httpsCallable("updateMarketplaceVendorReadiness");
+        const result = await updateReadiness({ orderId, readiness });
+        showMessage(result.data?.allVendorsReady
+            ? "Your readiness is saved. All vendors are ready; the order is now awaiting a delivery quote."
+            : "Your fulfilment response has been saved.");
+    } catch (error) {
+        console.error("Vendor fulfilment readiness failed:", error);
+        showMessage(error.message || "Unable to update fulfilment readiness.");
+        button.disabled = false;
+    }
 }
 
 
@@ -1190,6 +1112,15 @@ function formatStatus(
 
         PENDING:
             "New Order",
+
+        AWAITING_VENDOR_CONFIRMATION:
+            "Awaiting Your Confirmation",
+
+        READY:
+            "Ready",
+
+        UNAVAILABLE:
+            "Unavailable",
 
         ACCEPTED:
             "Accepted",

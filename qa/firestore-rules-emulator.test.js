@@ -97,6 +97,67 @@ async function main() {
                 subtotal: 2000,
                 total: 2100
             });
+            await setDoc(doc(db, "users/vendor-multi"), {
+                uid: "vendor-multi",
+                role: "VENDOR",
+                accountStatus: "ACTIVE"
+            });
+            await setDoc(doc(db, "vendors/vendor-multi"), {
+                uid: "vendor-multi",
+                ownerId: "vendor-multi",
+                status: "APPROVED"
+            });
+            await setDoc(doc(db, "marketplaceOrders/order-multi"), {
+                customerId: "customer",
+                vendorId: null,
+                vendorIds: ["vendor", "vendor-multi"],
+                status: "AWAITING_VENDOR_CONFIRMATION",
+                orderStatus: "AWAITING_VENDOR_CONFIRMATION",
+                paymentStatus: "NOT_DUE",
+                total: null
+            });
+            await setDoc(doc(db, "marketplaceOrders/order-multi/vendorFulfilments/vendor"), {
+                vendorId: "vendor",
+                status: "PENDING_CONFIRMATION"
+            });
+            await setDoc(doc(db, "marketplaceOrders/order-multi/vendorFulfilments/vendor-multi"), {
+                vendorId: "vendor-multi",
+                status: "PENDING_CONFIRMATION"
+            });
+            await setDoc(doc(db, "users/partner"), {
+                uid: "partner",
+                role: "DRIVER",
+                accountStatus: "ACTIVE"
+            });
+            await setDoc(doc(db, "marketplaceDeliveryJobs/job-1"), {
+                orderId: "job-1",
+                customerId: "customer",
+                assignedPartnerId: "partner",
+                status: "PARTNER_ASSIGNED"
+            });
+            await setDoc(doc(db, "marketplaceDeliveryJobSecrets/job-1"), {
+                deliveryOtpHash: "private-test-hash"
+            });
+            await setDoc(doc(db, "marketplaceDeliverySettlements/job-1"), {
+                orderId: "job-1",
+                amount: 650
+            });
+            await setDoc(doc(db, "whatsappConversations/private-conversation-key"), {
+                customerPhone: "2348000000000",
+                state: "AWAITING_PICKUP"
+            });
+            await setDoc(doc(db, "whatsappInboundMessages/private-message-key"), {
+                sender: "2348000000000",
+                text: "delivery"
+            });
+            await setDoc(doc(db, "whatsappDeliveryRequests/private-request-key"), {
+                status: "CREATED",
+                deliveryId: "delivery-private"
+            });
+            await setDoc(doc(db, "whatsappPaymentSessions/delivery-private"), {
+                status: "READY",
+                reference: "private-reference"
+            });
             await setDoc(doc(db, "products/other-vendor-product"), {
                 vendorId: "another-vendor",
                 status: "PENDING_REVIEW",
@@ -152,6 +213,9 @@ async function main() {
         const admin = environment.authenticatedContext("admin").firestore();
         const ambassador = environment.authenticatedContext("ambassador").firestore();
         const suspendedVendor = environment.authenticatedContext("suspended-vendor").firestore();
+        const multiVendor = environment.authenticatedContext("vendor-multi").firestore();
+        const partner = environment.authenticatedContext("partner").firestore();
+        const outsider = environment.authenticatedContext("outsider").firestore();
 
         await assertSucceeds(updateDoc(doc(customer, "users/customer"), {
             name: "Updated Customer"
@@ -222,6 +286,28 @@ async function main() {
         await assertFails(getDoc(doc(customer, "marketplaceOrders/order-other")));
         await assertFails(getDoc(doc(vendor, "marketplaceOrders/order-other")));
         await assertSucceeds(getDoc(doc(admin, "marketplaceOrders/order-other")));
+        await assertSucceeds(getDoc(doc(vendor, "marketplaceOrders/order-multi")));
+        await assertSucceeds(getDoc(doc(multiVendor, "marketplaceOrders/order-multi")));
+        await assertSucceeds(getDoc(doc(customer, "marketplaceOrders/order-multi")));
+        await assertFails(getDoc(doc(ambassador, "marketplaceOrders/order-multi")));
+        await assertFails(getDoc(doc(outsider, "marketplaceOrders/order-multi")));
+        await assertSucceeds(getDoc(doc(vendor, "marketplaceOrders/order-multi/vendorFulfilments/vendor")));
+        await assertFails(getDoc(doc(vendor, "marketplaceOrders/order-multi/vendorFulfilments/vendor-multi")));
+        await assertSucceeds(getDoc(doc(multiVendor, "marketplaceOrders/order-multi/vendorFulfilments/vendor-multi")));
+        await assertSucceeds(getDoc(doc(customer, "marketplaceOrders/order-multi/vendorFulfilments/vendor-multi")));
+        await assertSucceeds(getDoc(doc(admin, "marketplaceDeliveryJobs/job-1")));
+        await assertSucceeds(getDoc(doc(customer, "marketplaceDeliveryJobs/job-1")));
+        await assertSucceeds(getDoc(doc(partner, "marketplaceDeliveryJobs/job-1")));
+        await assertFails(getDoc(doc(outsider, "marketplaceDeliveryJobs/job-1")));
+        await assertFails(getDoc(doc(partner, "marketplaceDeliveryJobSecrets/job-1")));
+        await assertFails(getDoc(doc(admin, "marketplaceDeliveryJobSecrets/job-1")));
+        await assertSucceeds(getDoc(doc(admin, "marketplaceDeliverySettlements/job-1")));
+        await assertFails(getDoc(doc(partner, "marketplaceDeliverySettlements/job-1")));
+        await assertFails(getDoc(doc(customer, "whatsappConversations/private-conversation-key")));
+        await assertFails(getDoc(doc(admin, "whatsappConversations/private-conversation-key")));
+        await assertFails(getDoc(doc(customer, "whatsappInboundMessages/private-message-key")));
+        await assertFails(getDoc(doc(admin, "whatsappDeliveryRequests/private-request-key")));
+        await assertFails(getDoc(doc(admin, "whatsappPaymentSessions/delivery-private")));
         await assertSucceeds(getDoc(doc(vendor, "vendorEarnings/earning-1")));
         await assertFails(getDoc(doc(customer, "vendorEarnings/earning-1")));
         await assertSucceeds(getDoc(doc(admin, "vendorEarnings/earning-1")));
