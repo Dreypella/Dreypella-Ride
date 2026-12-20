@@ -256,6 +256,42 @@ async function main() {
     assert.equal(settledEarning.data().settlementStatus, "PAID");
     assert.equal((await db.collection("vendorSettlements").doc(lifecycleOrderId).get()).exists, true);
 
+    await db.collection("users").doc("qa-vendor").update({
+        partnerAgreementAccepted: true,
+        agreementRole: "VENDOR"
+    });
+    await db.collection("vendors").doc("qa-vendor").update({
+        status: "DRAFT",
+        applicationStatus: "DRAFT"
+    });
+
+    const vendorApplication = await callFunction("submitMarketplaceVendorApplication", vendorToken, {
+        businessName: "QA General Store",
+        category: "GENERAL",
+        description: "Authenticated QA vendor application.",
+        phone: "08000000000",
+        email: "qa.vendor@example.com",
+        addressLine: "1 Test Road",
+        city: "Lagos",
+        state: "Lagos",
+        country: "Nigeria"
+    });
+    assert.equal(vendorApplication.success, true);
+    assert.equal(vendorApplication.status, "PENDING");
+    assert.equal((await db.collection("vendors").doc("qa-vendor").get()).data().status, "PENDING");
+
+    await expectPermissionDenied("updateMarketplaceVendorStatus", vendorToken, {
+        vendorId: "qa-vendor",
+        status: "APPROVED"
+    });
+    const vendorApproval = await callFunction("updateMarketplaceVendorStatus", adminToken, {
+        vendorId: "qa-vendor",
+        status: "APPROVED"
+    });
+    assert.equal(vendorApproval.success, true);
+    assert.equal(vendorApproval.status, "APPROVED");
+    assert.equal((await db.collection("vendors").doc("qa-vendor").get()).data().status, "APPROVED");
+
     const ambassadorCode = await callFunction("ensureReferralCode", ambassadorToken, {});
     assert.equal(ambassadorCode.success, true);
     assert.equal(ambassadorCode.referralCode, "DRPQA-AMBASSADOR");
@@ -270,6 +306,7 @@ async function main() {
     console.log("PASS: authenticated scheduled ride booking created, fare calculated, and seats held.");
     console.log("PASS: Paystack test-mode checkout initialized and returned a real checkout authorization URL.");
     console.log("PASS: Vendor fulfilled a paid order through completion and generated pending earnings.");
+    console.log("PASS: Vendor application submitted with valid details; only Admin could approve it.");
     console.log("PASS: Admin recorded vendor settlement; vendor self-settlement and customer fulfilment escalation were denied.");
     console.log("PASS: Ambassador referral code was created and persisted.");
     console.log("NOTE: this validates checkout initialization, not a completed card charge or successful Paystack verification.");
