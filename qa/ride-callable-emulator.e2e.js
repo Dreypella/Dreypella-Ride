@@ -24,7 +24,9 @@ async function jsonRequest(url, options = {}) {
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
-        throw new Error(`HTTP ${response.status} from ${url}: ${JSON.stringify(body)}`);
+        const error = new Error(`HTTP ${response.status} from ${url}: ${JSON.stringify(body)}`);
+        error.status = response.status;
+        throw error;
     }
     return body;
 }
@@ -47,14 +49,23 @@ async function authenticateCustomer() {
 }
 
 async function callFunction(name, idToken, data) {
-    const result = await jsonRequest(
-        `${FUNCTIONS_ORIGIN}/${PROJECT_ID}/us-central1/${name}`,
-        {
-            method: "POST",
-            headers: { Authorization: `Bearer ${idToken}` },
-            body: JSON.stringify({ data })
+    let result;
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+        try {
+            result = await jsonRequest(
+                `${FUNCTIONS_ORIGIN}/${PROJECT_ID}/us-central1/${name}`,
+                {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${idToken}` },
+                    body: JSON.stringify({ data })
+                }
+            );
+            break;
+        } catch (error) {
+            if (error.status !== 404 || attempt === 59) throw error;
+            await new Promise(resolve => setTimeout(resolve, 1000));
         }
-    );
+    }
     if (result.error) {
         throw new Error(`${name} callable failed: ${result.error.message || JSON.stringify(result.error)}`);
     }
@@ -71,6 +82,37 @@ async function main() {
     assert.ok(process.env.FIREBASE_AUTH_EMULATOR_HOST, "Auth emulator must be configured");
 
     const idToken = await authenticateCustomer();
+
+    const deliveryQuote = await callFunction("calculateDeliveryQuote", idToken, {
+        distanceKm: 10,
+        method: "RIDER",
+        size: "SMALL",
+        weight: 1
+    });
+    assert.equal(deliveryQuote.success, true);
+    assert.equal(deliveryQuote.customerPrice, 1600,
+        "Delivery quote must preserve the configured ₦150/km rate and ₦100 base fare.");
+
+    const marketplaceOrder = await callFunction("createMarketplaceOrder", idToken, {
+        customerName: "QA Customer",
+        customerPhone: "08000000000",
+        customerEmail: "qa.customer@dreypella.test",
+        deliveryAddress: {
+            address: "1 Test Road",
+            city: "Ogbomoso",
+            state: "Oyo"
+        },
+        paymentMethod: "WALLET",
+        checkoutRequestId: "qa-marketplace-checkout-001",
+        items: [{ productId: "qa-marketplace-product", quantity: 1 }]
+    });
+    assert.equal(marketplaceOrder.success, true);
+    assert.equal(marketplaceOrder.total, 1050);
+    const marketplaceRecord = await db.collection("marketplaceOrders").doc(marketplaceOrder.orderId).get();
+    assert.equal(marketplaceRecord.data().customerId, "qa-customer");
+    assert.equal(marketplaceRecord.data().paymentStatus, "UNPAID");
+    assert.equal(marketplaceRecord.data().deliveryFeeStatus, "QUOTE_REQUIRED");
+
     const tripId = "qa-authenticated-ride-trip";
     await db.collection("trips").doc(tripId).set({
         status: "AVAILABLE",
@@ -134,6 +176,8 @@ async function main() {
     assert.equal(paymentSnapshot.data().currency, "NGN");
     assert.equal(paymentSnapshot.data().status, "PENDING");
 
+    console.log("PASS: authenticated delivery quote uses the configured ₦150/km pricing.");
+    console.log("PASS: authenticated Marketplace checkout creates a pending order with the 5% commission and delivery quote requirement.");
     console.log("PASS: authenticated customer custom journey request persisted through the Functions emulator.");
     console.log("PASS: authenticated scheduled ride booking created, fare calculated, and seats held.");
     console.log("PASS: Paystack test-mode checkout initialized and returned a real checkout authorization URL.");
