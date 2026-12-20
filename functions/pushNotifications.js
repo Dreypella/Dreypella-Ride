@@ -101,15 +101,20 @@ function notificationId(eventId, userId, type) {
 async function createEventNotification(event, userId, type, title, message) {
     if (!userId) return;
     const ref = db.collection("notifications").doc(notificationId(event.id, userId, type));
-    await ref.set({
-        userId: String(userId),
-        type: String(type).slice(0, 80),
-        title: String(title).slice(0, 120),
-        message: String(message).slice(0, 500),
-        url: "./notifications.html",
-        read: false,
-        createdAt: admin.firestore.FieldValue.serverTimestamp()
-    }, { merge: false });
+    try {
+        await ref.create({
+            userId: String(userId),
+            type: String(type).slice(0, 80),
+            title: String(title).slice(0, 120),
+            message: String(message).slice(0, 500),
+            url: "./notifications.html",
+            read: false,
+            createdAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+    } catch (error) {
+        if (error.code === 6 || error.code === "already-exists") return;
+        throw error;
+    }
 }
 
 async function notifyMany(event, userIds, type, title, message) {
