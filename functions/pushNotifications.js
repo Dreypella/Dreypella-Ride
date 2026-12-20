@@ -325,3 +325,19 @@ exports.notifyReferralCreated = onDocumentCreated("referrals/{referralId}", asyn
     );
     return null;
 });
+
+exports.notifyAdminOfVendorPayoutRequest = onDocumentCreated("vendorPayoutRequests/{requestId}", async event => {
+    const payout = event.data?.data();
+    if (!payout || String(payout.status || "").toUpperCase() !== "PENDING") return null;
+    const admins = await db.collection("users")
+        .where("role", "in", ["ADMIN", "SUPER_ADMIN"])
+        .get();
+    await notifyMany(
+        event,
+        admins.docs.map(doc => doc.id),
+        "VENDOR_PAYOUT_REQUESTED",
+        "Vendor payout request",
+        String(payout.vendorName || "A vendor") + " requested a bank payout of NGN " + Number(payout.amount || 0).toFixed(2) + ". Review the vendor settlement queue."
+    );
+    return null;
+});
