@@ -49,49 +49,39 @@ exports.createUserWallet =
                 context.auth.uid;
 
 
-            const walletType =
-                data.walletType ||
-                "CUSTOMER";
+            const profileSnapshot = await admin.firestore()
+                .collection("users")
+                .doc(userId)
+                .get();
 
-
-            const allowedTypes = [
-
-                "CUSTOMER",
-
-                "VENDOR",
-
-                "RIDER",
-
-                "WALKER",
-
-                "DRIVER",
-
-                "AMBASSADOR"
-
-            ];
-
-
-            if (
-                !allowedTypes.includes(
-                    walletType
-                )
-            ) {
-
-                throw new functions
-                    .https
-                    .HttpsError(
-                        "invalid-argument",
-                        "Invalid wallet type."
-                    );
-
+            if (!profileSnapshot.exists) {
+                throw new functions.https.HttpsError(
+                    "failed-precondition",
+                    "Complete your account profile before opening a wallet."
+                );
             }
 
+            const walletType = String(profileSnapshot.data().role || "").toUpperCase();
+            const allowedTypes = [
+                "CUSTOMER", "VENDOR", "RIDER", "WALKER", "DRIVER", "AMBASSADOR"
+            ];
 
-            const wallet =
-                await createWallet(
-                    userId,
-                    walletType
+            if (!allowedTypes.includes(walletType)) {
+                throw new functions.https.HttpsError(
+                    "failed-precondition",
+                    "This account type is not eligible for a Dreypella wallet."
                 );
+            }
+
+            const requestedType = String(data && data.walletType || walletType).toUpperCase();
+            if (requestedType !== walletType) {
+                throw new functions.https.HttpsError(
+                    "permission-denied",
+                    "Wallet type must match the authenticated account role."
+                );
+            }
+
+            const wallet = await createWallet(userId, walletType);
 
 
             return {
