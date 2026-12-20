@@ -1,0 +1,149 @@
+"use strict";
+
+const admin = require("./firebase-admin-compat");
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { recordVendorSettlement } = require("./marketplaceOrders");
+
+const db = admin.firestore();
+
+function requireUid(request) {
+    if (!request.auth || !request.auth.uid) {
+        throw new HttpsError("unauthenticated", "Please sign in first.");
+    }
+    return request.auth.uid;
+}
+
+async function requireAdmin(uid) {
+    const snapshot = await db.collection("users").doc(uid).get();
+    const role = snapshot.exists ? String(snapshot.data().role || "").toUpperCase() : "";
+    if (!["ADMIN", "SUPER_ADMIN"].includes(role)) {
+        throw new HttpsError("permission-denied", "Administrator access is required.");
+    }
+}
+
+exports.requestVendorPayout = onCall(async request => {
+    const uid = requireUid(request);
+    const data = request.data || {};
+    const earningId = String(data.earningId || "").trim();
+    const bankCode = String(data.bankCode || "").trim();
+    const bankName = String(data.bankName || "").trim();
+    const accountNumber = String(data.accountNumber || "").trim();
+    const accountName = String(data.accountName || "").trim();
+
+    if (!earningId || earningId.includes("/") || !bankCode || !bankName ||
+        !/^\\d{10}$/.test(accountNumber) || !accountName) {
+        throw new HttpsError("invalid-argument", "Select a bank and provide a verified 10-digit account before requesting payout.");
+    }
+
+    const userRef = db.collection("users").doc(uid);
+    const vendorRef = db.collection("vendors").doc(uid);
+    const earningRef = db.collection("vendorEarnings").doc(earningId);
+    const requestRef = db.collection("vendorPayoutRequests").doc(earningId);
+
+    return db.runTransaction(async transaction => {
+        const [userSnapshot, vendorSnapshot, earningSnapshot, payoutSnapshot] = await Promise.all([
+            transaction.get(userRef),
+            transaction.get(vendorRef),
+            transaction.get(earningRef),
+            transaction.get(requestRef)
+        ]);
+        const role = userSnapshot.exists ? String(userSnapshot.data().role || "").toUpperCase() : "";
+        if (role !== "VENDOR") throw new HttpsError("permission-denied", "Only vendor accounts can request vendor payouts.");
+        if (!vendorSnapshot.exists || !["APPROVED", "ACTIVE"].includes(String(vendorSnapshot.data().status || vendorSnapshot.data().applicationStatus || "").toUpperCase())) {
+            throw new HttpsError("failed-precondition", "Your vendor account must be approved before requesting a payout.");
+        }
+        if (!earningSnapshot.exists || earningSnapshot.data().vendorId !== uid) {
+            throw new HttpsError("not-found", "This earning does not belong to your vendor account.");
+        }
+        const earning = earningSnapshot.data();
+        const amount = Math.round(Number(earning.vendorGross) * 100) / 100;
+        if (!Number.isFinite(amount) || amount <= 0 ||
+            String(earning.settlementStatus || "").toUpperCase() !== "PENDING" ||
+            String(earning.status || "").toUpperCase() !== "PENDING_SETTLEMENT") {
+            throw new HttpsError("failed-precondition", "This earning is not currently eligible for payout.");
+        }
+        if (payoutSnapshot.exists) {
+            const prior = payoutSnapshot.data();
+            if (prior.vendorId === uid && prior.status === "PENDING") {
+                return { success: true, alreadyRequested: true, requestId: requestRef.id, amount };
+            }
+            throw new HttpsError("failed-precondition", "A payout request already exists for this earning. Contact Admin if it was declined.");
+        }
+        const now = admin.firestore.FieldValue.serverTimestamp();
+        transaction.create(requestRef, {
+            requestId: requestRef.id,
+            earningId,
+            vendorId: uid,
+            vendorName: String(vendorSnapshot.data().storeName || vendorSnapshot.data().businessName || userSnapshot.data().name || "Vendor"),
+            amount,
+            currency: earning.currency || "NGN",
+            bankCode,
+            bankName,
+            accountNumber,
+            accountName,
+            status: "PENDING",
+            createdAt: now,
+            updatedAt: now
+        });
+        return { success: true, alreadyRequested: false, requestId: requestRef.id, amount };
+    });
+});
+
+exports.approveVendorPayoutRequest = onCall(async request => {
+    const uid = requireUid(request);
+    await requireAdmin(uid);
+    const data = request.data || {};
+    const requestId = String(data.requestId || "").trim();
+    const bankTransferReference = String(data.bankTransferReference || "").trim();
+    if (!requestId || requestId.includes("/") || !bankTransferReference || bankTransferReference.length > 120) {
+        throw new HttpsError("invalid-argument", "A payout request ID and completed bank transfer reference are required.");
+    }
+    const payoutRef = db.collection("vendorPayoutRequests").doc(requestId);
+    const payoutSnapshot = await payoutRef.get();
+    if (!payoutSnapshot.exists) throw new HttpsError("not-found", "Vendor payout request was not found.");
+    const payout = payoutSnapshot.data();
+    if (payout.status === "COMPLETED") {
+        if (payout.bankTransferReference === bankTransferReference) {
+            return { success: true, alreadyProcessed: true, requestId };
+        }
+        throw new HttpsError("already-exists", "This payout request has already been paid with a different transfer reference.");
+    }
+    if (payout.status !== "PENDING") throw new HttpsError("failed-precondition", "This payout request is no longer pending.");
+    const settlement = await recordVendorSettlement({
+        earningId: payout.earningId,
+        amount: payout.amount,
+        bankTransferReference
+    }, { auth: request.auth });
+    await payoutRef.update({
+        status: "COMPLETED",
+        bankTransferReference,
+        settledBy: uid,
+        settledAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return { success: true, alreadyProcessed: Boolean(settlement.alreadyProcessed), requestId };
+});
+
+exports.declineVendorPayoutRequest = onCall(async request => {
+    const uid = requireUid(request);
+    await requireAdmin(uid);
+    const data = request.data || {};
+    const requestId = String(data.requestId || "").trim();
+    const note = String(data.note || "").trim().slice(0, 500);
+    if (!requestId || requestId.includes("/")) throw new HttpsError("invalid-argument", "A valid payout request ID is required.");
+    const payoutRef = db.collection("vendorPayoutRequests").doc(requestId);
+    const result = await db.runTransaction(async transaction => {
+        const snapshot = await transaction.get(payoutRef);
+        if (!snapshot.exists) throw new HttpsError("not-found", "Vendor payout request was not found.");
+        if (snapshot.data().status !== "PENDING") throw new HttpsError("failed-precondition", "Only pending payout requests can be declined.");
+        transaction.update(payoutRef, {
+            status: "DECLINED",
+            adminNote: note,
+            declinedBy: uid,
+            declinedAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        return { success: true };
+    });
+    return result;
+});
