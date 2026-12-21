@@ -487,23 +487,24 @@
 
             <!-- PRODUCT IMAGE -->
 
-            <label for="productImageFile">
+            <label>
                 Product Image
-                <small>Optional · JPG, PNG or WEBP · up to 5 MB</small>
+                <small>Take a new photo or choose an existing image · JPG, PNG or WEBP · up to 5 MB</small>
             </label>
 
-            <input
-                type="file"
-                id="productImageFile"
-                accept="image/*"
-                capture="environment"
-            >
+            <div class="image-picker-actions">
+                <label class="image-picker-button" for="productImageCamera">Take Photo</label>
+                <input type="file" id="productImageCamera" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
+
+                <label class="image-picker-button secondary" for="productImageUpload">Upload Image</label>
+                <input type="file" id="productImageUpload" accept="image/jpeg,image/png,image/webp" hidden>
+            </div>
 
             <div class="product-image-upload-preview" id="productImagePreviewWrap" hidden>
                 <img id="productImagePreview" alt="Product image preview">
                 <span id="productImagePreviewLabel">Selected product image</span>
             </div>
-            <p class="image-upload-help">Take a photo with your camera or choose an image from your device. No image URL is required.</p>
+            <p class="image-upload-help">Your image is uploaded securely to Dreypella storage. You do not need to provide an image URL.</p>
 
 
 
