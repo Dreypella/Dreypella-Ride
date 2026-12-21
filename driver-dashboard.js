@@ -105,7 +105,7 @@ async function loadAssignedTrips(user) {
                     '<div><small>Group</small><strong>' + escapeText(item.group.groupId || "") + '</strong></div>' +
                     '<div><small>Capacity</small><strong>' + escapeText(item.group.capacity || 0) + ' seats</strong></div>' +
                 '</div>' +
-                '<section class="passenger-location-panel"><h3>Live journey map and passenger locations</h3><div id="driverRideMap-' + escapeText(key) + '" class="driver-ride-map" aria-label="Live map for this trip group"></div><p class="passenger-location-status" aria-live="polite">Passenger locations appear after they choose to share during an active journey.</p><div class="passenger-location-list"></div></section>' +
+                '<section class="passenger-location-panel"><h3>Live journey map and passenger locations</h3><div id="driverRideMap-' + escapeText(key.replace(/[^a-zA-Z0-9_-]/g, "")) + '" class="driver-ride-map" aria-label="Live map for this trip group"></div><p class="passenger-location-status" aria-live="polite">Passenger locations appear after they choose to share during an active journey.</p><div class="passenger-location-list"></div></section>' +
                 '<div class="trip-actions">' +
                     '<button type="button" data-action="start">START LIVE LOCATION</button>' +
                     '<button type="button" data-action="stop" class="stop" hidden>STOP SHARING</button>' +
