@@ -3,7 +3,7 @@
 const admin = require("./firebase-admin-compat");
 const db = admin.firestore();
 
-const ACTIVE_TRIP_STATUSES = new Set(["AVAILABLE", "IN_PROGRESS", "ACTIVE"]);
+const ACTIVE_TRIP_STATUSES = new Set(["IN_PROGRESS", "ACTIVE"]);
 const LOCATION_FRESHNESS_MS = 2 * 60 * 1000;
 
 function normalizeCoordinate(value, min, max) {
