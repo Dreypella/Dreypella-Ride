@@ -165,7 +165,7 @@ async function testRideDriverTracking() {
     });
 
     await db.collection("trips").doc(tripId).set({
-        status: "AVAILABLE",
+        status: "IN_PROGRESS",
         driverIds: [driverId],
         groups: [{
             groupId,
