@@ -268,6 +268,129 @@ async function getRideDriverLocation(data, context) {
     };
 }
 
+
+async function updateRideCustomerLocation(data, context) {
+    const uid = context && context.auth && context.auth.uid;
+    if (!uid) throw new Error("You must be logged in as the customer on this ride.");
+
+    const bookingId = String(data?.bookingId || "").trim();
+    const latitude = normalizeCoordinate(data?.latitude, -90, 90);
+    const longitude = normalizeCoordinate(data?.longitude, -180, 180);
+    const accuracy = data?.accuracy == null ? null : Number(data.accuracy);
+    if (!bookingId || latitude === null || longitude === null) {
+        throw new Error("A ride booking and valid GPS coordinates are required.");
+    }
+    if (accuracy !== null && (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 10000)) {
+        throw new Error("GPS accuracy is invalid.");
+    }
+
+    const bookingRef = db.collection("rideBookings").doc(bookingId);
+    const userRef = db.collection("users").doc(uid);
+    const bookingSnapshot = await bookingRef.get();
+    const userSnapshot = await userRef.get();
+    if (!bookingSnapshot.exists || !userSnapshot.exists) throw new Error("Ride booking or customer account was not found.");
+
+    const booking = bookingSnapshot.data();
+    const user = userSnapshot.data();
+    if ((booking.userId || booking.customerId) !== uid) throw new Error("You can share location only for your own ride.");
+    if (String(user.role || "").toUpperCase() !== "CUSTOMER" ||
+        (user.accountStatus && String(user.accountStatus).toUpperCase() !== "ACTIVE") ||
+        user.suspended === true || user.disabled === true) {
+        throw new Error("Your customer account is not active.");
+    }
+    if (booking.paymentStatus !== "PAID" ||
+        !["CONFIRMED", "IN_PROGRESS"].includes(String(booking.status || "").toUpperCase())) {
+        throw new Error("Customer location sharing is available only for a confirmed, paid ride.");
+    }
+
+    const tripId = String(booking.tripId || "").trim();
+    const groupId = String(booking.groupId || "").trim();
+    if (!tripId || !groupId) throw new Error("Your assigned trip group is not available yet.");
+
+    const tripSnapshot = await db.collection("trips").doc(tripId).get();
+    if (!tripSnapshot.exists) throw new Error("The assigned trip could not be found.");
+    const trip = tripSnapshot.data();
+    if (!["IN_PROGRESS", "ACTIVE"].includes(String(trip.status || "").toUpperCase())) {
+        throw new Error("Location sharing starts when the driver starts the journey and ends when the trip is completed.");
+    }
+    const group = (Array.isArray(trip.groups) ? trip.groups : [])
+        .find(item => String(item.groupId || "") === groupId && item.driverId);
+    if (!group) throw new Error("The assigned driver group is not active.");
+
+    const locationRef = db.collection("rideCustomerLocations").doc(encodeURIComponent(bookingId));
+    await locationRef.set({
+        bookingId, tripId, groupId, customerId: uid,
+        customerName: booking.passengerName || booking.customerName || user.fullName || user.name || "Passenger",
+        latitude, longitude, accuracy,
+        isLive: true,
+        lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+
+    return { success: true, bookingId, isLive: true, tripActive: true };
+}
+
+async function stopRideCustomerTracking(data, context) {
+    const uid = context && context.auth && context.auth.uid;
+    if (!uid) throw new Error("You must be logged in.");
+    const bookingId = String(data?.bookingId || "").trim();
+    if (!bookingId) throw new Error("Ride booking reference is required.");
+    const bookingSnapshot = await db.collection("rideBookings").doc(bookingId).get();
+    if (!bookingSnapshot.exists) throw new Error("Ride booking was not found.");
+    const booking = bookingSnapshot.data();
+    if ((booking.userId || booking.customerId) !== uid) throw new Error("You cannot stop another customer's location sharing.");
+    const ref = db.collection("rideCustomerLocations").doc(encodeURIComponent(bookingId));
+    const snap = await ref.get();
+    if (snap.exists && snap.data().customerId !== uid) throw new Error("You cannot change another customer's location session.");
+    await ref.set({
+        bookingId, customerId: uid, isLive: false,
+        stoppedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+    return { success: true, bookingId, isLive: false };
+}
+
+async function getRideCustomerLocationsForDriver(data, context) {
+    const uid = context && context.auth && context.auth.uid;
+    if (!uid) throw new Error("You must be logged in as the assigned driver.");
+    const tripId = String(data?.tripId || "").trim();
+    const groupId = String(data?.groupId || "").trim();
+    if (!tripId || !groupId) throw new Error("Trip and group references are required.");
+
+    const [userSnapshot, tripSnapshot] = await Promise.all([
+        db.collection("users").doc(uid).get(),
+        db.collection("trips").doc(tripId).get()
+    ]);
+    if (!userSnapshot.exists || !isEligibleDriver(userSnapshot.data())) throw new Error("Your driver account is not active.");
+    if (!tripSnapshot.exists) throw new Error("Assigned trip was not found.");
+    const trip = tripSnapshot.data();
+    if (!findAssignedGroup(trip, groupId, uid)) throw new Error("You are not assigned to this trip group.");
+    if (!["IN_PROGRESS", "ACTIVE"].includes(String(trip.status || "").toUpperCase())) {
+        return { success: true, tripActive: false, customers: [] };
+    }
+
+    const snapshot = await db.collection("rideCustomerLocations")
+        .where("tripId", "==", tripId)
+        .where("groupId", "==", groupId)
+        .get();
+    const now = Date.now();
+    const customers = snapshot.docs.map(doc => {
+        const item = doc.data();
+        const updated = timestampMillis(item.lastUpdated);
+        const fresh = updated !== null && now >= updated && now - updated <= LOCATION_FRESHNESS_MS;
+        return {
+            bookingId: item.bookingId,
+            customerName: item.customerName || "Passenger",
+            isLive: item.isLive === true && fresh,
+            latitude: item.isLive === true && fresh ? item.latitude : null,
+            longitude: item.isLive === true && fresh ? item.longitude : null,
+            accuracy: item.isLive === true && fresh ? item.accuracy : null,
+            lastUpdated: updated
+        };
+    });
+    return { success: true, tripActive: true, customers };
+}
+
 module.exports = {
     normalizeCoordinate,
     isEligibleDriver,
@@ -275,5 +398,8 @@ module.exports = {
     locationDocumentId,
     updateRideDriverLocation,
     stopRideDriverTracking,
-    getRideDriverLocation
+    getRideDriverLocation,
+    updateRideCustomerLocation,
+    stopRideCustomerTracking,
+    getRideCustomerLocationsForDriver
 };
