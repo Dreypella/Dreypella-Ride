@@ -139,6 +139,195 @@ function getCurrentLocation(options = {}) {
     });
 }
 
+/*
+    GOOGLE ROUTES PROTOTYPE
+
+    Google Maps is deliberately opt-in. The application stays on
+    its existing OSRM route provider until a Maps Demo Key or a
+    production key is explicitly configured.
+
+    Do not place a production server-side key in this browser file.
+    Browser keys must be restricted to the required APIs and
+    approved website referrers.
+*/
+function getMapsConfiguration() {
+    return window.DREYPELLA_MAPS_CONFIG || {
+        provider: "osrm",
+        googleRoutesApiKey: "",
+        allowOsrmFallback: false
+    };
+}
+
+function decodeGooglePolyline(encoded) {
+    if (typeof encoded !== "string" || !encoded) {
+        return [];
+    }
+
+    const points = [];
+    let index = 0;
+    let latitude = 0;
+    let longitude = 0;
+
+    while (index < encoded.length) {
+        let result = 0;
+        let shift = 0;
+        let byte;
+
+        do {
+            if (index >= encoded.length) {
+                throw new Error("Invalid Google route polyline.");
+            }
+            byte = encoded.charCodeAt(index++) - 63;
+            result |= (byte & 0x1f) << shift;
+            shift += 5;
+        } while (byte >= 0x20);
+
+        latitude += (result & 1) ? ~(result >> 1) : (result >> 1);
+
+        result = 0;
+        shift = 0;
+
+        do {
+            if (index >= encoded.length) {
+                throw new Error("Invalid Google route polyline.");
+            }
+            byte = encoded.charCodeAt(index++) - 63;
+            result |= (byte & 0x1f) << shift;
+            shift += 5;
+        } while (byte >= 0x20);
+
+        longitude += (result & 1) ? ~(result >> 1) : (result >> 1);
+
+        points.push([latitude / 1e5, longitude / 1e5]);
+    }
+
+    return points;
+}
+
+async function calculateGoogleDrivingRoute(
+    pickupLat,
+    pickupLon,
+    destinationLat,
+    destinationLon,
+    apiKey
+) {
+    if (!apiKey) {
+        throw new Error(
+            "Google Routes is not configured. Add an eligible Maps Demo Key to the maps configuration."
+        );
+    }
+
+    const response = await fetch(
+        "https://routes.googleapis.com/directions/v2:computeRoutes",
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-Goog-Api-Key": apiKey,
+                "X-Goog-FieldMask":
+                    "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline"
+            },
+            body: JSON.stringify({
+                origin: {
+                    location: {
+                        latLng: {
+                            latitude: pickupLat,
+                            longitude: pickupLon
+                        }
+                    }
+                },
+                destination: {
+                    location: {
+                        latLng: {
+                            latitude: destinationLat,
+                            longitude: destinationLon
+                        }
+                    }
+                },
+                travelMode: "DRIVE",
+                routingPreference: "TRAFFIC_UNAWARE",
+                computeAlternativeRoutes: false,
+                languageCode: "en",
+                units: "METRIC"
+            })
+        }
+    );
+
+    if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        throw new Error(
+            "Google Routes request failed (" +
+            response.status +
+            "). " +
+            detail.slice(0, 240)
+        );
+    }
+
+    const data = await response.json();
+    const route = data?.routes?.[0];
+    const distanceMeters = Number(route?.distanceMeters);
+    const durationSeconds = Number(
+        String(route?.duration || "").replace(/s$/, "")
+    );
+
+    if (
+        !route ||
+        !Number.isFinite(distanceMeters) ||
+        distanceMeters <= 0 ||
+        !Number.isFinite(durationSeconds) ||
+        durationSeconds <= 0
+    ) {
+        throw new Error("Google Routes returned no usable driving route.");
+    }
+
+    return {
+        distanceKm: distanceMeters / 1000,
+        durationMinutes: durationSeconds / 60,
+        geometry: decodeGooglePolyline(
+            route.polyline?.encodedPolyline || ""
+        ),
+        provider: "google-routes"
+    };
+}
+
+async function calculateOsrmDrivingRoute(
+    pickupLat,
+    pickupLon,
+    destinationLat,
+    destinationLon
+) {
+    const osrmUrl =
+        "https://router.project-osrm.org/route/v1/driving/" +
+        pickupLon + "," + pickupLat + ";" +
+        destinationLon + "," + destinationLat +
+        "?overview=full&geometries=geojson";
+
+    const response = await fetch(osrmUrl);
+
+    if (!response.ok) {
+        throw new Error("Route calculation failed.");
+    }
+
+    const data = await response.json();
+    const route = data?.routes?.[0];
+
+    if (!route || !Number.isFinite(Number(route.distance))) {
+        throw new Error("Route unavailable.");
+    }
+
+    return {
+        distanceKm: Number(route.distance) / 1000,
+        durationMinutes: Number(route.duration) / 60,
+        geometry: Array.isArray(route.geometry?.coordinates)
+            ? route.geometry.coordinates
+                .filter(point => Array.isArray(point) && point.length >= 2)
+                .map(point => [Number(point[1]), Number(point[0])])
+                .filter(point => point.every(Number.isFinite))
+            : [],
+        provider: "osrm"
+    };
+}
+
 async function calculateRoute(pickup, destination, method) {
     if (!pickup || !destination) {
         throw new Error("Pickup and destination are required.");
@@ -158,57 +347,57 @@ async function calculateRoute(pickup, destination, method) {
         throw new Error("Invalid pickup or destination coordinates.");
     }
 
-    const normalizedMethod =
-        String(method || "DRIVER").toUpperCase();
+    const normalizedMethod = String(method || "DRIVER").toUpperCase();
+    const mapsConfig = getMapsConfiguration();
+    let drivingRoute;
 
-    /*
-        CANONICAL DISTANCE
+    if (String(mapsConfig.provider || "osrm").toLowerCase() === "google") {
+        try {
+            drivingRoute = await calculateGoogleDrivingRoute(
+                pickupLat,
+                pickupLon,
+                destinationLat,
+                destinationLon,
+                mapsConfig.googleRoutesApiKey
+            );
+        } catch (error) {
+            if (mapsConfig.allowOsrmFallback !== true) {
+                throw error;
+            }
 
-        All delivery methods use the same OSRM
-        driving route for distance.
+            console.warn(
+                "Google Routes unavailable; using the configured OSRM fallback.",
+                error
+            );
 
-        This keeps pricing and displayed distance
-        consistent across Walker, Rider and Driver.
-    */
-
-    const osrmUrl =
-        "https://router.project-osrm.org/route/v1/driving/" +
-        pickupLon + "," + pickupLat + ";" +
-        destinationLon + "," + destinationLat +
-        "?overview=full&geometries=geojson";
-
-    const osrmResponse = await fetch(osrmUrl);
-
-    if (!osrmResponse.ok) {
-        throw new Error("Route calculation failed.");
+            drivingRoute = await calculateOsrmDrivingRoute(
+                pickupLat,
+                pickupLon,
+                destinationLat,
+                destinationLon
+            );
+        }
+    } else {
+        drivingRoute = await calculateOsrmDrivingRoute(
+            pickupLat,
+            pickupLon,
+            destinationLat,
+            destinationLon
+        );
     }
 
-    const osrmData = await osrmResponse.json();
-
-    if (
-        !osrmData.routes ||
-        !osrmData.routes.length
-    ) {
-        throw new Error("Route unavailable.");
-    }
-
-    const drivingRoute = osrmData.routes[0];
-
-    const distanceKm =
-        drivingRoute.distance / 1000;
+    /*
+        Preserve the existing canonical-distance rule:
+        all delivery methods use one driving route for distance
+        and therefore use the same basis for the existing tariff.
+    */
+    let durationMinutes = drivingRoute.durationMinutes;
 
     /*
-        METHOD-SPECIFIC ETA
-
-        Walker and Rider use Valhalla because
-        their travel speeds/routes differ.
-
-        Driver uses the OSRM driving duration.
+        Preserve existing method-specific ETA behaviour.
+        Walker, bicycle and motorcycle ETAs continue to use
+        Valhalla until separately validated against real journeys.
     */
-
-    let durationMinutes =
-        drivingRoute.duration / 60;
-
     if (
         normalizedMethod === "WALKER" ||
         normalizedMethod === "BICYCLIST" ||
@@ -230,14 +419,8 @@ async function calculateRoute(pickup, destination, method) {
                 },
                 body: JSON.stringify({
                     locations: [
-                        {
-                            lat: pickupLat,
-                            lon: pickupLon
-                        },
-                        {
-                            lat: destinationLat,
-                            lon: destinationLon
-                        }
+                        { lat: pickupLat, lon: pickupLon },
+                        { lat: destinationLat, lon: destinationLon }
                     ],
                     costing,
                     units: "kilometers"
@@ -246,43 +429,27 @@ async function calculateRoute(pickup, destination, method) {
         );
 
         if (!valhallaResponse.ok) {
-            throw new Error(
-                "Method-specific ETA calculation failed."
-            );
+            throw new Error("Method-specific ETA calculation failed.");
         }
 
-        const valhallaData =
-            await valhallaResponse.json();
-
-        const summary =
-            valhallaData?.trip?.summary;
+        const valhallaData = await valhallaResponse.json();
+        const summary = valhallaData?.trip?.summary;
 
         if (
             !summary ||
-            !Number.isFinite(
-                Number(summary.time)
-            )
+            !Number.isFinite(Number(summary.time))
         ) {
-            throw new Error(
-                "Method-specific ETA unavailable."
-            );
+            throw new Error("Method-specific ETA unavailable.");
         }
 
-        durationMinutes =
-            Number(summary.time) / 60;
+        durationMinutes = Number(summary.time) / 60;
     }
 
-    const geometry = Array.isArray(drivingRoute.geometry?.coordinates)
-        ? drivingRoute.geometry.coordinates
-            .filter(point => Array.isArray(point) && point.length >= 2)
-            .map(point => [Number(point[1]), Number(point[0])])
-            .filter(point => point.every(Number.isFinite))
-        : [];
-
     return {
-        distanceKm,
+        distanceKm: drivingRoute.distanceKm,
         durationMinutes,
-        geometry
+        geometry: drivingRoute.geometry,
+        provider: drivingRoute.provider
     };
 }
 
@@ -290,5 +457,6 @@ window.DreypellaLocation = {
     searchLocation,
     reverseGeocode,
     getCurrentLocation,
-    calculateRoute
+    calculateRoute,
+    decodeGooglePolyline
 };
