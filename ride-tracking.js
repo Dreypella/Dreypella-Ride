@@ -12,6 +12,41 @@ let locationWatchId = null;
 let lastCustomerLocationSentAt = 0;
 let activeUser = null;
 let locationRequestInFlight = false;
+let rideMap = null;
+let driverMarker = null;
+let mapAccuracyCircle = null;
+let lastDriverPosition = null;
+
+function initializeRideMap() {
+    if (!window.L || rideMap) return;
+    rideMap = L.map("rideLiveMap", { zoomControl: true }).setView([8.13, 4.24], 13);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(rideMap);
+    window.setTimeout(() => rideMap && rideMap.invalidateSize(), 150);
+}
+
+function updateDriverMap(latitude, longitude, accuracy) {
+    initializeRideMap();
+    if (!rideMap) return;
+    const point = [latitude, longitude];
+    if (!driverMarker) {
+        driverMarker = L.marker(point).addTo(rideMap).bindPopup("Your assigned driver");
+        rideMap.setView(point, 16);
+    } else {
+        driverMarker.setLatLng(point);
+        if (!lastDriverPosition || Math.abs(lastDriverPosition[0] - latitude) + Math.abs(lastDriverPosition[1] - longitude) > 0.0002) {
+            rideMap.panTo(point, { animate: true, duration: 0.5 });
+        }
+    }
+    if (mapAccuracyCircle) mapAccuracyCircle.remove();
+    if (Number.isFinite(accuracy) && accuracy > 0 && accuracy < 5000) {
+        mapAccuracyCircle = L.circle(point, { radius: accuracy, color: "#E31B23", fillOpacity: 0.08, weight: 1 }).addTo(rideMap);
+    }
+    lastDriverPosition = point;
+    document.getElementById("mapFreshness").textContent = "Driver location received";
+}
 
 function showMessage(text) {
     document.getElementById("trackingMessage").textContent = text;
@@ -122,7 +157,7 @@ async function refreshLocation() {
             setLive(false);
             showMessage(data.message || "Live tracking is not available for this booking yet.");
             document.getElementById("coordinates").textContent = "Not available";
-            document.getElementById("mapLink").hidden = true;
+            document.getElementById("mapFreshness").textContent = "No active driver location";
             if (data.message && /no longer active|completed|cancelled/i.test(data.message)) {
                 await stopCustomerSharing(false);
                 if (shareStatus) shareStatus.textContent = "This ride has ended. Location sharing is closed.";
@@ -134,15 +169,13 @@ async function refreshLocation() {
         showMessage(data.message || "Waiting for the next driver location update.");
         if (data.isLive && Number.isFinite(data.latitude) && Number.isFinite(data.longitude)) {
             document.getElementById("coordinates").textContent = data.latitude.toFixed(5) + ", " + data.longitude.toFixed(5);
-            const mapLink = document.getElementById("mapLink");
-            mapLink.href = "https://www.google.com/maps?q=" + encodeURIComponent(data.latitude + "," + data.longitude);
-            mapLink.hidden = false;
+            updateDriverMap(data.latitude, data.longitude, data.accuracy);
             document.getElementById("lastUpdated").textContent = data.lastUpdated
                 ? "Last updated " + new Date(data.lastUpdated).toLocaleTimeString()
                 : "Location received.";
         } else {
             document.getElementById("coordinates").textContent = "Not currently available";
-            document.getElementById("mapLink").hidden = true;
+            document.getElementById("mapFreshness").textContent = "Waiting for driver location";
             document.getElementById("lastUpdated").textContent = data.lastUpdated
                 ? "Last update " + new Date(data.lastUpdated).toLocaleTimeString()
                 : "Waiting for driver location sharing.";
@@ -162,6 +195,7 @@ auth.onAuthStateChanged(user => {
         return;
     }
     activeUser = user;
+    initializeRideMap();
     refreshLocation();
     if (refreshTimer) clearInterval(refreshTimer);
     refreshTimer = setInterval(refreshLocation, 15000);
@@ -173,4 +207,5 @@ refreshButton.addEventListener("click", refreshLocation);
 window.addEventListener("beforeunload", () => {
     if (refreshTimer) clearInterval(refreshTimer);
     stopLocalLocationWatch();
+    if (rideMap) rideMap.remove();
 });
