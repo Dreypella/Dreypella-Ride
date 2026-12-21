@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - fix/customer-consolidation-offers
+      - test/payment-operational-readiness
   workflow_dispatch:
 
 permissions:
