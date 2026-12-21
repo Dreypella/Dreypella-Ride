@@ -27,9 +27,13 @@ test.describe('Dreypella Ride — Vendor Workspace', () => {
     await page.route('**/vendor-products.js', route => route.abort());
     await page.route('**/auth-guard.js', route => route.abort());
     await page.goto('./vendor-products.html', { waitUntil: 'domcontentloaded' });
-    const imagePicker = page.locator('#productImageFile');
-    await expect(imagePicker).toHaveAttribute('type', 'file');
-    await expect(imagePicker).toHaveAttribute('accept', 'image/*');
+    const cameraPicker = page.locator('#productImageCamera');
+    const galleryPicker = page.locator('#productImageUpload');
+    await expect(cameraPicker).toHaveAttribute('type', 'file');
+    await expect(cameraPicker).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp');
+    await expect(cameraPicker).toHaveAttribute('capture', 'environment');
+    await expect(galleryPicker).toHaveAttribute('type', 'file');
+    await expect(galleryPicker).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp');
     await expect(page.locator('#productImagePreview')).toBeAttached();
     await expect(page.locator('input[type="url"]#productImage')).toHaveCount(0);
     await expect(page.locator('script[src*="firebase-storage-compat.js"]')).toHaveCount(1);
