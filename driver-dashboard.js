@@ -7,6 +7,38 @@ const tripList = document.getElementById("tripList");
 const message = document.getElementById("driverMessage");
 const activeWatches = new Map();
 const lastSentAt = new Map();
+const liveMaps = new Map();
+const driverMarkers = new Map();
+const passengerMarkers = new Map();
+
+function initializeDriverMap(key, elementId) {
+    if (!window.L || liveMaps.has(key)) return;
+    const map = L.map(elementId, { zoomControl: true }).setView([8.13, 4.24], 12);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+    liveMaps.set(key, map);
+    window.setTimeout(() => map.invalidateSize(), 150);
+}
+
+function updateDriverMarker(key, latitude, longitude, accuracy) {
+    const map = liveMaps.get(key);
+    if (!map) return;
+    const point = [latitude, longitude];
+    let marker = driverMarkers.get(key);
+    if (!marker) {
+        marker = L.marker(point).addTo(map).bindPopup("Your current location");
+        driverMarkers.set(key, marker);
+        map.setView(point, 15);
+    } else marker.setLatLng(point);
+    if (Number.isFinite(accuracy) && accuracy > 0 && accuracy < 5000) {
+        const old = marker._accuracyCircle;
+        if (old) old.remove();
+        marker._accuracyCircle = L.circle(point, { radius: accuracy, color: "#081B5A", fillOpacity: 0.06, weight: 1 }).addTo(map);
+    }
+}
+
 
 function escapeText(value) {
     return String(value || "").replace(/[&<>"']/g, char => ({
@@ -73,7 +105,7 @@ async function loadAssignedTrips(user) {
                     '<div><small>Group</small><strong>' + escapeText(item.group.groupId || "") + '</strong></div>' +
                     '<div><small>Capacity</small><strong>' + escapeText(item.group.capacity || 0) + ' seats</strong></div>' +
                 '</div>' +
-                '<section class="passenger-location-panel"><h3>Passenger live locations</h3><p class="passenger-location-status" aria-live="polite">Passenger locations appear after they choose to share during an active journey.</p><div class="passenger-location-list"></div></section>' +
+                '<section class="passenger-location-panel"><h3>Live journey map and passenger locations</h3><div id="driverRideMap-' + escapeText(key) + '" class="driver-ride-map" aria-label="Live map for this trip group"></div><p class="passenger-location-status" aria-live="polite">Passenger locations appear after they choose to share during an active journey.</p><div class="passenger-location-list"></div></section>' +
                 '<div class="trip-actions">' +
                     '<button type="button" data-action="start">START LIVE LOCATION</button>' +
                     '<button type="button" data-action="stop" class="stop" hidden>STOP SHARING</button>' +
@@ -87,8 +119,10 @@ async function loadAssignedTrips(user) {
             startButton.addEventListener("click", () => startTracking(item, key, startButton, stopButton, status));
             stopButton.addEventListener("click", () => stopTracking(item, key, startButton, stopButton, status));
             tripList.appendChild(card);
+            initializeDriverMap(key, "driverRideMap-" + key.replace(/[^a-zA-Z0-9_-]/g, ""));
             const passengerStatus = card.querySelector(".passenger-location-status");
             const passengerList = card.querySelector(".passenger-location-list");
+            const mapKey = key;
             async function refreshPassengerLocations() {
                 try {
                     const getPassengers = functions.httpsCallable("getRideCustomerLocationsForDriver");
@@ -104,21 +138,29 @@ async function loadAssignedTrips(user) {
                         ? "Only passengers who enabled location sharing are shown."
                         : "No passengers are currently sharing their location.";
                     passengerList.replaceChildren();
+                    const map = liveMaps.get(mapKey);
+                    const currentIds = new Set();
                     customers.forEach(customer => {
                         const row = document.createElement("p");
                         row.className = "passenger-location-row";
-                        if (customer.isLive && Number.isFinite(customer.latitude) && Number.isFinite(customer.longitude)) {
-                            const link = document.createElement("a");
-                            link.href = "https://www.google.com/maps?q=" + encodeURIComponent(customer.latitude + "," + customer.longitude);
-                            link.target = "_blank";
-                            link.rel = "noopener";
-                            link.textContent = customer.customerName + " — live location";
-                            row.appendChild(link);
-                        } else {
-                            row.textContent = customer.customerName + " — not currently sharing";
-                        }
+                        row.textContent = customer.customerName + (customer.isLive ? " — live location" : " — not currently sharing");
                         passengerList.appendChild(row);
+                        if (customer.isLive && Number.isFinite(customer.latitude) && Number.isFinite(customer.longitude) && map) {
+                            currentIds.add(customer.bookingId);
+                            let marker = passengerMarkers.get(mapKey + "::" + customer.bookingId);
+                            const point = [customer.latitude, customer.longitude];
+                            if (!marker) {
+                                marker = L.marker(point).addTo(map).bindPopup(escapeText(customer.customerName));
+                                passengerMarkers.set(mapKey + "::" + customer.bookingId, marker);
+                            } else marker.setLatLng(point);
+                        }
                     });
+                    for (const [markerKey, marker] of passengerMarkers.entries()) {
+                        if (markerKey.startsWith(mapKey + "::") && !currentIds.has(markerKey.slice((mapKey + "::").length))) {
+                            marker.remove();
+                            passengerMarkers.delete(markerKey);
+                        }
+                    }
                 } catch (error) {
                     console.error("Passenger location refresh error:", error);
                     passengerStatus.textContent = error.message || "Passenger locations are temporarily unavailable.";
@@ -161,6 +203,7 @@ function startTracking(item, key, startButton, stopButton, status) {
                 speed: position.coords.speed,
                 heading: position.coords.heading
             });
+            updateDriverMarker(key, position.coords.latitude, position.coords.longitude, position.coords.accuracy);
             status.textContent = "Live location sharing is active. Updated " + new Date().toLocaleTimeString();
             startButton.hidden = true;
             stopButton.hidden = false;
@@ -234,10 +277,12 @@ auth.onAuthStateChanged(async user => {
 
 document.getElementById("logoutButton").addEventListener("click", async () => {
     for (const watchId of activeWatches.values()) navigator.geolocation.clearWatch(watchId);
+    for (const map of liveMaps.values()) map.remove();
     await auth.signOut();
     window.location.href = "login.html";
 });
 
 window.addEventListener("beforeunload", () => {
     for (const watchId of activeWatches.values()) navigator.geolocation.clearWatch(watchId);
+    for (const map of liveMaps.values()) map.remove();
 });
