@@ -18,6 +18,7 @@ const marketplaceOrderCleanup = require("./marketplaceOrderCleanup");
 const whatsappWebhook = require("./whatsappWebhook");
 const vendorPayouts = require("./vendorPayouts");
 const pushNotifications = require("./pushNotifications");
+const marketplaceProductModeration = require("./marketplaceProductModeration");
 
 // Most ride, delivery, receiver-payment and partner callables are defined in
 // firebase-functions.js with their existing authentication and error mapping.
@@ -33,6 +34,7 @@ module.exports = {
     ...marketplaceOrderCleanup,
     ...vendorPayouts,
     ...pushNotifications,
+    ...marketplaceProductModeration,
     whatsappWebhook: whatsappWebhook.whatsappWebhook,
 
     // Recipient OTP verification is a separate server-side step before
