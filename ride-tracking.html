@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ride Tracking | Dreypella Ride</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="ride-tracking.css">
 </head>
 <body>
@@ -16,7 +17,7 @@
       <div class="status-line"><span id="liveDot" class="dot"></span><strong id="trackingStatus">Checking driver location...</strong></div>
       <div class="route"><div><small>Pickup</small><strong id="pickup">—</strong></div><div><small>Destination</small><strong id="destination">—</strong></div></div>
       <div class="driver-details"><div><small>Driver</small><strong id="driverName">—</strong></div><div><small>Vehicle</small><strong id="vehicle">—</strong></div></div>
-      <div class="location-panel"><small>Last reported location</small><strong id="coordinates">Not available</strong><span id="lastUpdated">Waiting for driver location sharing.</span><a id="mapLink" href="#" target="_blank" rel="noopener" hidden>Open location in Maps</a></div>
+      <section class="live-map-section"><div class="live-map-heading"><strong>Live journey map</strong><span id="mapFreshness">Waiting for location</span></div><div id="rideLiveMap" class="ride-live-map" role="application" aria-label="Live map showing your driver location"></div><div class="location-panel"><small>Last reported location</small><strong id="coordinates">Not available</strong><span id="lastUpdated">Waiting for driver location sharing.</span></div></section>
       <section class="customer-location-sharing" aria-labelledby="shareLocationTitle">
         <h2 id="shareLocationTitle">Share your live location</h2>
         <p>Your assigned driver can see your location during this active journey. Sharing ends when the trip ends or you stop it.</p>
@@ -31,6 +32,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="firebase-config.js"></script>
   <script src="ride-tracking.js"></script>
 </body>
