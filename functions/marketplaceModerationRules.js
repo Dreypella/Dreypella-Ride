@@ -1,17 +1,17 @@
 "use strict";
 
 const BLOCKED_PATTERNS = [
-    /\\b(firearms?|guns?|pistols?|rifles?|ammunition|ammo|explosives?|grenades?)\\b/i,
-    /\\b(illegal drugs?|cocaine|heroin|methamphetamine|fentanyl|marijuana|cannabis|opioids?)\\b/i,
-    /\\b(stolen goods?|counterfeit|fake designer|forged documents?)\\b/i,
-    /\\b(human organs?|ivory|rhino horn|protected wildlife)\\b/i
+    /\b(firearms?|guns?|pistols?|rifles?|ammunition|ammo|explosives?|grenades?)\b/i,
+    /\b(illegal drugs?|cocaine|heroin|methamphetamine|fentanyl|marijuana|cannabis|opioids?)\b/i,
+    /\b(stolen goods?|counterfeit|fake designer|forged documents?)\b/i,
+    /\b(human organs?|ivory|rhino horn|protected wildlife)\b/i
 ];
 
 const REVIEW_PATTERNS = [
-    /\\b(alcohol|beer|wine|spirits|liquor|tobacco|cigarettes?|vapes?|nicotine)\\b/i,
-    /\\b(prescription|antibiotics?|controlled medication|medical treatment)\\b/i,
-    /\\b(weight loss|cure[s]? cancer|guaranteed cure|miracle cure|100% guaranteed)\\b/i,
-    /\\b(adult only|sexual enhancement|investment return|guaranteed profit)\\b/i
+    /\b(alcohol|beer|wine|spirits|liquor|tobacco|cigarettes?|vapes?|nicotine)\b/i,
+    /\b(prescription|antibiotics?|controlled medication|medical treatment)\b/i,
+    /\b(weight loss|cure[s]? cancer|guaranteed cure|miracle cure|100% guaranteed)\b/i,
+    /\b(adult only|sexual enhancement|investment return|guaranteed profit)\b/i
 ];
 
 const REVIEW_CATEGORIES = new Set([
@@ -26,7 +26,7 @@ function text(value) {
 function classifyMarketplaceProduct(product = {}) {
     const name = text(product.name || product.productName);
     const description = text(product.description);
-    const category = text(product.category).toUpperCase().replace(/[\\s-]+/g, "_");
+    const category = text(product.category).toUpperCase().replace(/[\s-]+/g, "_");
     const combined = name + " " + description + " " + category;
     const reasons = [];
 
@@ -50,7 +50,7 @@ function classifyMarketplaceProduct(product = {}) {
     if (!Number.isInteger(stock) || stock < 0 || stock > 100000) reasons.push("Stock quantity is invalid or requires review.");
 
     const imageUrl = text(product.imageUrl || product.image);
-    if (!/^https:\\/\\//i.test(imageUrl)) reasons.push("A valid HTTPS product image is required before automatic approval.");
+    if (!/^https:\/\//i.test(imageUrl)) reasons.push("A valid HTTPS product image is required before automatic approval.");
 
     if (reasons.length) {
         return { decision: "REVIEW", risk: "NEEDS_REVIEW", reasons: Array.from(new Set(reasons)), policyVersion: "2026-12-21.1" };
