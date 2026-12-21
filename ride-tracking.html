@@ -17,6 +17,13 @@
       <div class="route"><div><small>Pickup</small><strong id="pickup">—</strong></div><div><small>Destination</small><strong id="destination">—</strong></div></div>
       <div class="driver-details"><div><small>Driver</small><strong id="driverName">—</strong></div><div><small>Vehicle</small><strong id="vehicle">—</strong></div></div>
       <div class="location-panel"><small>Last reported location</small><strong id="coordinates">Not available</strong><span id="lastUpdated">Waiting for driver location sharing.</span><a id="mapLink" href="#" target="_blank" rel="noopener" hidden>Open location in Maps</a></div>
+      <section class="customer-location-sharing" aria-labelledby="shareLocationTitle">
+        <h2 id="shareLocationTitle">Share your live location</h2>
+        <p>Your assigned driver can see your location during this active journey. Sharing ends when the trip ends or you stop it.</p>
+        <p id="customerLocationStatus" role="status">Location sharing is off.</p>
+        <button id="startCustomerLocation" type="button">SHARE MY LOCATION</button>
+        <button id="stopCustomerLocation" type="button" hidden>STOP SHARING</button>
+      </section>
       <p id="trackingMessage" class="message" role="status">Checking for driver updates...</p>
       <button id="refreshTracking" type="button">Refresh location</button>
     </section>
