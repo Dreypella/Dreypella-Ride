@@ -4,7 +4,14 @@ const auth = firebase.auth();
 const functions = firebase.functions();
 const bookingId = new URLSearchParams(window.location.search).get("bookingId");
 const refreshButton = document.getElementById("refreshTracking");
+const startShareButton = document.getElementById("startCustomerLocation");
+const stopShareButton = document.getElementById("stopCustomerLocation");
+const shareStatus = document.getElementById("customerLocationStatus");
 let refreshTimer = null;
+let locationWatchId = null;
+let lastCustomerLocationSentAt = 0;
+let activeUser = null;
+let locationRequestInFlight = false;
 
 function showMessage(text) {
     document.getElementById("trackingMessage").textContent = text;
@@ -15,6 +22,82 @@ function setLive(isLive) {
     document.getElementById("trackingStatus").textContent = isLive
         ? "Driver location is live"
         : "Waiting for driver location";
+}
+
+function stopLocalLocationWatch() {
+    if (locationWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(locationWatchId);
+    }
+    locationWatchId = null;
+    if (startShareButton) startShareButton.hidden = false;
+    if (stopShareButton) stopShareButton.hidden = true;
+}
+
+async function stopCustomerSharing(showStatus = true) {
+    stopLocalLocationWatch();
+    if (!bookingId || !activeUser) return;
+    if (stopShareButton) stopShareButton.disabled = true;
+    try {
+        const stop = functions.httpsCallable("stopRideCustomerTracking");
+        await stop({ bookingId });
+        if (showStatus && shareStatus) shareStatus.textContent = "Your live location sharing has stopped.";
+    } catch (error) {
+        console.error("Customer location stop error:", error);
+        if (showStatus && shareStatus) shareStatus.textContent = error.message || "Unable to stop location sharing.";
+    } finally {
+        if (stopShareButton) stopShareButton.disabled = false;
+    }
+}
+
+async function sendCustomerLocation(position) {
+    if (locationRequestInFlight || !bookingId) return;
+    const now = Date.now();
+    if (now - lastCustomerLocationSentAt < 10000) return;
+    locationRequestInFlight = true;
+    lastCustomerLocationSentAt = now;
+    try {
+        const update = functions.httpsCallable("updateRideCustomerLocation");
+        await update({
+            bookingId,
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy
+        });
+        if (shareStatus) {
+            shareStatus.textContent = "Your location is being shared with the assigned driver. Last update: " + new Date().toLocaleTimeString();
+        }
+        if (startShareButton) startShareButton.hidden = true;
+        if (stopShareButton) stopShareButton.hidden = false;
+    } catch (error) {
+        console.error("Customer GPS update error:", error);
+        if (shareStatus) shareStatus.textContent = error.message || "Unable to share your current location.";
+        stopLocalLocationWatch();
+    } finally {
+        locationRequestInFlight = false;
+    }
+}
+
+function startCustomerSharing() {
+    if (!bookingId || !activeUser) {
+        if (shareStatus) shareStatus.textContent = "Sign in and open a valid ride booking to share your location.";
+        return;
+    }
+    if (!navigator.geolocation) {
+        if (shareStatus) shareStatus.textContent = "GPS location is not supported on this device.";
+        return;
+    }
+    if (locationWatchId !== null) return;
+    if (startShareButton) startShareButton.disabled = true;
+    if (shareStatus) shareStatus.textContent = "Requesting location permission...";
+    locationWatchId = navigator.geolocation.watchPosition(
+        sendCustomerLocation,
+        error => {
+            if (shareStatus) shareStatus.textContent = error.message || "Location permission or GPS is unavailable.";
+            stopLocalLocationWatch();
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
+    );
+    if (startShareButton) startShareButton.disabled = false;
 }
 
 async function refreshLocation() {
@@ -32,7 +115,6 @@ async function refreshLocation() {
 
         if (data.pickup) document.getElementById("pickup").textContent = data.pickup;
         if (data.destination) document.getElementById("destination").textContent = data.destination;
-
         if (data.driverName) document.getElementById("driverName").textContent = data.driverName;
         if (data.vehicle) document.getElementById("vehicle").textContent = data.vehicle;
 
@@ -41,15 +123,17 @@ async function refreshLocation() {
             showMessage(data.message || "Live tracking is not available for this booking yet.");
             document.getElementById("coordinates").textContent = "Not available";
             document.getElementById("mapLink").hidden = true;
+            if (data.message && /no longer active|completed|cancelled/i.test(data.message)) {
+                await stopCustomerSharing(false);
+                if (shareStatus) shareStatus.textContent = "This ride has ended. Location sharing is closed.";
+            }
             return;
         }
 
         setLive(data.isLive);
         showMessage(data.message || "Waiting for the next driver location update.");
-
         if (data.isLive && Number.isFinite(data.latitude) && Number.isFinite(data.longitude)) {
-            document.getElementById("coordinates").textContent =
-                data.latitude.toFixed(5) + ", " + data.longitude.toFixed(5);
+            document.getElementById("coordinates").textContent = data.latitude.toFixed(5) + ", " + data.longitude.toFixed(5);
             const mapLink = document.getElementById("mapLink");
             mapLink.href = "https://www.google.com/maps?q=" + encodeURIComponent(data.latitude + "," + data.longitude);
             mapLink.hidden = false;
@@ -77,12 +161,16 @@ auth.onAuthStateChanged(user => {
         window.location.href = "login.html";
         return;
     }
+    activeUser = user;
     refreshLocation();
     if (refreshTimer) clearInterval(refreshTimer);
     refreshTimer = setInterval(refreshLocation, 15000);
 });
 
+if (startShareButton) startShareButton.addEventListener("click", startCustomerSharing);
+if (stopShareButton) stopShareButton.addEventListener("click", () => stopCustomerSharing(true));
 refreshButton.addEventListener("click", refreshLocation);
 window.addEventListener("beforeunload", () => {
     if (refreshTimer) clearInterval(refreshTimer);
+    stopLocalLocationWatch();
 });
