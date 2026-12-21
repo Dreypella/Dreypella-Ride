@@ -12,7 +12,17 @@ function normalizeCoordinate(value, min, max) {
     return number;
 }
 
-function isLiveTrip(trip) {\n    return Boolean(trip && ACTIVE_TRIP_STATUSES.has(String(trip.status || "").toUpperCase()));\n}\n\nfunction isEligibleCustomer(user) {\n    return Boolean(user && String(user.role || "").toUpperCase() === "CUSTOMER" &&\n        (!user.accountStatus || String(user.accountStatus).toUpperCase() === "ACTIVE") &&\n        user.suspended !== true && user.disabled !== true);\n}\n\nfunction isEligibleDriver(user) {
+function isLiveTrip(trip) {
+    return Boolean(trip && ACTIVE_TRIP_STATUSES.has(String(trip.status || "").toUpperCase()));
+}
+
+function isEligibleCustomer(user) {
+    return Boolean(user && String(user.role || "").toUpperCase() === "CUSTOMER" &&
+        (!user.accountStatus || String(user.accountStatus).toUpperCase() === "ACTIVE") &&
+        user.suspended !== true && user.disabled !== true);
+}
+
+function isEligibleDriver(user) {
     return Boolean(
         user &&
         String(user.role || "").toUpperCase() === "DRIVER" &&
@@ -393,7 +403,9 @@ async function getRideCustomerLocationsForDriver(data, context) {
 
 module.exports = {
     normalizeCoordinate,
-    isEligibleDriver,\n    isEligibleCustomer,\n    isLiveTrip,
+    isEligibleDriver,
+    isEligibleCustomer,
+    isLiveTrip,
     findAssignedGroup,
     locationDocumentId,
     updateRideDriverLocation,
