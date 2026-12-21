@@ -7,6 +7,7 @@ on:
       - fix/permissions-and-callable-errors-2026-12-17
       - main
       - integration/payments-wallet-payout-push
+      - test/payment-operational-readiness
     paths:
       - "functions/**"
       - "firestore.rules"
