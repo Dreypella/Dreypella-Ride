@@ -384,12 +384,23 @@ async function getRideCustomerLocationsForDriver(data, context) {
         .where("groupId", "==", groupId)
         .get();
     const now = Date.now();
-    const customers = snapshot.docs.map(doc => {
+    const customerResults = await Promise.all(snapshot.docs.map(async doc => {
         const item = doc.data();
+        const bookingId = String(item.bookingId || "");
+        if (!bookingId) return null;
+        const bookingSnapshot = await db.collection("rideBookings").doc(bookingId).get();
+        if (!bookingSnapshot.exists) return null;
+        const booking = bookingSnapshot.data();
+        if ((booking.userId || booking.customerId) !== item.customerId ||
+            booking.paymentStatus !== "PAID" ||
+            !["CONFIRMED", "IN_PROGRESS"].includes(String(booking.status || "").toUpperCase()) ||
+            String(booking.tripId || "") !== tripId ||
+            String(booking.groupId || "") !== groupId) return null;
+
         const updated = timestampMillis(item.lastUpdated);
         const fresh = updated !== null && now >= updated && now - updated <= LOCATION_FRESHNESS_MS;
         return {
-            bookingId: item.bookingId,
+            bookingId,
             customerName: item.customerName || "Passenger",
             isLive: item.isLive === true && fresh,
             latitude: item.isLive === true && fresh ? item.latitude : null,
@@ -397,7 +408,8 @@ async function getRideCustomerLocationsForDriver(data, context) {
             accuracy: item.isLive === true && fresh ? item.accuracy : null,
             lastUpdated: updated
         };
-    });
+    }));
+    const customers = customerResults.filter(Boolean);
     return { success: true, tripActive: true, customers };
 }
 
