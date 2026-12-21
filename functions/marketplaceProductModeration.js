@@ -8,8 +8,17 @@ const { classifyMarketplaceProduct } = require("./marketplaceModerationRules");
 const db = admin.firestore();
 
 exports.moderateMarketplaceProduct = onDocumentWritten("products/{productId}", async event => {
+    const before = event.data?.before;
     const after = event.data?.after;
     if (!after?.exists) return null;
+
+    const afterData = after.data() || {};
+    if (before?.exists) {
+        const beforeData = before.data() || {};
+        const listingFields = ["name", "productName", "category", "description", "vendorPrice", "price", "stockQuantity", "stock", "imageUrl", "image", "variants", "vendorId"];
+        const listingChanged = listingFields.some(field => JSON.stringify(beforeData[field]) !== JSON.stringify(afterData[field]));
+        if (!listingChanged && String(beforeData.status || "") === String(afterData.status || "")) return null;
+    }
 
     const productId = event.params.productId;
     const productRef = db.collection("products").doc(productId);
