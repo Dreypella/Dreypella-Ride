@@ -128,8 +128,11 @@ const productVariants =
         "productVariants"
     );
 
-const productImageFile =
-    document.getElementById("productImageFile");
+const productImageCamera =
+    document.getElementById("productImageCamera");
+
+const productImageUpload =
+    document.getElementById("productImageUpload");
 
 const productImagePreviewWrap =
     document.getElementById("productImagePreviewWrap");
@@ -141,6 +144,7 @@ const productImagePreviewLabel =
     document.getElementById("productImagePreviewLabel");
 
 let currentProductImageUrl = "";
+let currentProductImagePath = "";
 
 const productStatus =
     document.getElementById(
@@ -759,6 +763,9 @@ function openAddProduct() {
 
     productForm.reset();
     currentProductImageUrl = "";
+    currentProductImagePath = "";
+    productImageCamera.value = "";
+    productImageUpload.value = "";
     showProductImagePreview("", "");
 
 
@@ -832,7 +839,9 @@ function openEditProduct(
 
 
     currentProductImageUrl = product.imageUrl || "";
-    productImageFile.value = "";
+    currentProductImagePath = product.imageStoragePath || "";
+    productImageCamera.value = "";
+    productImageUpload.value = "";
     showProductImagePreview(currentProductImageUrl, "Current product image");
 
 
@@ -909,26 +918,35 @@ function showProductImagePreview(url, label) {
     productImagePreviewWrap.hidden = false;
 }
 
-productImageFile.addEventListener("change", function() {
-    const file = productImageFile.files && productImageFile.files[0];
+function handleProductImageSelection(input, otherInput) {
+    const file = input.files && input.files[0];
     if (!file) {
         showProductImagePreview(currentProductImageUrl, "Current product image");
         return;
     }
+    otherInput.value = "";
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-        productImageFile.value = "";
+        input.value = "";
         showProductImagePreview(currentProductImageUrl, "Current product image");
-        showFormMessage("Please choose an image file.", "error");
+        showFormMessage("Please choose a JPG, PNG or WEBP image.", "error");
         return;
     }
     if (file.size > 5 * 1024 * 1024) {
-        productImageFile.value = "";
+        input.value = "";
         showProductImagePreview(currentProductImageUrl, "Current product image");
         showFormMessage("The image must be 5 MB or smaller.", "error");
         return;
     }
     showProductImagePreview(URL.createObjectURL(file), file.name);
     clearMessage(formMessage);
+}
+
+productImageCamera.addEventListener("change", function() {
+    handleProductImageSelection(productImageCamera, productImageUpload);
+});
+
+productImageUpload.addEventListener("change", function() {
+    handleProductImageSelection(productImageUpload, productImageCamera);
 });
 
 
@@ -1132,7 +1150,9 @@ async function saveProduct(
     const existingProduct = productId.value
         ? allProducts.find(item => item.id === productId.value)
         : null;
-    const selectedImageFile = productImageFile.files && productImageFile.files[0];
+    const selectedImageFile =
+        (productImageCamera.files && productImageCamera.files[0]) ||
+        (productImageUpload.files && productImageUpload.files[0]);
 
     const publicContentChanged = Boolean(existingProduct) && (
         String(existingProduct.name || "") !== name ||
@@ -1182,6 +1202,9 @@ async function saveProduct(
         imageUrl:
             currentProductImageUrl || "",
 
+        imageStoragePath:
+            currentProductImagePath || "",
+
         status: (function () {
             if (!existingProduct) return "PENDING_REVIEW";
             if (!["APPROVED", "INACTIVE"].includes(existingProduct.status)) {
@@ -1222,6 +1245,9 @@ async function saveProduct(
                 contentType: selectedImageFile.type
             });
             productData.imageUrl = await upload.ref.getDownloadURL();
+            productData.imageStoragePath = upload.ref.fullPath;
+            currentProductImageUrl = productData.imageUrl;
+            currentProductImagePath = productData.imageStoragePath;
         }
 
         if (
