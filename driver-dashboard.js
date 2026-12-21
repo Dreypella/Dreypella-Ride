@@ -73,6 +73,7 @@ async function loadAssignedTrips(user) {
                     '<div><small>Group</small><strong>' + escapeText(item.group.groupId || "") + '</strong></div>' +
                     '<div><small>Capacity</small><strong>' + escapeText(item.group.capacity || 0) + ' seats</strong></div>' +
                 '</div>' +
+                '<section class="passenger-location-panel"><h3>Passenger live locations</h3><p class="passenger-location-status" aria-live="polite">Passenger locations appear after they choose to share during an active journey.</p><div class="passenger-location-list"></div></section>' +
                 '<div class="trip-actions">' +
                     '<button type="button" data-action="start">START LIVE LOCATION</button>' +
                     '<button type="button" data-action="stop" class="stop" hidden>STOP SHARING</button>' +
@@ -86,6 +87,46 @@ async function loadAssignedTrips(user) {
             startButton.addEventListener("click", () => startTracking(item, key, startButton, stopButton, status));
             stopButton.addEventListener("click", () => stopTracking(item, key, startButton, stopButton, status));
             tripList.appendChild(card);
+            const passengerStatus = card.querySelector(".passenger-location-status");
+            const passengerList = card.querySelector(".passenger-location-list");
+            async function refreshPassengerLocations() {
+                try {
+                    const getPassengers = functions.httpsCallable("getRideCustomerLocationsForDriver");
+                    const result = await getPassengers({ tripId: item.tripId, groupId: item.groupId });
+                    const data = result.data || {};
+                    if (!data.tripActive) {
+                        passengerStatus.textContent = "This journey has ended. Passenger location sharing is closed.";
+                        passengerList.replaceChildren();
+                        return;
+                    }
+                    const customers = Array.isArray(data.customers) ? data.customers : [];
+                    passengerStatus.textContent = customers.length
+                        ? "Only passengers who enabled location sharing are shown."
+                        : "No passengers are currently sharing their location.";
+                    passengerList.replaceChildren();
+                    customers.forEach(customer => {
+                        const row = document.createElement("p");
+                        row.className = "passenger-location-row";
+                        if (customer.isLive && Number.isFinite(customer.latitude) && Number.isFinite(customer.longitude)) {
+                            const link = document.createElement("a");
+                            link.href = "https://www.google.com/maps?q=" + encodeURIComponent(customer.latitude + "," + customer.longitude);
+                            link.target = "_blank";
+                            link.rel = "noopener";
+                            link.textContent = customer.customerName + " — live location";
+                            row.appendChild(link);
+                        } else {
+                            row.textContent = customer.customerName + " — not currently sharing";
+                        }
+                        passengerList.appendChild(row);
+                    });
+                } catch (error) {
+                    console.error("Passenger location refresh error:", error);
+                    passengerStatus.textContent = error.message || "Passenger locations are temporarily unavailable.";
+                }
+            }
+            refreshPassengerLocations();
+            const passengerTimer = setInterval(refreshPassengerLocations, 15000);
+            window.addEventListener("beforeunload", () => clearInterval(passengerTimer));
         });
     } catch (error) {
         console.error("Driver trip loading error:", error);
