@@ -403,6 +403,14 @@ function renderVendors() {
 
                     </p>
 
+                    ${product.moderationDecision ? `
+                    <div class="moderation-summary">
+                        <strong>Automated review: ${escapeHTML(String(product.moderationDecision).replace(/_/g, " "))}</strong>
+                        <span>Risk: ${escapeHTML(product.moderationRisk || "NOT SCORED")}</span>
+                        <small>${escapeHTML((Array.isArray(product.moderationReasons) ? product.moderationReasons : []).join(" "))}</small>
+                    </div>
+                    ` : ""}
+
                 </div>
 
 
