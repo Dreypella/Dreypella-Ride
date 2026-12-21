@@ -8,6 +8,8 @@ admin.initializeApp({ projectId: "dreypella-ride-tracking-tests" });
 const {
     normalizeCoordinate,
     isEligibleDriver,
+    isEligibleCustomer,
+    isLiveTrip,
     findAssignedGroup,
     locationDocumentId
 } = require("./rideTracking");
@@ -22,6 +24,14 @@ assert.equal(isEligibleDriver({ role: "DRIVER", accountStatus: "SUSPENDED" }), f
 assert.equal(isEligibleDriver({ role: "DRIVER", suspended: true }), false);
 assert.equal(isEligibleDriver({ role: "RIDER" }), false);
 
+assert.equal(isEligibleCustomer({ role: "CUSTOMER" }), true);
+assert.equal(isEligibleCustomer({ role: "CUSTOMER", accountStatus: "SUSPENDED" }), false);
+assert.equal(isEligibleCustomer({ role: "DRIVER" }), false);
+assert.equal(isLiveTrip({ status: "IN_PROGRESS" }), true);
+assert.equal(isLiveTrip({ status: "ACTIVE" }), true);
+assert.equal(isLiveTrip({ status: "AVAILABLE" }), false);
+assert.equal(isLiveTrip({ status: "COMPLETED" }), false);
+
 const trip = {
     groups: [
         { groupId: "BUS-A", driverId: "driver-1" },
@@ -33,4 +43,4 @@ assert.equal(findAssignedGroup(trip, "BUS-A", "driver-2"), null);
 assert.equal(findAssignedGroup(trip, "MISSING", "driver-1"), null);
 assert.equal(locationDocumentId("trip/one", "BUS A"), "trip%2Fone__BUS%20A");
 
-console.log("Ride driver tracking coordinate, eligibility, assignment and location-key tests passed.");
+console.log("Ride tracking coordinate, customer/driver eligibility, active-session, assignment and location-key tests passed.");
