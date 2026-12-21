@@ -12,7 +12,7 @@ function normalizeCoordinate(value, min, max) {
     return number;
 }
 
-function isEligibleDriver(user) {
+function isLiveTrip(trip) {\n    return Boolean(trip && ACTIVE_TRIP_STATUSES.has(String(trip.status || "").toUpperCase()));\n}\n\nfunction isEligibleCustomer(user) {\n    return Boolean(user && String(user.role || "").toUpperCase() === "CUSTOMER" &&\n        (!user.accountStatus || String(user.accountStatus).toUpperCase() === "ACTIVE") &&\n        user.suspended !== true && user.disabled !== true);\n}\n\nfunction isEligibleDriver(user) {
     return Boolean(
         user &&
         String(user.role || "").toUpperCase() === "DRIVER" &&
@@ -81,7 +81,7 @@ async function updateRideDriverLocation(data, context) {
         if (!tripSnapshot.exists) throw new Error("Assigned trip was not found.");
 
         const trip = tripSnapshot.data();
-        if (!ACTIVE_TRIP_STATUSES.has(String(trip.status || "").toUpperCase())) {
+        if (!isLiveTrip(trip)) {
             throw new Error("Live location sharing is not available for this trip status.");
         }
 
@@ -197,7 +197,7 @@ async function getRideDriverLocation(data, context) {
     }
 
     const trip = tripSnapshot.data();
-    if (!ACTIVE_TRIP_STATUSES.has(String(trip.status || "").toUpperCase())) {
+    if (!isLiveTrip(trip)) {
         return {
             success: true,
             trackingAvailable: false,
@@ -393,7 +393,7 @@ async function getRideCustomerLocationsForDriver(data, context) {
 
 module.exports = {
     normalizeCoordinate,
-    isEligibleDriver,
+    isEligibleDriver,\n    isEligibleCustomer,\n    isLiveTrip,
     findAssignedGroup,
     locationDocumentId,
     updateRideDriverLocation,
