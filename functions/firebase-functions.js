@@ -373,6 +373,33 @@ exports.getRideDriverLocation = onCall(async request => {
     }
 });
 
+exports.updateRideCustomerLocation = onCall(async request => {
+    try {
+        return await rideTracking.updateRideCustomerLocation(request.data || {}, { auth: request.auth });
+    } catch (error) {
+        console.error("Ride customer location update error:", error);
+        throw toCallableError(error, "Unable to update customer ride location.");
+    }
+});
+
+exports.stopRideCustomerTracking = onCall(async request => {
+    try {
+        return await rideTracking.stopRideCustomerTracking(request.data || {}, { auth: request.auth });
+    } catch (error) {
+        console.error("Ride customer tracking stop error:", error);
+        throw toCallableError(error, "Unable to stop customer ride tracking.");
+    }
+});
+
+exports.getRideCustomerLocationsForDriver = onCall(async request => {
+    try {
+        return await rideTracking.getRideCustomerLocationsForDriver(request.data || {}, { auth: request.auth });
+    } catch (error) {
+        console.error("Ride customer location lookup error:", error);
+        throw toCallableError(error, "Unable to load passenger locations.");
+    }
+});
+
 exports.reserveRideForPayOnDeparture =
     onCall(
         async request => {
