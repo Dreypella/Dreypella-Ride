@@ -155,7 +155,7 @@ exports.notifyMarketplaceOrderCreated = onDocumentCreated("marketplaceOrders/{or
         deliverySummary,
         "Payment: " + String(order.paymentStatus || "UNPAID").replace(/_/g, " "),
         "Open your Vendor Console to review and fulfil the order."
-    ].join("\\n");
+    ].join("\n");
     await Promise.all([
         ...vendors.map(vendorId => createEventNotification(
             event, vendorId, "MARKETPLACE_ORDER_RECEIVED", "New Marketplace order", vendorMessage,
