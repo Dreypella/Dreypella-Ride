@@ -99,7 +99,7 @@ function notificationId(eventId, userId, type) {
         .digest("hex");
 }
 
-async function createEventNotification(event, userId, type, title, message) {
+async function createEventNotification(event, userId, type, title, message, url) {
     if (!userId) return;
     const ref = db.collection("notifications").doc(notificationId(event.id, userId, type));
     try {
@@ -108,7 +108,7 @@ async function createEventNotification(event, userId, type, title, message) {
             type: String(type).slice(0, 80),
             title: String(title).slice(0, 120),
             message: String(message).slice(0, 500),
-            url: "./notifications.html",
+            url: String(url || "./notifications.html").slice(0, 500),
             read: false,
             createdAt: FieldValue.serverTimestamp()
         });
@@ -138,11 +138,32 @@ exports.notifyMarketplaceOrderCreated = onDocumentCreated("marketplaceOrders/{or
     if (!order) return null;
     const reference = String(order.orderReference || event.params.orderId);
     const vendors = marketplaceVendorIds(order);
+    const itemLines = (Array.isArray(order.items) ? order.items : []).slice(0, 5).map(item =>
+        String(item.name || "Marketplace item").slice(0, 80) + " × " +
+        Math.max(1, Number(item.quantity || 1)) + " — NGN " +
+        Number(item.total || (Number(item.customerPrice || 0) * Number(item.quantity || 1))).toLocaleString("en-NG")
+    );
+    const remainingItems = Math.max(0, (Array.isArray(order.items) ? order.items.length : 0) - itemLines.length);
+    const manifest = itemLines.length ? itemLines.join("; ") + (remainingItems ? "; +" + remainingItems + " more item(s)" : "") : "Item details are available in your Vendor Console.";
+    const deliverySummary = order.deliveryFeeIncluded === true
+        ? "Delivery fee: NGN " + Number(order.deliveryFee || 0).toLocaleString("en-NG")
+        : "Delivery fee: awaiting delivery quotation";
+    const vendorMessage = [
+        "Order " + reference + " received.",
+        manifest,
+        "Items subtotal: NGN " + Number(order.subtotal || 0).toLocaleString("en-NG"),
+        deliverySummary,
+        "Payment: " + String(order.paymentStatus || "UNPAID").replace(/_/g, " "),
+        "Open your Vendor Console to review and fulfil the order."
+    ].join("\\n");
     await Promise.all([
-        notifyMany(event, vendors, "MARKETPLACE_ORDER_RECEIVED", "New Marketplace order",
-            "Order " + reference + " is waiting for your fulfilment confirmation."),
+        ...vendors.map(vendorId => createEventNotification(
+            event, vendorId, "MARKETPLACE_ORDER_RECEIVED", "New Marketplace order", vendorMessage,
+            "./vendor-orders.html?orderId=" + encodeURIComponent(event.params.orderId)
+        )),
         createEventNotification(event, order.customerId, "MARKETPLACE_ORDER_RECEIVED", "Order received",
-            "Your Marketplace order " + reference + " has been received.")
+            "Your Marketplace order " + reference + " has been received. Delivery quotation and payment status will appear in your order details.",
+            "./customer-orders.html?orderId=" + encodeURIComponent(event.params.orderId))
     ]);
     return null;
 });
