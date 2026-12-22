@@ -1358,3 +1358,10 @@ function escapeHTML(value) {
 
 
 renderCart();
+
+/* Open the shared Marketplace cart when returning from a vendor storefront. */
+if (new URLSearchParams(window.location.search).get("openCart") === "1") {
+    window.addEventListener("load", function() {
+        if (cart && cart.length) openCart();
+    });
+}
