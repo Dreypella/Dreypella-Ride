@@ -1382,7 +1382,7 @@ function setupVendorStoreShare(user) {
         const image = qrHost.querySelector("img");
         const dataUrl = canvas?.toDataURL("image/png") || image?.src;
         if (!dataUrl) { say("The QR code is not ready yet. Please try again."); return; }
-        const printWindow = window.open("", "_blank", "noopener,noreferrer,width=700,height=800");
+        const printWindow = window.open("", "_blank", "width=700,height=800");
         if (!printWindow) { say("Allow pop-ups to print your QR flyer."); return; }
         const safeName = escapeHTML(name);
         printWindow.document.write("<!doctype html><html><head><title>" + safeName + " | Dreypella</title><style>body{font-family:Arial,sans-serif;text-align:center;padding:48px;color:#081B5A}h1{font-size:30px;margin:0 0 12px}p{color:#555;font-size:17px}.qr{width:320px;height:320px;margin:24px auto}img{width:100%;height:100%}.brand{font-weight:900;letter-spacing:2px;margin-top:30px}</style></head><body><h1>" + safeName + "</h1><p>Scan to shop this store on Dreypella Marketplace</p><div class='qr'><img src='" + dataUrl + "' alt='Store QR code'></div><p>" + escapeHTML(storeUrl) + "</p><div class='brand'>DREYPELLA RIDE · MOVE. DELIVER. SHOP. EARN.</div><script>window.onload=function(){window.print();};<\/script></body></html>");
