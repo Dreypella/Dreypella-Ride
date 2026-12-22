@@ -1325,12 +1325,22 @@ window.addEventListener(
 /* =========================================
    PUBLIC STOREFRONT LINK AND QR
 ========================================= */
-function setupVendorStoreShare(user) {
+async function setupVendorStoreShare(user) {
     const linkInput = document.getElementById("vendorStorePublicLink");
     const qrHost = document.getElementById("vendorStoreQr");
     const storeLabel = document.getElementById("vendorQrStoreName");
     const message = document.getElementById("vendorStoreShareMessage");
     if (!linkInput || !qrHost || !user || !user.uid) return;
+
+    const say = text => { if (message) message.textContent = text; };
+    try {
+        const publishStore = firebase.functions().httpsCallable("publishVendorStore");
+        await publishStore({});
+    } catch (error) {
+        console.error("Vendor storefront publishing error:", error);
+        say(error.message || "Your public store link could not be activated yet. Please try again later.");
+        return;
+    }
 
     const basePath = window.location.href.split("?")[0].replace(/vendor-dashboard\.html$/i, "");
     const publicUrl = new URL("vendor-store.html", basePath);
@@ -1347,7 +1357,6 @@ function setupVendorStoreShare(user) {
         qrHost.textContent = "QR generator unavailable. Your store link is ready to share.";
     }
 
-    const say = text => { if (message) message.textContent = text; };
     const copy = async () => {
         try {
             if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(storeUrl);
