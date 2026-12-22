@@ -204,6 +204,14 @@ dreypellaAuth.onAuthStateChanged(async function(user) {
                         }
 
                         ${
+                            notification.url &&
+                            typeof notification.url === "string" &&
+                            notification.url.startsWith("./") &&
+                            notification.url !== "./notifications.html"
+                                ? '<div style="margin-top:14px;"><a href="' + escapeHTML(notification.url) + '" style="display:inline-block;padding:10px 16px;background:var(--navy, #081B5A);color:#FFFFFF;text-decoration:none;border-radius:8px;font-weight:600;">Open details</a></div>'
+                                : ""
+                        }
+                        ${
                             notification.type === "RIDE_TRIP_AVAILABLE" &&
                             notification.tripId
                                 ? `
