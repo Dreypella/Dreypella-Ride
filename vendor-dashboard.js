@@ -218,6 +218,7 @@ auth.onAuthStateChanged(
 
             const approved = await loadVendor(user);
             if (!approved) return;
+            setupVendorStoreShare(user);
 
             startProductListener();
             startOrderListener();
@@ -1318,3 +1319,72 @@ window.addEventListener(
 
     }
 );
+
+/* =========================================
+   PUBLIC STOREFRONT LINK AND QR
+========================================= */
+function setupVendorStoreShare(user) {
+    const linkInput = document.getElementById("vendorStorePublicLink");
+    const qrHost = document.getElementById("vendorStoreQr");
+    const storeLabel = document.getElementById("vendorQrStoreName");
+    const message = document.getElementById("vendorStoreShareMessage");
+    if (!linkInput || !qrHost || !user || !user.uid) return;
+
+    const basePath = window.location.href.split("?")[0].replace(/vendor-dashboard\.html$/i, "");
+    const publicUrl = new URL("vendor-store.html", basePath);
+    publicUrl.searchParams.set("vendorId", user.uid);
+    const storeUrl = publicUrl.toString();
+    const name = currentVendor?.storeName || currentVendor?.businessName || currentVendor?.vendorName || "Your Dreypella Store";
+    linkInput.value = storeUrl;
+    if (storeLabel) storeLabel.textContent = name;
+
+    if (window.QRCode) {
+        qrHost.replaceChildren();
+        new QRCode(qrHost, { text: storeUrl, width: 220, height: 220, colorDark: "#081B5A", colorLight: "#FFFFFF", correctLevel: QRCode.CorrectLevel.H });
+    } else {
+        qrHost.textContent = "QR generator unavailable. Your store link is ready to share.";
+    }
+
+    const say = text => { if (message) message.textContent = text; };
+    const copy = async () => {
+        try {
+            if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(storeUrl);
+            else { linkInput.focus(); linkInput.select(); document.execCommand("copy"); }
+            say("Store link copied.");
+        } catch (error) { say("Copy was blocked by your browser. Select and copy the link above."); }
+    };
+    document.getElementById("copyVendorStoreLink")?.addEventListener("click", copy);
+    document.getElementById("shareVendorStoreLink")?.addEventListener("click", async () => {
+        try {
+            if (navigator.share) await navigator.share({ title: name + " on Dreypella", text: "Shop " + name + " on Dreypella Marketplace.", url: storeUrl });
+            else await copy();
+        } catch (error) {
+            if (error.name !== "AbortError") say("Unable to open the share menu. Copy the store link instead.");
+        }
+    });
+    document.getElementById("downloadVendorStoreQr")?.addEventListener("click", () => {
+        const canvas = qrHost.querySelector("canvas");
+        const image = qrHost.querySelector("img");
+        const dataUrl = canvas?.toDataURL("image/png") || image?.src;
+        if (!dataUrl) { say("The QR code is not ready yet. Please try again."); return; }
+        const anchor = document.createElement("a");
+        anchor.href = dataUrl;
+        anchor.download = "dreypella-store-qr-" + user.uid.slice(0, 8) + ".png";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        say("QR code download started.");
+    });
+    document.getElementById("printVendorStoreQr")?.addEventListener("click", () => {
+        const canvas = qrHost.querySelector("canvas");
+        const image = qrHost.querySelector("img");
+        const dataUrl = canvas?.toDataURL("image/png") || image?.src;
+        if (!dataUrl) { say("The QR code is not ready yet. Please try again."); return; }
+        const printWindow = window.open("", "_blank", "noopener,noreferrer,width=700,height=800");
+        if (!printWindow) { say("Allow pop-ups to print your QR flyer."); return; }
+        const safeName = escapeHTML(name);
+        printWindow.document.write("<!doctype html><html><head><title>" + safeName + " | Dreypella</title><style>body{font-family:Arial,sans-serif;text-align:center;padding:48px;color:#081B5A}h1{font-size:30px;margin:0 0 12px}p{color:#555;font-size:17px}.qr{width:320px;height:320px;margin:24px auto}img{width:100%;height:100%}.brand{font-weight:900;letter-spacing:2px;margin-top:30px}</style></head><body><h1>" + safeName + "</h1><p>Scan to shop this store on Dreypella Marketplace</p><div class='qr'><img src='" + dataUrl + "' alt='Store QR code'></div><p>" + escapeHTML(storeUrl) + "</p><div class='brand'>DREYPELLA RIDE · MOVE. DELIVER. SHOP. EARN.</div><script>window.onload=function(){window.print();};<\/script></body></html>");
+        printWindow.document.close();
+        say("Your printable QR flyer is ready.");
+    });
+}
