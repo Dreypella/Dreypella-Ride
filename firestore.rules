@@ -109,6 +109,14 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    // Public storefront profile contains only vendor-approved public display fields.
+    // All writes are performed by the trusted vendor profile sync function.
+    match /publicStores/{vendorId} {
+      allow get: if resource.data.active == true;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
     match /vendors/{vendorId} {
       allow read: if isSignedIn()
         && (request.auth.uid == vendorId || isAdmin());
