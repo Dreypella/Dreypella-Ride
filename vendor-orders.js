@@ -37,6 +37,7 @@ const db = firebase.firestore();
 let currentVendor = null;
 let unsubscribeOrders = null;
 let currentOrderId = null;
+const requestedOrderId = new URLSearchParams(window.location.search).get("orderId");
 
 
 /* =====================================================
@@ -223,6 +224,7 @@ function renderOrders(
             ordersContainer.appendChild(
                 card
             );
+            if (requestedOrderId && order.id === requestedOrderId) openOrderDetails(order);
 
         }
     );
