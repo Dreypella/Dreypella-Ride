@@ -219,6 +219,7 @@ auth.onAuthStateChanged(
             const approved = await loadVendor(user);
             if (!approved) return;
             setupVendorStoreShare(user);
+            startVendorNotificationBadge(user);
 
             startProductListener();
             startOrderListener();
@@ -1316,6 +1317,7 @@ window.addEventListener(
             unsubscribeOrders();
 
         }
+        if (unsubscribeVendorNotifications) unsubscribeVendorNotifications();
 
     }
 );
@@ -1387,4 +1389,24 @@ function setupVendorStoreShare(user) {
         printWindow.document.close();
         say("Your printable QR flyer is ready.");
     });
+}
+
+
+/* Vendor order, ride and delivery notification shortcut */
+let unsubscribeVendorNotifications = null;
+function startVendorNotificationBadge(user) {
+    const count = document.getElementById("vendorUnreadCount");
+    if (!count) return;
+    if (unsubscribeVendorNotifications) unsubscribeVendorNotifications();
+    unsubscribeVendorNotifications = db.collection("notifications")
+        .where("userId", "==", user.uid)
+        .onSnapshot(snapshot => {
+            let unread = 0;
+            snapshot.forEach(doc => { if (doc.data().read !== true) unread += 1; });
+            count.textContent = unread > 99 ? "99+" : String(unread);
+            count.setAttribute("aria-label", unread + " unread notifications");
+        }, error => {
+            console.error("Vendor notification count error:", error);
+            count.textContent = "—";
+        });
 }
