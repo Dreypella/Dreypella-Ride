@@ -343,7 +343,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               "name", "category", "description", "vendorPrice",
               "platformFeeRate", "platformFee", "customerPrice",
-              "stockQuantity", "variants", "imageUrl", "status", "updatedAt"
+              "stockQuantity", "variants", "imageUrl", "imageStoragePath", "status", "updatedAt"
             ])
             && (
               request.resource.data.status == "PENDING_REVIEW"
