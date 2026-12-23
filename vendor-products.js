@@ -1160,6 +1160,7 @@ async function saveProduct(
         String(existingProduct.description || "") !== description ||
         Number(existingProduct.vendorPrice ?? existingProduct.price ?? 0) !== price ||
         Boolean(selectedImageFile) ||
+        String(existingProduct.imageStoragePath || "") !== String(currentProductImagePath || "") ||
         JSON.stringify(existingProduct.variants || []) !== JSON.stringify(variants)
     );
 
