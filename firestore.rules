@@ -323,7 +323,7 @@ service cloud.firestore {
         && request.resource.data.vendorId == request.auth.uid
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
         && exists(/databases/$(database)/documents/vendors/$(request.auth.uid))
-        && get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"]
+        && (get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.get("status", "") in ["APPROVED", "ACTIVE"] || get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.get("applicationStatus", "") in ["APPROVED", "ACTIVE"])
         && request.resource.data.status == "PENDING_REVIEW"
         && !request.resource.data.keys().hasAny(["marketplaceSlideEnabled", "marketplaceSlideOrder"])
         && request.resource.data.vendorPrice is number
@@ -338,7 +338,7 @@ service cloud.firestore {
             resource.data.vendorId == request.auth.uid
             && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "VENDOR"
             && exists(/databases/$(database)/documents/vendors/$(request.auth.uid))
-            && get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.status in ["APPROVED", "ACTIVE"]
+            && (get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.get("status", "") in ["APPROVED", "ACTIVE"] || get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.get("applicationStatus", "") in ["APPROVED", "ACTIVE"])
             && request.resource.data.vendorId == resource.data.vendorId
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               "name", "category", "description", "vendorPrice",
@@ -353,7 +353,7 @@ service cloud.firestore {
                 && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
                   "name", "category", "description", "vendorPrice",
                   "platformFeeRate", "platformFee", "customerPrice",
-                  "variants", "imageUrl"
+                  "variants", "imageUrl", "imageStoragePath"
                 ])
               )
             )
