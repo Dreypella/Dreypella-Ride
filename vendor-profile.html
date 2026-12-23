@@ -40,10 +40,38 @@
         </div>
       </form>
     </section>
+
+    <section class="profile-card store-share-card" aria-labelledby="storeShareTitle">
+      <p class="eyebrow">GROW YOUR BUSINESS</p>
+      <h2 id="storeShareTitle">Store link &amp; QR code</h2>
+      <p class="intro">Share your unique Dreypella storefront with customers. They can open your store directly or scan the QR code on a printed flyer.</p>
+      <div class="store-share-layout">
+        <div class="store-qr-panel">
+          <div id="vendorStoreQr" aria-label="Your store QR code"></div>
+          <strong id="vendorQrStoreName">Your store</strong>
+          <small>Scan to shop this store</small>
+        </div>
+        <div class="store-share-actions">
+          <label for="vendorStorePublicLink">Your public store link</label>
+          <div class="store-share-link-row">
+            <input id="vendorStorePublicLink" type="url" readonly aria-label="Public store link">
+            <button type="button" id="copyVendorStoreLink">Copy link</button>
+          </div>
+          <div class="store-share-buttons">
+            <button type="button" id="shareVendorStoreLink">Share store</button>
+            <button type="button" id="downloadVendorStoreQr">Download QR</button>
+            <button type="button" id="printVendorStoreQr">Print QR flyer</button>
+          </div>
+          <p id="vendorStoreShareMessage" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
   </main>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="firebase-config.js"></script>
   <script src="vendor-profile.js"></script>
 </body>
