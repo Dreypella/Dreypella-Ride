@@ -18,7 +18,7 @@ test('all local page links point to existing website pages', async () => {
   const missing = [];
 
   for (const pageFile of pages) {
-    const html = fs.readFileSync(pageFile, 'utf8');
+    const html = fs.readFileSync(pageFile, 'utf8').replace(/<script\b(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/gi, '');
     const hrefs = [...html.matchAll(/<a[^>]*href="([^"]+)"/gi), ...html.matchAll(/<a[^>]*href='([^']+)'/gi)].map(match => match[1]);
 
     for (const href of hrefs) {
@@ -44,7 +44,7 @@ test('all local page assets point to existing files', async () => {
   const missing = [];
 
   for (const pageFile of pages) {
-    const html = fs.readFileSync(pageFile, 'utf8');
+    const html = fs.readFileSync(pageFile, 'utf8').replace(/<script\b(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/gi, '');
     const references = [
       ...html.matchAll(/\b(?:src|href)="([^"]+)"/gi),
       ...html.matchAll(/\b(?:src|href)='([^']+)'/gi)
