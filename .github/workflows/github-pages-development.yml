@@ -6,7 +6,6 @@ on:
       - main
       - fix/customer-consolidation-offers
       - test/payment-operational-readiness
-      - fix/vendor-settings-and-ci-regressions
   workflow_dispatch:
 
 permissions:
