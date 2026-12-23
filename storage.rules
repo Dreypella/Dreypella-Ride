@@ -4,7 +4,10 @@ service firebase.storage {
   match /b/{bucket}/o {
     function isApprovedVendor(uid) {
       return firestore.get(/databases/(default)/documents/users/$(uid)).data.get("role", "") == "VENDOR"
-        && firestore.get(/databases/(default)/documents/vendors/$(uid)).data.get("status", "") in ["APPROVED", "ACTIVE"];
+        && (
+          firestore.get(/databases/(default)/documents/vendors/$(uid)).data.get("status", "") in ["APPROVED", "ACTIVE"]
+          || firestore.get(/databases/(default)/documents/vendors/$(uid)).data.get("applicationStatus", "") in ["APPROVED", "ACTIVE"]
+        );
     }
 
     match /vendor-products/{vendorId}/{fileName} {
