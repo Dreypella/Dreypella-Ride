@@ -1081,12 +1081,12 @@ async function saveProduct(
 
 
     if (
-        price < 0 ||
+        price <= 0 ||
         !Number.isFinite(price)
     ) {
 
         showFormMessage(
-            "Please enter a valid product price.",
+            "Please enter a product price greater than ₦0.",
             "error"
         );
 
@@ -1325,10 +1325,21 @@ async function saveProduct(
         );
 
 
-        showFormMessage(
-            "Unable to save product. Please try again.",
-            "error"
-        );
+        const errorCode = String(error && error.code || "").replace(/^(firestore|storage)\\//, "");
+        const errorMessage = String(error && error.message || "").toLowerCase();
+        let userMessage = "We couldn't save this product. Please try again.";
+        if (errorCode.includes("permission-denied") || errorCode.includes("unauthorized")) {
+            userMessage = "Your vendor account is not authorised to save products. Confirm that your vendor account is approved, then sign in again.";
+        } else if (errorCode.includes("unauthenticated")) {
+            userMessage = "Your session has expired. Sign in again and retry.";
+        } else if (errorMessage.includes("storage/unauthorized")) {
+            userMessage = "The product image upload was blocked. Confirm your vendor approval and try another JPG, PNG or WEBP image (maximum 5 MB).";
+        } else if (errorCode.includes("quota") || errorCode.includes("unavailable") || errorCode.includes("network")) {
+            userMessage = "The service is temporarily unavailable. Check your connection and try again.";
+        } else if (errorCode.includes("invalid-argument") || errorMessage.includes("invalid data")) {
+            userMessage = "Some product information is invalid. Check the price, stock quantity and required fields.";
+        }
+        showFormMessage(userMessage + (errorCode ? " (" + errorCode + ")" : ""), "error");
 
     }
     finally {
