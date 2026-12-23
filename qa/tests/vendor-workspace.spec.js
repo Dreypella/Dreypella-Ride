@@ -12,6 +12,7 @@ test.describe('Dreypella Ride — Vendor Workspace', () => {
       expect(response.status(), path + ' should exist').toBeLessThan(400);
     }
     await expect(page.locator('a[href="vendor-upload.html"]')).toHaveCount(0);
+    await expect(page.locator('#vendorStoreQr')).toHaveCount(0);
   });
 
   test('vendor product manager exposes its add-product workflow', async ({ page }) => {
@@ -79,7 +80,18 @@ test.describe('Dreypella Ride — Vendor Workspace', () => {
       await expect(page.locator('#' + id)).toBeAttached();
     }
     await expect(page.locator('#saveProfile')).toBeAttached();
+    for (const id of ['vendorStoreQr', 'vendorStorePublicLink', 'copyVendorStoreLink', 'shareVendorStoreLink', 'downloadVendorStoreQr', 'printVendorStoreQr']) {
+      await expect(page.locator('#' + id)).toBeAttached();
+    }
+    await expect(page.locator('script[src*="qrcodejs"]')).toHaveCount(1);
+    await expect(page.locator('script[src*="firebase-functions-compat.js"]')).toHaveCount(1);
     await expect(page.locator('body')).toContainText('Payout and bank details are not managed on this page');
+    const source = await page.request.get('./vendor-profile.js');
+    const sourceText = await source.text();
+    expect(sourceText).toContain('httpsCallable("publishVendorStore")');
+    expect(sourceText).toContain('navigator.share');
+    expect(sourceText).toContain('dreypella-store-qr-');
+    expect(sourceText).toContain('printWindow.document.write');
   });
 
   test('admin settlement page clearly distinguishes recording from paying', async ({ page }) => {
