@@ -8,7 +8,6 @@ on:
       - main
       - integration/payments-wallet-payout-push
       - test/payment-operational-readiness
-      - fix/vendor-settings-and-ci-regressions
     paths:
       - "functions/**"
       - "firestore.rules"
