@@ -1326,7 +1326,7 @@ async function saveProduct(
         );
 
 
-        const errorCode = String(error && error.code || "").replace(/^(firestore|storage)\\//, "");
+        const errorCode = String(error && error.code || "").replace("firestore/", "").replace("storage/", "");
         const errorMessage = String(error && error.message || "").toLowerCase();
         let userMessage = "We couldn't save this product. Please try again.";
         if (errorCode.includes("permission-denied") || errorCode.includes("unauthorized")) {
