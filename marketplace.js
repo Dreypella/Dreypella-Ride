@@ -467,22 +467,31 @@ if (categoryList) {
     SEARCH
 */
 
-searchButton.addEventListener(
-    "click",
-    applyFilters
-);
+if (searchButton) {
+    searchButton.type = "button";
+    searchButton.addEventListener("click", applyFilters);
+}
 
+if (searchInput) {
+    searchInput.addEventListener("input", applyFilters);
+    searchInput.addEventListener("keydown", function(event) {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            applyFilters();
+            searchInput.blur();
+        }
+    });
+}
 
-searchInput.addEventListener(
-    "input",
-    applyFilters
-);
+if (sortProducts) {
+    sortProducts.addEventListener("change", applyFilters);
+}
 
-
-sortProducts.addEventListener(
-    "change",
-    applyFilters
-);
+document.addEventListener("keydown", function(event) {
+    if (event.key === "Escape" && cartPanel && !cartPanel.classList.contains("hidden")) {
+        closeCartPanel();
+    }
+});
 
 
 function applyFilters() {
